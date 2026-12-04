@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Weft C ABI (see `include/weft.h`). JSON in, JSON out, no callbacks.
+
+use std::ffi::{c_char, CStr, CString};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+
+const PROTOCOL: &CStr = c"truss-host/0.1";
+
+fn error_envelope(message: &str) -> String {
+    format!(r#"{{"outcome":"error","class":"execution_obligation","message":"{message}"}}"#)
+}
+
+fn into_raw(text: String) -> *mut c_char {
+    // Interior NULs cannot occur in serde_json output; fall back to an envelope.
+    CString::new(text)
+        .unwrap_or_else(|_| CString::new(error_envelope("Output contained NUL")).unwrap())
+        .into_raw()
+}
+
+/// # Safety
+/// `name` and `input` must be NULL or valid NUL-terminated strings.
+#[no_mangle]
+pub unsafe extern "C" fn weft_call(name: *const c_char, input: *const c_char) -> *mut c_char {
+    if name.is_null() || input.is_null() {
+        return into_raw(error_envelope("Name and input required"));
+    }
+    let (Ok(name), Ok(input)) = (CStr::from_ptr(name).to_str(), CStr::from_ptr(input).to_str()) else {
+        return into_raw(error_envelope("UTF-8 name and input required"));
+    };
+    let output = catch_unwind(AssertUnwindSafe(|| weft_runtime::truss_host::call_json(name, input)))
+        .unwrap_or_else(|_| error_envelope("Weft operation panicked"));
+    into_raw(output)
+}
+
+/// # Safety
+/// `output` must be NULL or a pointer returned by `weft_call` not yet freed.
+#[no_mangle]
+pub unsafe extern "C" fn weft_free(output: *mut c_char) {
+    if !output.is_null() {
+        drop(CString::from_raw(output));
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn weft_truss_host_protocol() -> *const c_char {
+    PROTOCOL.as_ptr()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call(name: &str, input: &str) -> String {
+        let name = CString::new(name).unwrap();
+        let input = CString::new(input).unwrap();
+        unsafe {
+            let raw = weft_call(name.as_ptr(), input.as_ptr());
+            let text = CStr::from_ptr(raw).to_str().unwrap().to_owned();
+            weft_free(raw);
+            text
+        }
+    }
+
+    #[test]
+    fn round_trips_through_the_c_abi() {
+        let output = call(
+            "compile_truss_installation_inspect_json",
+            r#"{"protocol":"truss-host/0.1","operation":"installation.inspect","input":{}}"#,
+        );
+        assert!(output.starts_with(r#"{"program":"#), "{output}");
+        assert!(call("nope", "{}").contains("unknown_operation"));
+        unsafe {
+            assert!(weft_call(std::ptr::null(), std::ptr::null()).is_null() == false);
+            assert_eq!(CStr::from_ptr(weft_truss_host_protocol()).to_str().unwrap(), "truss-host/0.1");
+        }
+    }
+}

@@ -12,6 +12,7 @@
     "weft-frontend-probe": ["weft-core"],
     "weft-runtime": ["weft-core", "weft-databricks", "weft-postgresql", "weft-backend-probe"],
     "weft-python": ["weft-runtime"],
-    "weft-wasm": ["weft-runtime"]
+    "weft-wasm": ["weft-runtime"],
+    "weft-ffi": ["weft-runtime"]
   }
 }

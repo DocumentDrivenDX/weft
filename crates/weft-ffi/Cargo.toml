@@ -1,0 +1,13 @@
+[package]
+license = "MIT OR Apache-2.0"
+name = "weft-ffi"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "weft_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+weft-runtime = { path = "../weft-runtime" }

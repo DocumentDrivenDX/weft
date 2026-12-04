@@ -30,8 +30,19 @@ fn compile_json_with_conformance_configuration(request: &str, configuration: &st
 fn compile_truss_postgresql_json(request: &str, composition: &str) -> String {
     weft_runtime::compile_truss_postgresql_json(request, composition)
 }
+/// Truss host operations (Truss CONTRACT-015). Pure JSON; no I/O or authority.
+#[pyfunction]
+fn compile_truss_installation_inspect_json(request: &str) -> String {
+    weft_runtime::truss_host::compile_truss_installation_inspect_json(request)
+}
+#[pyfunction]
+fn check_truss_installation_inspect_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_host::check_truss_installation_inspect_json(program, results)
+}
 #[pymodule]
 fn weft(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(compile_truss_installation_inspect_json, m)?)?;
+    m.add_function(wrap_pyfunction!(check_truss_installation_inspect_json, m)?)?;
     #[cfg(feature="raw-postgresql-reads")]
     m.add_function(wrap_pyfunction!(check_engine_temporal_page_json, m)?)?;
     #[cfg(feature="raw-postgresql-reads")]
