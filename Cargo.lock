@@ -2285,6 +2285,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "weft-ffi"
+version = "0.4.58"
+dependencies = [
+ "weft-runtime",
+]
+
+[[package]]
 name = "weft-frontend-probe"
 version = "0.0.0"
 dependencies = [

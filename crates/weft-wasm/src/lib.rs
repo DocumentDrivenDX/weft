@@ -282,3 +282,13 @@ pub fn check_engine_temporal_read_json(program:&js_sys::JsString,request:&js_sys
 #[cfg(feature="raw-postgresql-reads")]
 #[wasm_bindgen::prelude::wasm_bindgen(js_name=check_engine_temporal_page_json)]
 pub fn check_engine_temporal_page_json(program:&js_sys::JsString,request:&js_sys::JsString,after_json:&js_sys::JsString)->Result<String,wasm_bindgen::JsValue>{let program=strict_text(program,4_194_304)?;let request=strict_text(request,4_194_304)?;let after=strict_text(after_json,1_048_576)?;Ok(weft_runtime::engine_temporal::check_json(&program,&request,Some(&after),true,false))}
+
+/// Truss host operations (Truss CONTRACT-015). Pure JSON; no I/O or authority.
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_installation_inspect_json(request: &str) -> String {
+    weft_runtime::truss_host::compile_truss_installation_inspect_json(request)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_installation_inspect_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_host::check_truss_installation_inspect_json(program, results)
+}

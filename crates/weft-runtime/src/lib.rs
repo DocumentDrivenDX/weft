@@ -1438,6 +1438,7 @@ pub fn compile_search_json(request: &str) -> String {
 
 #[cfg(feature = "raw-postgresql-reads")]
 pub mod engine_read;
+pub mod truss_host;
 #[cfg(feature = "raw-postgresql-reads")]
 pub mod engine_related_read;
 /// Original-object presence custody, not JSON import or native permission.

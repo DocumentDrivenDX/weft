@@ -5391,6 +5391,7 @@
             "fn:compile_native_bulk_json",
             "fn:compile_search_json",
             "mod:engine_read",
+            "mod:truss_host",
             "mod:engine_related_read",
             "struct:CurrentPresencePreparation",
             "fn:json",
@@ -5471,6 +5472,17 @@
         {
           "path": "crates/weft-runtime/src/security_mapping_cli.rs",
           "publicDeclarations": [],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_host.rs",
+          "publicDeclarations": [
+            "const:PROTOCOL",
+            "const:OPERATIONS",
+            "fn:compile_truss_installation_inspect_json",
+            "fn:check_truss_installation_inspect_json",
+            "fn:call_json"
+          ],
           "pathReferences": []
         }
       ]
@@ -5717,7 +5729,9 @@
             "fn:check_engine_temporal_read_shape_json",
             "fn:check_engine_temporal_page_shape_json",
             "fn:check_engine_temporal_read_json",
-            "fn:check_engine_temporal_page_json"
+            "fn:check_engine_temporal_page_json",
+            "fn:compile_truss_installation_inspect_json",
+            "fn:check_truss_installation_inspect_json"
           ],
           "pathReferences": []
         }
@@ -5760,6 +5774,38 @@
           "path": "tests/frontend/wasm-probe/src/lib.rs",
           "publicDeclarations": [
             "fn:resolve_json"
+          ],
+          "pathReferences": []
+        }
+      ]
+    },
+    {
+      "name": "weft-ffi",
+      "manifest": "crates/weft-ffi/Cargo.toml",
+      "responsibility": "C ABI host",
+      "ownedTypes": "C string JSON transport",
+      "constructionAndIntegration": "calls runtime; no compiler semantics",
+      "dependencies": [
+        {
+          "name": "weft-runtime",
+          "kind": "normal",
+          "optional": false,
+          "source": null,
+          "req": null,
+          "rename": null,
+          "target": null,
+          "features": [],
+          "defaultFeatures": true,
+          "path": "crates/weft-runtime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "crates/weft-ffi/src/lib.rs",
+          "publicDeclarations": [
+            "fn:weft_call",
+            "fn:weft_free",
+            "fn:weft_truss_host_protocol"
           ],
           "pathReferences": []
         }
