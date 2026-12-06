@@ -2,8 +2,17 @@
 
 Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/releases).
 
-## Unreleased
+## 0.4.58 - 2026-12-05
 
+- Truss host operations (`truss-host/0.1`, CONTRACT-019): the
+  `installation.inspect` compile/check pair (`compile_truss_installation_inspect_json`,
+  `check_truss_installation_inspect_json`, `call_json`) in
+  `weft_runtime::truss_host`, exported from the `weft` Python module and
+  `weft-wasm`. Hosts run the returned statements on their own driver; Weft does
+  no I/O. Programs carry a `sha256:` digest that check verifies.
+- New crate `weft-ffi` (not published): a C ABI (`weft_call`, `weft_free`,
+  `weft_truss_host_protocol`; header `crates/weft-ffi/include/weft.h`) over the
+  same operations, for hosts such as Go that link a static library.
 - New crate `weft-model` (published to crates.io; `crates/weft-model/README.md`): UMF
   0.10 document preparation, name and identity resolution, logical types,
   descriptors, exact literals, exact instants and diagnostics, moved out of
@@ -70,8 +79,6 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
   as crates.io would on every pull request (`cargo publish --dry-run`). The
   bundled UMF 0.10 schema moves to `crates/weft-model/schema/` so the crate
   carries it.
-
-## 0.4.58 - 2026-11-11
 
 - Generated read algebra v6 to v8 and ordinary pages (PR #59).
 - The query-codec-instructions schema reference uses the target's URN `$id`, so
