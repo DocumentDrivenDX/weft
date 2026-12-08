@@ -351,6 +351,63 @@ pub fn decode_entity_events(cell: &str) -> Result<Vec<HistoryEvent>, Malformed> 
     Ok(events)
 }
 
+/// One fact of a feed transaction (R8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedFact {
+    pub seq: String,
+    pub at: String,
+    pub kind: String,
+    pub type_id: String,
+    pub id: String,
+    pub version: String,
+    pub event_base64: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedTransaction {
+    pub writer_xid: String,
+    pub position: String,
+    pub facts: Vec<FeedFact>,
+}
+
+/// R8: `{"transactions":[…],"next":…}`; `next` is a position or null.
+pub fn decode_feed_page(cell: &str) -> Result<(Vec<FeedTransaction>, Value), Malformed> {
+    let page = payload_json(cell, 1 << 25)?;
+    let next = page.get("next").cloned().ok_or(BAD)?;
+    if !matches!(next, Value::Null | Value::String(_)) {
+        return Err(BAD);
+    }
+    let mut transactions = Vec::new();
+    for transaction in page
+        .get("transactions")
+        .and_then(Value::as_array)
+        .ok_or(BAD)?
+    {
+        let mut facts = Vec::new();
+        for fact in transaction
+            .get("facts")
+            .and_then(Value::as_array)
+            .ok_or(BAD)?
+        {
+            facts.push(FeedFact {
+                seq: decimal(fact, "seq")?.to_string(),
+                at: text(fact, "at")?.to_string(),
+                kind: text(fact, "kind")?.to_string(),
+                type_id: decimal(fact, "typeId")?.to_string(),
+                id: decimal(fact, "id")?.to_string(),
+                version: decimal(fact, "version")?.to_string(),
+                event_base64: text(fact, "eventBase64")?.to_string(),
+            });
+        }
+        transactions.push(FeedTransaction {
+            writer_xid: decimal(transaction, "writerXid")?.to_string(),
+            position: text(transaction, "position")?.to_string(),
+            facts,
+        });
+    }
+    Ok((transactions, next))
+}
+
 #[cfg(test)]
 pub(crate) fn b64(value: &Value) -> String {
     STANDARD.encode(value.to_string())

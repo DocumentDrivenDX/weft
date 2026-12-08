@@ -511,31 +511,14 @@ pub fn edge_history(
             edge.clone(),
         );
     }
-    // Endpoint node histories are offered together before the walk needs them.
-    let types = catalog.types();
-    for event in edge_events.iter().filter(|e| e.semantic()) {
-        let image = event.image()?;
-        for side in ["source", "target"] {
-            let endpoint = &image[side];
-            if let (Some(type_id), Some(id)) = (
-                decimal_text(&endpoint["typeId"]),
-                decimal_text(&endpoint["id"]),
-            ) {
-                if let Some(info) = type_id.parse::<i64>().ok().and_then(|n| types.get(&n)) {
-                    if !ctx.node_keys.contains_key(&(type_id, id.clone())) {
-                        cx.prefetch(reads::entity_events(
-                            "object",
-                            &info.node_type.document_id,
-                            &info.node_type.module_id,
-                            &info.node_type.record_id,
-                            &id,
-                            cx.release,
-                        ));
-                    }
-                }
-            }
-        }
-    }
+    probe_edge_history(
+        cx,
+        catalog,
+        edge_type,
+        association,
+        edge_id.as_deref(),
+        object_id.as_deref(),
+    );
     let names = names_of(&association.shape.properties);
     let mut semantic: Vec<(char, &Ev)> = Vec::new();
     semantic.extend(
@@ -616,6 +599,159 @@ pub fn edge_history(
         });
     }
     Ok(Ok(revisions))
+}
+
+/// Offer the reads `edge_history` will want next, as far as the cache lets us
+/// see: the entity streams, then partners, then endpoint node streams. Nothing
+/// is demanded; every missing read is only queued.
+pub fn probe_edge_history(
+    cx: &mut Cx<'_>,
+    catalog: &Catalog,
+    edge_type: &EdgeType,
+    association: &Association,
+    edge_id: Option<&str>,
+    object_id: Option<&str>,
+) {
+    let record = &association.shape.record_type;
+    let release = cx.release;
+    let mut peek = |cx: &mut Cx<'_>,
+                    kind: &str,
+                    doc: &str,
+                    module: &str,
+                    def: &str,
+                    id: &str|
+     -> Option<Vec<Ev>> {
+        let id_ok = parse_decimal(id).is_some_and(|n| (1..=i64::MAX as u128).contains(&n));
+        if !id_ok {
+            return None;
+        }
+        let read = reads::entity_events(kind, doc, module, def, id, release);
+        cx.prefetch(read.clone());
+        match cx.read(read) {
+            Ok(Entry::Cell(Some(cell))) => {
+                let events = decode_entity_events(&cell).ok()?;
+                events
+                    .into_iter()
+                    .map(|event| {
+                        let text = std::str::from_utf8(&event.content).ok()?;
+                        let json = weft_core::json::checked_json_bounded(
+                            text,
+                            event.content.len().max(1),
+                            128,
+                            event.content.len().max(1),
+                        )
+                        .ok()?;
+                        Some(Ev {
+                            xid: event.writer_xid,
+                            seq: event.seq,
+                            json,
+                        })
+                    })
+                    .collect()
+            }
+            _ => None,
+        }
+    };
+    let rel = &edge_type.relationship_id;
+    let mut edge_events = edge_id.and_then(|id| {
+        peek(
+            cx,
+            "edge",
+            &edge_type.document_id,
+            &edge_type.module_id,
+            rel,
+            id,
+        )
+    });
+    let mut object_events = object_id.and_then(|id| {
+        peek(
+            cx,
+            "object",
+            &record.document_id,
+            &record.module_id,
+            &record.record_id,
+            id,
+        )
+    });
+    let mut found_object = object_id.map(str::to_string);
+    let mut found_edge = edge_id.map(str::to_string);
+    let partner_of = |cx: &mut Cx<'_>, events: &[Ev], side: &str| -> Option<String> {
+        let first = events.iter().find(|e| e.semantic())?;
+        let key = event_key(first, association).ok().flatten()?;
+        let read = reads::association_partner(
+            &first.xid.to_string(),
+            &edge_type.document_id,
+            &edge_type.module_id,
+            rel,
+            side,
+            &key,
+            release,
+        );
+        cx.prefetch(read.clone());
+        match cx.read(read) {
+            Ok(Entry::Cell(Some(text))) => parse_decimal(&text).map(|_| text),
+            _ => None,
+        }
+    };
+    if found_object.is_none() {
+        if let Some(events) = edge_events.as_deref().filter(|e| !e.is_empty()) {
+            found_object = partner_of(cx, events, "o");
+            if let Some(id) = &found_object {
+                object_events = peek(
+                    cx,
+                    "object",
+                    &record.document_id,
+                    &record.module_id,
+                    &record.record_id,
+                    id,
+                );
+            }
+        }
+    }
+    if found_edge.is_none() {
+        if let Some(events) = object_events.as_deref().filter(|e| !e.is_empty()) {
+            found_edge = partner_of(cx, events, "e");
+            if let Some(id) = &found_edge {
+                edge_events = peek(
+                    cx,
+                    "edge",
+                    &edge_type.document_id,
+                    &edge_type.module_id,
+                    rel,
+                    id,
+                );
+            }
+        }
+    }
+    let (Some(edges), Some(objects)) = (&edge_events, &object_events) else {
+        return;
+    };
+    if edges.is_empty() || objects.is_empty() {
+        return;
+    }
+    let types = catalog.types();
+    for event in edges.iter().filter(|e| e.semantic()) {
+        let Ok(image) = event.image() else { continue };
+        for side in ["source", "target"] {
+            let endpoint = &image[side];
+            if let (Some(type_id), Some(id)) = (
+                decimal_text(&endpoint["typeId"]),
+                decimal_text(&endpoint["id"]),
+            ) {
+                if let Some(info) = type_id.parse::<i64>().ok().and_then(|n| types.get(&n)) {
+                    let n = &info.node_type;
+                    cx.prefetch(reads::entity_events(
+                        "object",
+                        &n.document_id,
+                        &n.module_id,
+                        &n.record_id,
+                        &id,
+                        release,
+                    ));
+                }
+            }
+        }
+    }
 }
 
 /// Take the event's image as the state of its side.
@@ -875,20 +1011,20 @@ pub(crate) mod tests {
         json!({"xid": xid, "seq": seq, "operation": operation, "eventVersion": version, name: image, "origin": origin(actor)})
     }
 
-    fn node_image(name: &str, extra: Vec<Value>, updated: &str) -> Value {
+    pub(crate) fn node_image(name: &str, extra: Vec<Value>, updated: &str) -> Value {
         let mut properties =
             vec![json!({"propertyId": "10", "value": {"kind": "string", "text": name}})];
         properties.extend(extra);
         json!({"kind": "object", "updatedAt": updated, "properties": properties})
     }
 
-    fn record_image(key: &str, weight: &str, updated: &str) -> Value {
+    pub(crate) fn record_image(key: &str, weight: &str, updated: &str) -> Value {
         json!({"kind": "object", "updatedAt": updated, "properties": [
             {"propertyId": "21", "value": {"kind": "decimal", "text": weight}},
             {"propertyId": "20", "value": {"kind": "string", "text": key}}]})
     }
 
-    fn edge_image(key: &str, target: &str, updated: &str) -> Value {
+    pub(crate) fn edge_image(key: &str, target: &str, updated: &str) -> Value {
         json!({"kind": "edge", "updatedAt": updated, "orderKey": {"state": "text", "text": key},
                "source": {"id": "10", "typeId": "4"}, "target": {"id": target, "typeId": "4"}})
     }
@@ -1172,7 +1308,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn edge_db() -> Db {
+    pub(crate) fn edge_db() -> Db {
         let mut db = Db::new();
         // Transaction 8100 creates the pair; 8110 changes values then the target (one merged update);
         // 8120 updates only the object; 8130 deletes (edge row first, then object).

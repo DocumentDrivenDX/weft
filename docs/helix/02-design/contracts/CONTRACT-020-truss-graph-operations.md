@@ -169,7 +169,7 @@ A program has the CONTRACT-019 members plus `state`:
 | `edges.neighborhood` | 8 | catalog; up to three node/relationship reads; page; pins |
 | `group.apply` | 8192 | each round resolves at least one read; 1,024 operations need at most about 3 reads each, plus incident pages, original request, context, apply, retry original, recover |
 | `history.revisions` | 8 | catalog; node read or edge row; one R14 call per entity (at most object, edge, partner entity, plus endpoint nodes in one prefetched round); OQ-2 decision |
-| `feed.read_after` | 8 | catalog; pins; feed page; one prefetched R14 round per touched entity and endpoint node; partner lookups; second R14 round for partners |
+| `feed.read_after` | 12 | catalog; pins (prefetched together); feed page; R14 of every touched entity (one round); partner reads; partner R14 and endpoint nodes (one round each, prefetched level by level) |
 
 #### 2.4 Statements
 
