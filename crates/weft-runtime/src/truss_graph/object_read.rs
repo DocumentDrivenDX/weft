@@ -6,7 +6,7 @@ use super::catalog::Catalog;
 use super::encodings::lookup_key_values;
 use super::native::{self, FoundObject};
 use super::plan::{catalog, malformed};
-use super::program::{refusal, Cx, Entry, Flow, Spec};
+use super::program::{refusal, Cx, Entry, Flow, Spec, Stop};
 use super::reads::{self, native_stop, Site};
 use super::values::{admit_key, kind, NodeType};
 use serde_json::{json, Map, Value};
@@ -66,14 +66,13 @@ fn lookup_problem(node_type: &NodeType, key_id: &str, key: &[Value]) -> Option<&
     None
 }
 
-/// `_read`: the node of a type and key. Refusals carry no index; callers that
-/// have one re-issue them with `with_index`.
-pub fn read_object(
-    cx: &mut Cx<'_>,
+/// The lookup read for a node, or the refusal `_read` would return before it.
+pub fn lookup_for(
     catalog: &Catalog,
     node_type: &NodeType,
     key: &[Value],
-) -> Flow<ObjectRead> {
+    release: &super::release::Release,
+) -> Result<super::program::Read, Stop> {
     let Some(record) = catalog.record(node_type) else {
         return Err(refusal("invalid", None, "unknown node type"));
     };
@@ -86,14 +85,25 @@ pub fn read_object(
     if let Some(problem) = lookup_problem(node_type, &primary.key_id, key) {
         return Err(refusal("invalid", None, problem));
     }
-    let read = reads::lookup(
+    Ok(reads::lookup(
         &node_type.document_id,
         &node_type.module_id,
         &node_type.record_id,
         &primary.key_id,
         key,
-        cx.release,
-    );
+        release,
+    ))
+}
+
+/// `_read`: the node of a type and key. Refusals carry no index; callers that
+/// have one re-issue them with `with_index`.
+pub fn read_object(
+    cx: &mut Cx<'_>,
+    catalog: &Catalog,
+    node_type: &NodeType,
+    key: &[Value],
+) -> Flow<ObjectRead> {
+    let read = lookup_for(catalog, node_type, key, cx.release)?;
     match cx.read(read)? {
         Entry::Native(sqlstate) => Err(native_stop(Site::Lookup, &sqlstate)),
         Entry::Cell(cell) => Ok(

@@ -862,7 +862,8 @@ From the decoded group result (§8.7) and `plan`:
 - **RequestConflict retry**: when R12 returns failed `request_conflict` and
   `request_id` is given, demand R5 again (a new key, `["original",request_id,
   round]`, so it is a fresh read). If it returns found, replay; on any other
-  result (none, expired, a refusal or an error) return `request_conflict`.
+  result (none, a refusal or an error) return `request_conflict`; an `expired`
+  original follows Python's `_replay` and returns `request_expired`.
 
 #### 8.7 Native group result decoding (`_result`)
 

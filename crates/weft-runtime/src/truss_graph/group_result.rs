@@ -666,23 +666,23 @@ fn success(value: &Value, request_present: bool) -> Result<GroupResult, Malforme
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use serde_json::json;
 
-    fn identity(id: &str) -> Value {
+    pub(crate) fn identity(id: &str) -> Value {
         json!({"id": id, "typeId": "4", "definitionPin": "pin", "owner": {"documentId": "adoc", "moduleId": "m"}})
     }
 
-    fn event(xid: &str) -> Value {
+    pub(crate) fn event(xid: &str) -> Value {
         json!({"sourceEpoch": "7", "historyProfile": "truss-native-owned-create/0.1", "xid": xid, "seq": "1"})
     }
 
-    fn pin() -> Value {
+    pub(crate) fn pin() -> Value {
         json!({"identity": "p", "version": "0.1", "sha256": "f".repeat(64)})
     }
 
-    fn semantic_json() -> Value {
+    pub(crate) fn semantic_json() -> Value {
         json!({"interfaceVersion": "truss-group-result/0.1.0", "executedCatalogRevision": "2", "layoutProfile": pin(), "mutationProfile": pin(),
                "results": [
                  {"operation": "create_object", "outcome": "created", "identity": identity("10"), "version": "1", "events": [event("8123")], "alias": "graph-0"},
@@ -693,7 +693,7 @@ mod tests {
                "aliases": [{"alias": "graph-0", "identity": identity("10")}]})
     }
 
-    fn token(row: &str, xid: &str, epoch: &str) -> String {
+    pub(crate) fn token(row: &str, xid: &str, epoch: &str) -> String {
         let ordered = format!(
             "{{\"interfaceVersion\":\"truss-receipt-position/0.1.0\",\"positionProfile\":{{\"identity\":\"pp\",\"version\":\"1\",\"sha256\":\"{}\"}},\"installationId\":\"inst\",\"sourceEpoch\":\"{epoch}\",\"receiptStorageRowId\":\"{row}\",\"writerXid\":\"{xid}\"}}",
             "a".repeat(64)
@@ -705,7 +705,7 @@ mod tests {
         decode_group_result_bytes(v.to_string().as_bytes(), present)
     }
 
-    fn applied(token_value: Value) -> Value {
+    pub(crate) fn applied(token_value: Value) -> Value {
         json!({"outcome": "success", "disposition": "applied", "durability": "pending", "semantic": semantic_json(),
                "receiptToken": token_value, "attemptId": "0f8fad5b-d9cb-469f-a165-70867728950e"})
     }

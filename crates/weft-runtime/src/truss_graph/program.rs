@@ -148,6 +148,14 @@ impl Cx<'_> {
         }
     }
 
+    /// The round an effect named `name` was issued in, once it has been.
+    pub fn effect_round(&self, name: &str) -> Option<u32> {
+        let prefix = format!("[{},", Value::String(name.to_string()));
+        self.cache
+            .keys()
+            .find_map(|key| key.strip_prefix(&prefix)?.strip_suffix(']')?.parse().ok())
+    }
+
     /// Consult or issue an effect. The key is `[name, round]`; once any entry
     /// with that name exists it is returned and the effect is never issued again.
     pub fn effect(&mut self, name: &str, build: impl FnOnce() -> Statement) -> Flow<Entry> {

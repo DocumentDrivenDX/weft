@@ -21,6 +21,9 @@
 //! | `plan.rs` | planner helpers shared by operations |
 //! | `object_read.rs`, `edge_read.rs` | the key reads |
 
+pub mod apply;
+#[cfg(test)]
+mod apply_tests;
 pub mod catalog;
 pub mod edge_read;
 pub mod encodings;
@@ -34,6 +37,7 @@ pub mod reads;
 pub mod release;
 pub mod statement;
 pub mod strict_json;
+pub mod translate;
 pub mod values;
 
 /// One compile/check pair as exposed to hosts and bindings.
@@ -61,6 +65,13 @@ pub const PAIRS: &[Pair] = &[
         check_name: "check_truss_edge_read_by_key_json",
         compile: edge_read::compile_json,
         check: edge_read::check_json,
+    },
+    Pair {
+        operation: apply::OPERATION,
+        compile_name: "compile_truss_graph_apply_json",
+        check_name: "check_truss_graph_apply_json",
+        compile: apply::compile_json,
+        check: apply::check_json,
     },
     Pair {
         operation: neighborhood::OPERATION,
