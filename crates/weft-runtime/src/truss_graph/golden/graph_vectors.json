@@ -1,0 +1,949 @@
+{
+ "truss_commit": "72c93aa2",
+ "e1": [
+  {
+   "name": "put_object_ascii",
+   "operations": [
+    {
+     "operation": "put_object",
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ],
+     "expected": {
+      "state": "any"
+     },
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "values": [
+      [
+       "name",
+       {
+        "kind": "string",
+        "text": "Alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    }
+   ],
+   "canonical": "{\"operations\":[{\"expected\":{\"state\":\"any\"},\"key\":[{\"kind\":\"string\",\"text\":\"alice\"}],\"operation\":\"put_object\",\"type\":[\"adoc\",\"m\",\"Person\"],\"values\":[[\"age\",{\"kind\":\"integer\",\"text\":\"31\"}],[\"name\",{\"kind\":\"string\",\"text\":\"Alice\"}]]}],\"profile\":\"truss-graph-interface/0.1\"}",
+   "digest": "7369ca8d10c0738449fcab570f8bbcb510c02fbca9eb60a0530e4d566b08b043"
+  },
+  {
+   "name": "unicode_and_controls",
+   "operations": [
+    {
+     "operation": "put_object",
+     "key": [
+      {
+       "kind": "string",
+       "text": "ключ \u0001\n\t\"\\    😀"
+      }
+     ],
+     "expected": {
+      "state": "any"
+     },
+     "type": {
+      "document_id": "dóc-日本",
+      "module_id": "mødule",
+      "record_id": "Réc😀"
+     },
+     "values": [
+      [
+       "naïve",
+       {
+        "kind": "string",
+        "text": "café"
+       }
+      ],
+      [
+       "日本語",
+       {
+        "kind": "string",
+        "text": "😀 \u001f"
+       }
+      ],
+      [
+       "b",
+       {
+        "value": true,
+        "kind": "boolean"
+       }
+      ],
+      [
+       "a",
+       {
+        "kind": "null"
+       }
+      ]
+     ]
+    }
+   ],
+   "canonical": "{\"operations\":[{\"expected\":{\"state\":\"any\"},\"key\":[{\"kind\":\"string\",\"text\":\"ключ \\u0001\\n\\t\\\"\\\\    😀\"}],\"operation\":\"put_object\",\"type\":[\"dóc-日本\",\"mødule\",\"Réc😀\"],\"values\":[[\"a\",{\"kind\":\"null\"}],[\"b\",{\"kind\":\"boolean\",\"value\":true}],[\"naïve\",{\"kind\":\"string\",\"text\":\"café\"}],[\"日本語\",{\"kind\":\"string\",\"text\":\"😀 \\u001f\"}]]}],\"profile\":\"truss-graph-interface/0.1\"}",
+   "digest": "e7328869b9f2c552df14a6f522ab2c037f46307afedaae4805614dfd31b1fcac"
+  },
+  {
+   "name": "all_value_kinds",
+   "operations": [
+    {
+     "operation": "put_object",
+     "key": [
+      {
+       "kind": "integer",
+       "text": "42"
+      }
+     ],
+     "expected": {
+      "state": "version",
+      "version": "3"
+     },
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "values": [
+      [
+       "s",
+       {
+        "kind": "string",
+        "text": "x"
+       }
+      ],
+      [
+       "i",
+       {
+        "kind": "integer",
+        "text": "5"
+       }
+      ],
+      [
+       "d",
+       {
+        "kind": "decimal",
+        "text": "1.50"
+       }
+      ],
+      [
+       "bin",
+       {
+        "kind": "binary",
+        "text": "AAEC"
+       }
+      ],
+      [
+       "t",
+       {
+        "kind": "timestamp",
+        "text": "2026-12-08T00:00:00Z"
+       }
+      ],
+      [
+       "dt",
+       {
+        "kind": "date",
+        "text": "2026-12-08"
+       }
+      ],
+      [
+       "bt",
+       {
+        "value": true,
+        "kind": "boolean"
+       }
+      ],
+      [
+       "bf",
+       {
+        "value": false,
+        "kind": "boolean"
+       }
+      ],
+      [
+       "n",
+       {
+        "kind": "null"
+       }
+      ],
+      [
+       "seq",
+       {
+        "items": [
+         {
+          "kind": "string",
+          "text": "q"
+         },
+         {
+          "kind": "null"
+         }
+        ],
+        "kind": "sequence"
+       }
+      ],
+      [
+       "map",
+       {
+        "entries": [
+         {
+          "key": "k😀",
+          "value": {
+           "items": [
+            {
+             "kind": "integer",
+             "text": "7"
+            },
+            {
+             "kind": "null"
+            },
+            {
+             "value": false,
+             "kind": "boolean"
+            }
+           ],
+           "kind": "sequence"
+          }
+         },
+         {
+          "key": "a",
+          "value": {
+           "kind": "date",
+           "text": "2026-01-02"
+          }
+         }
+        ],
+        "kind": "map"
+       }
+      ],
+      [
+       "lt",
+       {
+        "text": "2026-12-08T10:11:12.123456",
+        "kind": "localTimestamp"
+       }
+      ]
+     ]
+    }
+   ],
+   "canonical": "{\"operations\":[{\"expected\":{\"state\":\"version\",\"version\":\"3\"},\"key\":[{\"kind\":\"integer\",\"text\":\"42\"}],\"operation\":\"put_object\",\"type\":[\"adoc\",\"m\",\"Person\"],\"values\":[[\"bf\",{\"kind\":\"boolean\",\"value\":false}],[\"bin\",{\"kind\":\"binary\",\"text\":\"AAEC\"}],[\"bt\",{\"kind\":\"boolean\",\"value\":true}],[\"d\",{\"kind\":\"decimal\",\"text\":\"1.50\"}],[\"dt\",{\"kind\":\"date\",\"text\":\"2026-12-08\"}],[\"i\",{\"kind\":\"integer\",\"text\":\"5\"}],[\"lt\",{\"kind\":\"localTimestamp\",\"text\":\"2026-12-08T10:11:12.123456\"}],[\"map\",{\"entries\":[{\"key\":\"k😀\",\"value\":{\"items\":[{\"kind\":\"integer\",\"text\":\"7\"},{\"kind\":\"null\"},{\"kind\":\"boolean\",\"value\":false}],\"kind\":\"sequence\"}},{\"key\":\"a\",\"value\":{\"kind\":\"date\",\"text\":\"2026-01-02\"}}],\"kind\":\"map\"}],[\"n\",{\"kind\":\"null\"}],[\"s\",{\"kind\":\"string\",\"text\":\"x\"}],[\"seq\",{\"items\":[{\"kind\":\"string\",\"text\":\"q\"},{\"kind\":\"null\"}],\"kind\":\"sequence\"}],[\"t\",{\"kind\":\"timestamp\",\"text\":\"2026-12-08T00:00:00Z\"}]]}],\"profile\":\"truss-graph-interface/0.1\"}",
+   "digest": "1aa77880a60877ea42811e134af46a85501048190ed0e47ede1ff697b7f3505b"
+  },
+  {
+   "name": "put_edge",
+   "operations": [
+    {
+     "operation": "put_edge",
+     "key": [
+      {
+       "kind": "string",
+       "text": "e1"
+      }
+     ],
+     "expected": {
+      "state": "absent"
+     },
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "relationship_id": "Knows"
+     },
+     "values": [
+      [
+       "weight",
+       {
+        "kind": "decimal",
+        "text": "2.5"
+       }
+      ],
+      [
+       "note",
+       {
+        "kind": "string",
+        "text": "hi"
+       }
+      ]
+     ],
+     "source": {
+      "type": {
+       "document_id": "adoc",
+       "module_id": "m",
+       "record_id": "Person"
+      },
+      "key": [
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ]
+     },
+     "target": {
+      "type": {
+       "document_id": "dóc-日本",
+       "module_id": "mødule",
+       "record_id": "Réc😀"
+      },
+      "key": [
+       {
+        "kind": "string",
+        "text": "bob"
+       },
+       {
+        "kind": "integer",
+        "text": "7"
+       }
+      ]
+     }
+    }
+   ],
+   "canonical": "{\"operations\":[{\"expected\":{\"state\":\"absent\"},\"key\":[{\"kind\":\"string\",\"text\":\"e1\"}],\"operation\":\"put_edge\",\"source\":[[\"adoc\",\"m\",\"Person\"],[{\"kind\":\"string\",\"text\":\"alice\"}]],\"target\":[[\"dóc-日本\",\"mødule\",\"Réc😀\"],[{\"kind\":\"string\",\"text\":\"bob\"},{\"kind\":\"integer\",\"text\":\"7\"}]],\"type\":[\"adoc\",\"m\",\"Knows\"],\"values\":[[\"note\",{\"kind\":\"string\",\"text\":\"hi\"}],[\"weight\",{\"kind\":\"decimal\",\"text\":\"2.5\"}]]}],\"profile\":\"truss-graph-interface/0.1\"}",
+   "digest": "fa6e009914b0d42a01dd762a77fe7fd4f474586c9f37c78d4c0d060faa102806"
+  },
+  {
+   "name": "put_edge_no_values",
+   "operations": [
+    {
+     "operation": "put_edge",
+     "key": [
+      {
+       "kind": "string",
+       "text": "e😀"
+      }
+     ],
+     "expected": {
+      "state": "any"
+     },
+     "type": {
+      "document_id": "dóc-日本",
+      "module_id": "mødule",
+      "relationship_id": "Rel😀"
+     },
+     "values": [],
+     "source": {
+      "type": {
+       "document_id": "adoc",
+       "module_id": "m",
+       "record_id": "Person"
+      },
+      "key": []
+     },
+     "target": {
+      "type": {
+       "document_id": "adoc",
+       "module_id": "m",
+       "record_id": "Person"
+      },
+      "key": [
+       {
+        "kind": "null"
+       }
+      ]
+     }
+    }
+   ],
+   "canonical": "{\"operations\":[{\"expected\":{\"state\":\"any\"},\"key\":[{\"kind\":\"string\",\"text\":\"e😀\"}],\"operation\":\"put_edge\",\"source\":[[\"adoc\",\"m\",\"Person\"],[]],\"target\":[[\"adoc\",\"m\",\"Person\"],[{\"kind\":\"null\"}]],\"type\":[\"dóc-日本\",\"mødule\",\"Rel😀\"],\"values\":[]}],\"profile\":\"truss-graph-interface/0.1\"}",
+   "digest": "322f24920ed42a7bf3627ce27211179a328cfac6d91fac582cb4e5c0b5719ad1"
+  },
+  {
+   "name": "deletes",
+   "operations": [
+    {
+     "operation": "delete_object",
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ],
+     "expected": {
+      "state": "version",
+      "version": "12"
+     },
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     }
+    },
+    {
+     "operation": "delete_edge",
+     "key": [
+      {
+       "kind": "string",
+       "text": "e1"
+      }
+     ],
+     "expected": {
+      "state": "any"
+     },
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "relationship_id": "Knows"
+     }
+    }
+   ],
+   "canonical": "{\"operations\":[{\"expected\":{\"state\":\"version\",\"version\":\"12\"},\"key\":[{\"kind\":\"string\",\"text\":\"alice\"}],\"operation\":\"delete_object\",\"type\":[\"adoc\",\"m\",\"Person\"]},{\"expected\":{\"state\":\"any\"},\"key\":[{\"kind\":\"string\",\"text\":\"e1\"}],\"operation\":\"delete_edge\",\"type\":[\"adoc\",\"m\",\"Knows\"]}],\"profile\":\"truss-graph-interface/0.1\"}",
+   "digest": "120a14d2b244fb4366dc470e53e8caf2cf42a35c7a8c5010ad0b95eddbcd5962"
+  },
+  {
+   "name": "mixed_group",
+   "operations": [
+    {
+     "operation": "put_object",
+     "key": [
+      {
+       "kind": "string",
+       "text": "a"
+      }
+     ],
+     "expected": {
+      "state": "any"
+     },
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "values": [
+      [
+       "z",
+       {
+        "kind": "integer",
+        "text": "1"
+       }
+      ],
+      [
+       "b",
+       {
+        "kind": "integer",
+        "text": "2"
+       }
+      ],
+      [
+       "m",
+       {
+        "kind": "integer",
+        "text": "3"
+       }
+      ]
+     ]
+    },
+    {
+     "operation": "put_edge",
+     "key": [
+      {
+       "kind": "string",
+       "text": "k"
+      }
+     ],
+     "expected": {
+      "state": "any"
+     },
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "relationship_id": "Knows"
+     },
+     "values": [
+      [
+       "w",
+       {
+        "kind": "string",
+        "text": "x"
+       }
+      ]
+     ],
+     "source": {
+      "type": {
+       "document_id": "adoc",
+       "module_id": "m",
+       "record_id": "Person"
+      },
+      "key": [
+       {
+        "kind": "string",
+        "text": "a"
+       }
+      ]
+     },
+     "target": {
+      "type": {
+       "document_id": "adoc",
+       "module_id": "m",
+       "record_id": "Person"
+      },
+      "key": [
+       {
+        "kind": "string",
+        "text": "b"
+       }
+      ]
+     }
+    },
+    {
+     "operation": "delete_edge",
+     "key": [
+      {
+       "kind": "string",
+       "text": "old"
+      }
+     ],
+     "expected": {
+      "state": "version",
+      "version": "9"
+     },
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "relationship_id": "Knows"
+     }
+    },
+    {
+     "operation": "delete_object",
+     "key": [
+      {
+       "kind": "string",
+       "text": "gone"
+      }
+     ],
+     "expected": {
+      "state": "absent"
+     },
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     }
+    }
+   ],
+   "canonical": "{\"operations\":[{\"expected\":{\"state\":\"any\"},\"key\":[{\"kind\":\"string\",\"text\":\"a\"}],\"operation\":\"put_object\",\"type\":[\"adoc\",\"m\",\"Person\"],\"values\":[[\"b\",{\"kind\":\"integer\",\"text\":\"2\"}],[\"m\",{\"kind\":\"integer\",\"text\":\"3\"}],[\"z\",{\"kind\":\"integer\",\"text\":\"1\"}]]},{\"expected\":{\"state\":\"any\"},\"key\":[{\"kind\":\"string\",\"text\":\"k\"}],\"operation\":\"put_edge\",\"source\":[[\"adoc\",\"m\",\"Person\"],[{\"kind\":\"string\",\"text\":\"a\"}]],\"target\":[[\"adoc\",\"m\",\"Person\"],[{\"kind\":\"string\",\"text\":\"b\"}]],\"type\":[\"adoc\",\"m\",\"Knows\"],\"values\":[[\"w\",{\"kind\":\"string\",\"text\":\"x\"}]]},{\"expected\":{\"state\":\"version\",\"version\":\"9\"},\"key\":[{\"kind\":\"string\",\"text\":\"old\"}],\"operation\":\"delete_edge\",\"type\":[\"adoc\",\"m\",\"Knows\"]},{\"expected\":{\"state\":\"absent\"},\"key\":[{\"kind\":\"string\",\"text\":\"gone\"}],\"operation\":\"delete_object\",\"type\":[\"adoc\",\"m\",\"Person\"]}],\"profile\":\"truss-graph-interface/0.1\"}",
+   "digest": "06c302856096fab897dce4992d20119604db0fa4e4c8435e32d1b5c6c1d18c35"
+  }
+ ],
+ "e7": [
+  {
+   "cursor": {
+    "documentId": "adoc",
+    "moduleId": "m",
+    "relationshipId": "Knows",
+    "key": "e1"
+   },
+   "token": "eyJkb2N1bWVudElkIjoiYWRvYyIsImtleSI6ImUxIiwibW9kdWxlSWQiOiJtIiwicmVsYXRpb25zaGlwSWQiOiJLbm93cyJ9",
+   "json": "{\"documentId\":\"adoc\",\"key\":\"e1\",\"moduleId\":\"m\",\"relationshipId\":\"Knows\"}"
+  },
+  {
+   "cursor": {
+    "documentId": "dóc-日本",
+    "moduleId": "mødule",
+    "relationshipId": "Rel😀",
+    "key": "ключ\n\"\\ "
+   },
+   "token": "eyJkb2N1bWVudElkIjoiZFx1MDBmM2MtXHU2NWU1XHU2NzJjIiwia2V5IjoiXHUwNDNhXHUwNDNiXHUwNDRlXHUwNDQ3XHUwMDdmXG5cIlxcXHUyMDI4IiwibW9kdWxlSWQiOiJtXHUwMGY4ZHVsZSIsInJlbGF0aW9uc2hpcElkIjoiUmVsXHVkODNkXHVkZTAwIn0=",
+   "json": "{\"documentId\":\"d\\u00f3c-\\u65e5\\u672c\",\"key\":\"\\u043a\\u043b\\u044e\\u0447\\u007f\\n\\\"\\\\\\u2028\",\"moduleId\":\"m\\u00f8dule\",\"relationshipId\":\"Rel\\ud83d\\ude00\"}"
+  },
+  {
+   "cursor": {
+    "documentId": "a",
+    "moduleId": "b",
+    "relationshipId": "c",
+    "key": "😀𐀀z\u0000"
+   },
+   "token": "eyJkb2N1bWVudElkIjoiYSIsImtleSI6Ilx1ZDgzZFx1ZGUwMFx1ZDgwMFx1ZGMwMHpcdTAwMDAiLCJtb2R1bGVJZCI6ImIiLCJyZWxhdGlvbnNoaXBJZCI6ImMifQ==",
+   "json": "{\"documentId\":\"a\",\"key\":\"\\ud83d\\ude00\\ud800\\udc00z\\u0000\",\"moduleId\":\"b\",\"relationshipId\":\"c\"}"
+  },
+  {
+   "cursor": {
+    "documentId": "d",
+    "moduleId": "m",
+    "relationshipId": "r",
+    "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+   },
+   "token": "eyJkb2N1bWVudElkIjoiZCIsImtleSI6Imtra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2siLCJtb2R1bGVJZCI6Im0iLCJyZWxhdGlvbnNoaXBJZCI6InIifQ==",
+   "json": "{\"documentId\":\"d\",\"key\":\"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\",\"moduleId\":\"m\",\"relationshipId\":\"r\"}"
+  }
+ ],
+ "e6": [
+  {
+   "key": [
+    {
+     "kind": "string",
+     "text": "alice"
+    }
+   ],
+   "python": "[{\"kind\":\"string\",\"text\":\"alice\"}]"
+  },
+  {
+   "key": [
+    {
+     "kind": "string",
+     "text": "a"
+    },
+    {
+     "kind": "string",
+     "text": "b"
+    }
+   ],
+   "python": "[{\"kind\":\"string\",\"text\":\"a\"},{\"kind\":\"string\",\"text\":\"b\"}]"
+  },
+  {
+   "key": [
+    {
+     "kind": "integer",
+     "text": "5"
+    },
+    {
+     "kind": "string",
+     "text": "x"
+    }
+   ],
+   "python": "[{\"kind\":\"integer\",\"text\":\"5\"},{\"kind\":\"string\",\"text\":\"x\"}]"
+  },
+  {
+   "key": [
+    {
+     "value": true,
+     "kind": "boolean"
+    }
+   ],
+   "python": "[{\"value\":true,\"kind\":\"boolean\"}]"
+  },
+  {
+   "key": [
+    {
+     "kind": "string",
+     "text": "ключ😀"
+    }
+   ],
+   "python": "[{\"kind\":\"string\",\"text\":\"ключ😀\"}]"
+  },
+  {
+   "key": [
+    {
+     "kind": "decimal",
+     "text": "1.5"
+    },
+    {
+     "kind": "binary",
+     "text": "AA=="
+    }
+   ],
+   "python": "[{\"kind\":\"decimal\",\"text\":\"1.5\"},{\"kind\":\"binary\",\"text\":\"AA==\"}]"
+  }
+ ],
+ "e5": [
+  {
+   "documents": [
+    {
+     "document_id": "adoc",
+     "source_text": "module m { }\n"
+    },
+    {
+     "document_id": "b-ключ",
+     "source_text": "text with \"quotes\" \\ \n and 😀"
+    }
+   ],
+   "bytes": "[{\"documentId\":\"adoc\",\"sourceText\":\"module m { }\\n\"},{\"documentId\":\"b-ключ\",\"sourceText\":\"text with \\\"quotes\\\" \\\\ \\n and 😀\"}]"
+  }
+ ],
+ "e4": [
+  {
+   "request": null,
+   "bytes": "{\"state\":\"none\"}"
+  },
+  {
+   "request": {
+    "authorized_scope_identity": "scope:ab12",
+    "request_id": "r-1"
+   },
+   "bytes": "{\"identity\":{\"authorizedScopeIdentity\":\"scope:ab12\",\"inputProfile\":\"truss-group-input/0.1.0\",\"interfaceVersion\":\"truss-request-identity/0.1.0\",\"requestId\":\"r-1\"},\"state\":\"present\"}"
+  },
+  {
+   "request": {
+    "authorized_scope_identity": "scope:ab12",
+    "request_id": "ключ-😀 \"x\""
+   },
+   "bytes": "{\"identity\":{\"authorizedScopeIdentity\":\"scope:ab12\",\"inputProfile\":\"truss-group-input/0.1.0\",\"interfaceVersion\":\"truss-request-identity/0.1.0\",\"requestId\":\"ключ-😀 \\\"x\\\"\"},\"state\":\"present\"}"
+  }
+ ],
+ "e2": [
+  {
+   "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "actor": null,
+   "now": null,
+   "wire": {
+    "entries": [
+     {
+      "key": "truss.graph.request",
+      "value": {
+       "kind": "string",
+       "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     }
+    ],
+    "kind": "map"
+   },
+   "bytes": "{\"entries\":[{\"key\":\"truss.graph.request\",\"value\":{\"kind\":\"string\",\"text\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}],\"kind\":\"map\"}"
+  },
+  {
+   "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "actor": "alice",
+   "now": null,
+   "wire": {
+    "entries": [
+     {
+      "key": "actor",
+      "value": {
+       "kind": "string",
+       "text": "alice"
+      }
+     },
+     {
+      "key": "truss.graph.request",
+      "value": {
+       "kind": "string",
+       "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     }
+    ],
+    "kind": "map"
+   },
+   "bytes": "{\"entries\":[{\"key\":\"actor\",\"value\":{\"kind\":\"string\",\"text\":\"alice\"}},{\"key\":\"truss.graph.request\",\"value\":{\"kind\":\"string\",\"text\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}],\"kind\":\"map\"}"
+  },
+  {
+   "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "actor": null,
+   "now": "2026-12-08T00:00:00Z",
+   "wire": {
+    "entries": [
+     {
+      "key": "now",
+      "value": {
+       "kind": "string",
+       "text": "2026-12-08T00:00:00Z"
+      }
+     },
+     {
+      "key": "truss.graph.request",
+      "value": {
+       "kind": "string",
+       "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     }
+    ],
+    "kind": "map"
+   },
+   "bytes": "{\"entries\":[{\"key\":\"now\",\"value\":{\"kind\":\"string\",\"text\":\"2026-12-08T00:00:00Z\"}},{\"key\":\"truss.graph.request\",\"value\":{\"kind\":\"string\",\"text\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}],\"kind\":\"map\"}"
+  },
+  {
+   "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "actor": "zoë",
+   "now": "2026-12-08T00:00:00Z",
+   "wire": {
+    "entries": [
+     {
+      "key": "actor",
+      "value": {
+       "kind": "string",
+       "text": "zoë"
+      }
+     },
+     {
+      "key": "now",
+      "value": {
+       "kind": "string",
+       "text": "2026-12-08T00:00:00Z"
+      }
+     },
+     {
+      "key": "truss.graph.request",
+      "value": {
+       "kind": "string",
+       "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     }
+    ],
+    "kind": "map"
+   },
+   "bytes": "{\"entries\":[{\"key\":\"actor\",\"value\":{\"kind\":\"string\",\"text\":\"zoë\"}},{\"key\":\"now\",\"value\":{\"kind\":\"string\",\"text\":\"2026-12-08T00:00:00Z\"}},{\"key\":\"truss.graph.request\",\"value\":{\"kind\":\"string\",\"text\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}],\"kind\":\"map\"}"
+  }
+ ],
+ "e3": [
+  {
+   "wire": {
+    "layoutProfile": {
+     "identity": "l",
+     "version": "0.1",
+     "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "mutationProfile": {
+     "identity": "m",
+     "version": "0.1",
+     "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "valueProfile": {
+     "identity": "v",
+     "version": "0.1",
+     "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "catalog": {
+     "selection": "current"
+    },
+    "operations": [
+     {
+      "typeDefinitionPin": "tp",
+      "values": [
+       {
+        "name": "ñame",
+        "value": {
+         "kind": "string",
+         "text": "😀"
+        }
+       },
+       {
+        "name": "n",
+        "value": {
+         "kind": "null"
+        }
+       }
+      ],
+      "ownership": {
+       "state": "rootless"
+      },
+      "alias": "graph-0",
+      "operation": "create_object"
+     },
+     {
+      "target": {
+       "identity": {
+        "id": "10",
+        "typeId": "4",
+        "definitionPin": "pin-a",
+        "owner": {
+         "documentId": "adoc",
+         "moduleId": "m"
+        }
+       },
+       "state": "stored"
+      },
+      "set": [
+       {
+        "name": "b",
+        "value": {
+         "value": true,
+         "kind": "boolean"
+        }
+       }
+      ],
+      "unset": [
+       "x",
+       "y"
+      ],
+      "expectedVersion": "3",
+      "operation": "update_object"
+     },
+     {
+      "relationshipDefinitionPin": "rp",
+      "source": {
+       "alias": "graph-0",
+       "state": "alias"
+      },
+      "target": {
+       "identity": {
+        "id": "10",
+        "typeId": "4",
+        "definitionPin": "pin-a",
+        "owner": {
+         "documentId": "adoc",
+         "moduleId": "m"
+        }
+       },
+       "state": "stored"
+      },
+      "values": [],
+      "orderKey": {
+       "text": "e1",
+       "state": "text"
+      },
+      "alias": "graph-2",
+      "operation": "create_edge"
+     },
+     {
+      "target": {
+       "identity": {
+        "id": "10",
+        "typeId": "4",
+        "definitionPin": "pin-a",
+        "owner": {
+         "documentId": "adoc",
+         "moduleId": "m"
+        }
+       },
+       "state": "stored"
+      },
+      "set": [],
+      "unset": [],
+      "endpointChange": {
+       "source": {
+        "alias": "a",
+        "state": "alias"
+       },
+       "target": {
+        "identity": {
+         "id": "10",
+         "typeId": "4",
+         "definitionPin": "pin-a",
+         "owner": {
+          "documentId": "adoc",
+          "moduleId": "m"
+         }
+        },
+        "state": "stored"
+       }
+      },
+      "operation": "update_edge"
+     },
+     {
+      "operation": "delete_object",
+      "target": {
+       "identity": {
+        "id": "10",
+        "typeId": "4",
+        "definitionPin": "pin-a",
+        "owner": {
+         "documentId": "adoc",
+         "moduleId": "m"
+        }
+       },
+       "state": "stored"
+      }
+     }
+    ],
+    "assertedOrigin": {
+     "entries": [
+      {
+       "key": "truss.graph.request",
+       "value": {
+        "kind": "string",
+        "text": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+       }
+      }
+     ],
+     "kind": "map"
+    },
+    "interfaceVersion": "truss-group-input/0.1.0"
+   },
+   "bytes": "{\"assertedOrigin\":{\"entries\":[{\"key\":\"truss.graph.request\",\"value\":{\"kind\":\"string\",\"text\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}}],\"kind\":\"map\"},\"catalog\":{\"selection\":\"current\"},\"interfaceVersion\":\"truss-group-input/0.1.0\",\"layoutProfile\":{\"identity\":\"l\",\"sha256\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"version\":\"0.1\"},\"mutationProfile\":{\"identity\":\"m\",\"sha256\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"version\":\"0.1\"},\"operations\":[{\"alias\":\"graph-0\",\"operation\":\"create_object\",\"ownership\":{\"state\":\"rootless\"},\"typeDefinitionPin\":\"tp\",\"values\":[{\"name\":\"ñame\",\"value\":{\"kind\":\"string\",\"text\":\"😀\"}},{\"name\":\"n\",\"value\":{\"kind\":\"null\"}}]},{\"expectedVersion\":\"3\",\"operation\":\"update_object\",\"set\":[{\"name\":\"b\",\"value\":{\"kind\":\"boolean\",\"value\":true}}],\"target\":{\"identity\":{\"definitionPin\":\"pin-a\",\"id\":\"10\",\"owner\":{\"documentId\":\"adoc\",\"moduleId\":\"m\"},\"typeId\":\"4\"},\"state\":\"stored\"},\"unset\":[\"x\",\"y\"]},{\"alias\":\"graph-2\",\"operation\":\"create_edge\",\"orderKey\":{\"state\":\"text\",\"text\":\"e1\"},\"relationshipDefinitionPin\":\"rp\",\"source\":{\"alias\":\"graph-0\",\"state\":\"alias\"},\"target\":{\"identity\":{\"definitionPin\":\"pin-a\",\"id\":\"10\",\"owner\":{\"documentId\":\"adoc\",\"moduleId\":\"m\"},\"typeId\":\"4\"},\"state\":\"stored\"},\"values\":[]},{\"endpointChange\":{\"source\":{\"alias\":\"a\",\"state\":\"alias\"},\"target\":{\"identity\":{\"definitionPin\":\"pin-a\",\"id\":\"10\",\"owner\":{\"documentId\":\"adoc\",\"moduleId\":\"m\"},\"typeId\":\"4\"},\"state\":\"stored\"}},\"operation\":\"update_edge\",\"set\":[],\"target\":{\"identity\":{\"definitionPin\":\"pin-a\",\"id\":\"10\",\"owner\":{\"documentId\":\"adoc\",\"moduleId\":\"m\"},\"typeId\":\"4\"},\"state\":\"stored\"},\"unset\":[]},{\"operation\":\"delete_object\",\"target\":{\"identity\":{\"definitionPin\":\"pin-a\",\"id\":\"10\",\"owner\":{\"documentId\":\"adoc\",\"moduleId\":\"m\"},\"typeId\":\"4\"},\"state\":\"stored\"}}],\"valueProfile\":{\"identity\":\"v\",\"sha256\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"version\":\"0.1\"}}"
+  }
+ ]
+}

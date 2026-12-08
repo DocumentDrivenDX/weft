@@ -5160,6 +5160,18 @@
       "constructionAndIntegration": "constructs backend implementations; CLI alone owns stdin/stdout",
       "dependencies": [
         {
+          "name": "base64",
+          "kind": "normal",
+          "optional": false,
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "req": "=0.22.1",
+          "rename": null,
+          "target": null,
+          "features": [],
+          "defaultFeatures": true,
+          "path": null
+        },
+        {
           "name": "serde",
           "kind": "dev",
           "optional": false,
@@ -5391,6 +5403,7 @@
             "fn:compile_native_bulk_json",
             "fn:compile_search_json",
             "mod:engine_read",
+            "mod:truss_graph",
             "mod:truss_host",
             "mod:engine_related_read",
             "struct:CurrentPresencePreparation",
@@ -5478,10 +5491,246 @@
           "path": "crates/weft-runtime/src/truss_host.rs",
           "publicDeclarations": [
             "const:PROTOCOL",
+            "const:PROTOCOL_V1",
             "const:OPERATIONS",
             "fn:compile_truss_installation_inspect_json",
             "fn:check_truss_installation_inspect_json",
             "fn:call_json"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/catalog.rs",
+          "publicDeclarations": [
+            "struct:TypeDef",
+            "struct:Property",
+            "struct:Key",
+            "struct:Relationship",
+            "struct:Module",
+            "struct:Catalog",
+            "struct:Record",
+            "struct:TypeInfo",
+            "struct:AssociationShape"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/edge_read.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/encodings.rs",
+          "publicDeclarations": [
+            "const:GRAPH_ORIGIN_KEY",
+            "const:GRAPH_PROFILE",
+            "fn:canonical_bytes",
+            "fn:operation_wire",
+            "fn:graph_request_digest",
+            "fn:asserted_origin",
+            "fn:group_input_bytes",
+            "fn:group_request_bytes",
+            "fn:documents_bytes",
+            "fn:lookup_key_values",
+            "fn:history_selection",
+            "fn:ascii_json",
+            "struct:EdgeCursor",
+            "fn:neighborhood_continuation",
+            "fn:decode_continuation"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/group_result.rs",
+          "publicDeclarations": [
+            "struct:Event",
+            "enum:Outcome",
+            "struct:OpResult",
+            "struct:Semantic",
+            "enum:Failure",
+            "struct:Success",
+            "enum:GroupResult",
+            "struct:ReceiptLocator",
+            "fn:decode_receipt_position",
+            "fn:check_receipt_observation",
+            "fn:decode_group_result",
+            "fn:decode_group_result_bytes"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/mod.rs",
+          "publicDeclarations": [
+            "mod:catalog",
+            "mod:edge_read",
+            "mod:encodings",
+            "mod:group_result",
+            "mod:native",
+            "mod:object_read",
+            "mod:plan",
+            "mod:program",
+            "mod:reads",
+            "mod:release",
+            "mod:statement",
+            "mod:strict_json",
+            "mod:values"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/native.rs",
+          "publicDeclarations": [
+            "fn:decode_base64",
+            "fn:payload_json",
+            "fn:decode_pin",
+            "struct:Identity",
+            "struct:FoundObject",
+            "fn:decode_lookup",
+            "struct:RowEntity",
+            "struct:EdgeRow",
+            "fn:decode_edge_row_value",
+            "fn:decode_edge_row",
+            "fn:decode_incident",
+            "struct:ProfilePin",
+            "struct:GroupContext",
+            "fn:decode_group_context",
+            "enum:OriginalRequest",
+            "fn:decode_original_request",
+            "struct:HistoryEvent",
+            "fn:decode_entity_events"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/object_read.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "enum:ObjectRead",
+            "fn:read_object",
+            "fn:found_value",
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/plan.rs",
+          "publicDeclarations": [
+            "fn:malformed",
+            "fn:catalog",
+            "fn:type_pin",
+            "fn:relationship_pin",
+            "struct:Association",
+            "fn:association",
+            "fn:edge_row",
+            "fn:project_edge"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/program.rs",
+          "publicDeclarations": [
+            "const:PROTOCOL",
+            "const:STATE_SCHEMA",
+            "enum:ReadKind",
+            "struct:Read",
+            "enum:Entry",
+            "enum:Stop",
+            "type:Flow",
+            "fn:obligation",
+            "fn:refusal",
+            "fn:native_error",
+            "fn:with_index",
+            "struct:Cx",
+            "type:Planner",
+            "type:Normalizer",
+            "struct:Spec",
+            "fn:compile",
+            "fn:check"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/reads.rs",
+          "publicDeclarations": [
+            "fn:reader_catalog",
+            "fn:lookup",
+            "fn:type_reference",
+            "fn:relationship_reference",
+            "fn:original_request",
+            "fn:edge_by_key",
+            "fn:incident_edges",
+            "fn:read_after",
+            "fn:association_partner",
+            "fn:history_page",
+            "fn:group_context",
+            "fn:apply_group",
+            "fn:recover_group",
+            "enum:Site",
+            "enum:Mapped",
+            "fn:map_native",
+            "fn:native_stop"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/release.rs",
+          "publicDeclarations": [
+            "struct:Release"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/statement.rs",
+          "publicDeclarations": [
+            "struct:Statement",
+            "enum:Cast",
+            "struct:Args"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/strict_json.rs",
+          "publicDeclarations": [
+            "enum:Refusal",
+            "struct:Limits",
+            "fn:decode",
+            "fn:decode_acceptance"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/values.rs",
+          "publicDeclarations": [
+            "struct:Malformed",
+            "const:TEXT_KINDS",
+            "fn:kind",
+            "fn:string_cell",
+            "fn:string_text",
+            "fn:admit_cell",
+            "fn:cells_equal",
+            "fn:valid_local_timestamp",
+            "fn:decode_stored_cell",
+            "fn:decode_flat_cell",
+            "struct:Declared",
+            "fn:declared_kind",
+            "fn:value_problem",
+            "struct:NodeType",
+            "struct:EdgeType",
+            "fn:admit_key",
+            "enum:Expected",
+            "fn:parse_decimal",
+            "struct:NodeRef",
+            "enum:Kind",
+            "struct:Operation",
+            "fn:admit_operation",
+            "fn:admit_operations"
           ],
           "pathReferences": []
         }

@@ -10,14 +10,26 @@
 
 use serde_json::{json, Map, Value};
 
-pub const PROTOCOL: &str = "truss-host/0.1";
+/// The protocol of the graph operations and the current protocol.
+pub const PROTOCOL: &str = "truss-host/0.2";
+/// `installation.inspect` is also accepted under the original protocol.
+pub const PROTOCOL_V1: &str = "truss-host/0.1";
 const MAX_INPUT_BYTES: usize = 1 << 20;
 
 /// Operation names accepted by [`call_json`].
 pub const OPERATIONS: &[&str] = &[
     "compile_truss_installation_inspect_json",
     "check_truss_installation_inspect_json",
+    "compile_truss_object_read_by_key_json",
+    "check_truss_object_read_by_key_json",
+    "compile_truss_edge_read_by_key_json",
+    "check_truss_edge_read_by_key_json",
 ];
+
+/// Both protocol revisions are accepted for `installation.inspect`.
+fn accepts_protocol(value: Option<&str>) -> bool {
+    value == Some(PROTOCOL) || value == Some(PROTOCOL_V1)
+}
 
 const INSTALLATION_RELATIONS: [&str; 6] = [
     "schema_head",
@@ -43,15 +55,32 @@ fn parse_bounded(raw: &str) -> Option<Value> {
     serde_json::from_str(raw).ok()
 }
 
-fn digest(program_without_digest: &Value) -> String {
+pub(crate) fn digest(program_without_digest: &Value) -> String {
     let canonical = weft_core::mutation::canonical(program_without_digest);
     format!("sha256:{}", weft_core::json::sha256(canonical.as_bytes()))
 }
 
-fn seal(mut program: Map<String, Value>) -> Value {
+/// The program object with its digest member (no `program` wrapper).
+pub(crate) fn seal_program(mut program: Map<String, Value>) -> Value {
     let unsealed = Value::Object(program.clone());
     program.insert("digest".into(), Value::String(digest(&unsealed)));
-    json!({ "program": Value::Object(program) })
+    Value::Object(program)
+}
+
+/// Recompute the digest of an existing program object.
+#[cfg(test)]
+pub(crate) fn seal_value(mut program: Value) -> Value {
+    if let Some(object) = program.as_object_mut() {
+        object.remove("digest");
+    }
+    let Value::Object(object) = program else {
+        return program;
+    };
+    seal_program(object)
+}
+
+fn seal(program: Map<String, Value>) -> Value {
+    json!({ "program": seal_program(program) })
 }
 
 /// Verify a program returned by a host against its operation and digest.
@@ -59,16 +88,22 @@ fn verify_program(program: &Value, operation: &str) -> Result<(), Value> {
     let object = program
         .as_object()
         .ok_or_else(|| outcome_error("execution_obligation", "Program object required"))?;
-    if object.get("protocol").and_then(Value::as_str) != Some(PROTOCOL)
+    if !accepts_protocol(object.get("protocol").and_then(Value::as_str))
         || object.get("operation").and_then(Value::as_str) != Some(operation)
     {
-        return Err(outcome_error("execution_obligation", "Program protocol or operation mismatch"));
+        return Err(outcome_error(
+            "execution_obligation",
+            "Program protocol or operation mismatch",
+        ));
     }
     let claimed = object.get("digest").and_then(Value::as_str).unwrap_or("");
     let mut unsealed = object.clone();
     unsealed.remove("digest");
     if claimed != digest(&Value::Object(unsealed)) {
-        return Err(outcome_error("execution_obligation", "Program digest mismatch"));
+        return Err(outcome_error(
+            "execution_obligation",
+            "Program digest mismatch",
+        ));
     }
     Ok(())
 }
@@ -97,7 +132,8 @@ fn statement_error(error: &Value) -> Value {
 }
 
 /// Validate the request envelope for an operation with an empty input.
-fn empty_input_request(request: &str, operation: &str) -> Result<(), Value> {
+/// Returns the request's protocol, which the program echoes.
+fn empty_input_request(request: &str, operation: &str) -> Result<String, Value> {
     let value = parse_bounded(request)
         .ok_or_else(|| refused("invalid_request", "Bounded JSON request required"))?;
     let object = value
@@ -108,18 +144,27 @@ fn empty_input_request(request: &str, operation: &str) -> Result<(), Value> {
         && object.contains_key("operation")
         && object.contains_key("input");
     if !keys_ok {
-        return Err(refused("invalid_request", "Request requires exactly protocol, operation and input"));
+        return Err(refused(
+            "invalid_request",
+            "Request requires exactly protocol, operation and input",
+        ));
     }
-    if object["protocol"].as_str() != Some(PROTOCOL) {
-        return Err(refused("unsupported_protocol", "Unsupported truss-host protocol"));
+    if !accepts_protocol(object["protocol"].as_str()) {
+        return Err(refused(
+            "unsupported_protocol",
+            "Unsupported truss-host protocol",
+        ));
     }
     if object["operation"].as_str() != Some(operation) {
         return Err(refused("invalid_request", "Operation mismatch"));
     }
     if object["input"].as_object().map(Map::is_empty) != Some(true) {
-        return Err(refused("invalid_request", "Operation input must be an empty object"));
+        return Err(refused(
+            "invalid_request",
+            "Operation input must be an empty object",
+        ));
     }
-    Ok(())
+    Ok(object["protocol"].as_str().unwrap_or(PROTOCOL).to_string())
 }
 
 fn installation_inspect_sql() -> String {
@@ -142,11 +187,12 @@ WHERE n.nspname OPERATOR(pg_catalog.=) 'truss' AND c.relname OPERATOR(pg_catalog
 /// Compile `installation.inspect`: one `pg_catalog`-only statement.
 pub fn compile_truss_installation_inspect_json(request: &str) -> String {
     const OPERATION: &str = "installation.inspect";
-    if let Err(outcome) = empty_input_request(request, OPERATION) {
-        return outcome.to_string();
-    }
+    let protocol = match empty_input_request(request, OPERATION) {
+        Ok(protocol) => protocol,
+        Err(outcome) => return outcome.to_string(),
+    };
     let mut program = Map::new();
-    program.insert("protocol".into(), json!(PROTOCOL));
+    program.insert("protocol".into(), json!(protocol));
     program.insert("operation".into(), json!(OPERATION));
     program.insert("round".into(), json!(1));
     program.insert("max_rounds".into(), json!(1));
@@ -155,12 +201,20 @@ pub fn compile_truss_installation_inspect_json(request: &str) -> String {
         json!([{ "sql": installation_inspect_sql(), "params": [],
                  "columns": 1 + INSTALLATION_RELATIONS.len() }]),
     );
-    program.insert("obligations".into(), json!(["text_results", "operation_savepoint"]));
+    program.insert(
+        "obligations".into(),
+        json!(["text_results", "operation_savepoint"]),
+    );
     seal(program).to_string()
 }
 
 fn decode_installation_rows(rows: &Value) -> Result<Value, Value> {
-    let invalid = || outcome_error("execution_obligation", "Invalid installation footprint response");
+    let invalid = || {
+        outcome_error(
+            "execution_obligation",
+            "Invalid installation footprint response",
+        )
+    };
     let rows = rows.as_array().ok_or_else(invalid)?;
     if rows.len() != 1 {
         return Err(invalid());
@@ -201,8 +255,11 @@ fn decode_installation_rows(rows: &Value) -> Result<Value, Value> {
 pub fn check_truss_installation_inspect_json(program: &str, results: &str) -> String {
     const OPERATION: &str = "installation.inspect";
     let (Some(program), Some(results)) = (parse_bounded(program), parse_bounded(results)) else {
-        return outcome_error("execution_obligation", "Bounded JSON program and results required")
-            .to_string();
+        return outcome_error(
+            "execution_obligation",
+            "Bounded JSON program and results required",
+        )
+        .to_string();
     };
     if let Err(outcome) = verify_program(&program, OPERATION) {
         return outcome.to_string();
@@ -225,21 +282,54 @@ pub fn check_truss_installation_inspect_json(program: &str, results: &str) -> St
     }
 }
 
+/// Graph `check` takes `{"program":…,"results":…}` with the larger byte bounds.
+fn call_graph_check(input: &str, check: fn(&str, &str) -> String) -> String {
+    const BOUND: usize = (64 + 48) << 20;
+    let Ok(value) = weft_core::json::checked_json_bounded(input, BOUND + 1024, 132, BOUND) else {
+        return outcome_error("execution_obligation", "Bounded JSON input required").to_string();
+    };
+    match (value.get("program"), value.get("results")) {
+        (Some(program), Some(results)) => check(&program.to_string(), &results.to_string()),
+        _ => outcome_error(
+            "execution_obligation",
+            "Check input requires program and results",
+        )
+        .to_string(),
+    }
+}
+
 /// Dispatch by operation name, for bindings that expose a single entry point
 /// (the C ABI). Check operations take `{"program": ..., "results": ...}`.
 pub fn call_json(name: &str, input: &str) -> String {
+    use crate::truss_graph::{edge_read, object_read};
+    match name {
+        "compile_truss_object_read_by_key_json" => return object_read::compile_json(input),
+        "compile_truss_edge_read_by_key_json" => return edge_read::compile_json(input),
+        "check_truss_object_read_by_key_json" => {
+            return call_graph_check(input, object_read::check_json)
+        }
+        "check_truss_edge_read_by_key_json" => {
+            return call_graph_check(input, edge_read::check_json)
+        }
+        _ => {}
+    }
     match name {
         "compile_truss_installation_inspect_json" => compile_truss_installation_inspect_json(input),
         "check_truss_installation_inspect_json" => {
             let Some(value) = parse_bounded(input) else {
-                return outcome_error("execution_obligation", "Bounded JSON input required").to_string();
+                return outcome_error("execution_obligation", "Bounded JSON input required")
+                    .to_string();
             };
             match (value.get("program"), value.get("results")) {
-                (Some(program), Some(results)) => {
-                    check_truss_installation_inspect_json(&program.to_string(), &results.to_string())
-                }
-                _ => outcome_error("execution_obligation", "Check input requires program and results")
-                    .to_string(),
+                (Some(program), Some(results)) => check_truss_installation_inspect_json(
+                    &program.to_string(),
+                    &results.to_string(),
+                ),
+                _ => outcome_error(
+                    "execution_obligation",
+                    "Check input requires program and results",
+                )
+                .to_string(),
             }
         }
         _ => refused("unknown_operation", "Unknown Weft operation").to_string(),
@@ -280,7 +370,10 @@ mod tests {
         let sql = statement["sql"].as_str().unwrap();
         assert!(sql.contains("pg_catalog.pg_namespace"));
         assert_eq!(sql.matches("::pg_catalog.text").count(), 7);
-        assert_eq!(program["obligations"], json!(["text_results", "operation_savepoint"]));
+        assert_eq!(
+            program["obligations"],
+            json!(["text_results", "operation_savepoint"])
+        );
         assert!(program["digest"].as_str().unwrap().starts_with("sha256:"));
     }
 
@@ -331,7 +424,10 @@ mod tests {
             json!([["true", "rr", null, null, null, null, null]]),
             json!([["false", "r", null, null, null, null, null]]),
             json!([["true", 1, null, null, null, null, null]]),
-            json!([["false", null, null, null, null, null, null], ["false", null, null, null, null, null, null]]),
+            json!([
+                ["false", null, null, null, null, null, null],
+                ["false", null, null, null, null, null, null]
+            ]),
         ] {
             let outcome = check(rows.clone());
             assert_eq!(outcome["outcome"], "error", "{rows}");
@@ -343,7 +439,8 @@ mod tests {
     fn check_rejects_tampered_program() {
         let mut tampered = program();
         tampered["statements"][0]["sql"] = json!("SELECT 'true'");
-        let results = json!({"statements": [{"rows": [["false", null, null, null, null, null, null]]}]});
+        let results =
+            json!({"statements": [{"rows": [["false", null, null, null, null, null, null]]}]});
         let outcome: Value = serde_json::from_str(&check_truss_installation_inspect_json(
             &tampered.to_string(),
             &results.to_string(),
@@ -362,23 +459,72 @@ mod tests {
             ))
             .unwrap()
         };
-        assert_eq!(run(json!({"class": "native", "sqlstate": "P1403"}))["code"], "authorization_denied");
+        assert_eq!(
+            run(json!({"class": "native", "sqlstate": "P1403"}))["code"],
+            "authorization_denied"
+        );
         let native = run(json!({"class": "native", "sqlstate": "42501"}));
-        assert_eq!((native["outcome"].as_str(), native["sqlstate"].as_str()), (Some("error"), Some("42501")));
-        assert_eq!(run(json!({"class": "transport_lost"}))["class"], "transport_lost");
-        assert_eq!(run(json!({"class": "bogus"}))["class"], "execution_obligation");
+        assert_eq!(
+            (native["outcome"].as_str(), native["sqlstate"].as_str()),
+            (Some("error"), Some("42501"))
+        );
+        assert_eq!(
+            run(json!({"class": "transport_lost"}))["class"],
+            "transport_lost"
+        );
+        assert_eq!(
+            run(json!({"class": "bogus"}))["class"],
+            "execution_obligation"
+        );
     }
 
     #[test]
     fn call_json_dispatches() {
-        let compiled: Value =
-            serde_json::from_str(&call_json("compile_truss_installation_inspect_json", &request())).unwrap();
+        let compiled: Value = serde_json::from_str(&call_json(
+            "compile_truss_installation_inspect_json",
+            &request(),
+        ))
+        .unwrap();
         let input = json!({"program": compiled["program"],
                            "results": {"statements": [{"rows": [["false", null, null, null, null, null, null]]}]}});
-        let outcome: Value =
-            serde_json::from_str(&call_json("check_truss_installation_inspect_json", &input.to_string())).unwrap();
+        let outcome: Value = serde_json::from_str(&call_json(
+            "check_truss_installation_inspect_json",
+            &input.to_string(),
+        ))
+        .unwrap();
         assert_eq!(outcome["outcome"], "ok");
         let unknown: Value = serde_json::from_str(&call_json("nope", "{}")).unwrap();
         assert_eq!(unknown["code"], "unknown_operation");
+    }
+
+    #[test]
+    fn protocol_one_is_accepted_for_installation_inspect_and_echoed() {
+        let old = json!({"protocol": PROTOCOL_V1, "operation": "installation.inspect", "input": {}}).to_string();
+        let compiled: Value = serde_json::from_str(&compile_truss_installation_inspect_json(&old)).unwrap();
+        assert_eq!(compiled["program"]["protocol"], PROTOCOL_V1);
+        let results = json!({"statements": [{"rows": [["false", null, null, null, null, null, null]]}]});
+        let outcome: Value = serde_json::from_str(&check_truss_installation_inspect_json(
+            &compiled["program"].to_string(),
+            &results.to_string(),
+        ))
+        .unwrap();
+        assert_eq!(outcome["outcome"], "ok");
+        let bad = json!({"protocol": "truss-host/0.3", "operation": "installation.inspect", "input": {}}).to_string();
+        let refused: Value = serde_json::from_str(&compile_truss_installation_inspect_json(&bad)).unwrap();
+        assert_eq!(refused["code"], "unsupported_protocol");
+    }
+
+    #[test]
+    fn call_json_dispatches_the_graph_reads() {
+        let bad = json!({"protocol": PROTOCOL_V1, "operation": "object.read_by_key", "input": {}}).to_string();
+        let refused: Value =
+            serde_json::from_str(&call_json("compile_truss_object_read_by_key_json", &bad)).unwrap();
+        assert_eq!(refused["outcome"], "refused");
+        let bad = json!({"protocol": PROTOCOL, "operation": "edge.read_by_key", "input": {}}).to_string();
+        let refused: Value =
+            serde_json::from_str(&call_json("compile_truss_edge_read_by_key_json", &bad)).unwrap();
+        assert_eq!(refused["outcome"], "refused");
+        let checked: Value = serde_json::from_str(&call_json("check_truss_edge_read_by_key_json", "{}")).unwrap();
+        assert_eq!(checked["outcome"], "error");
     }
 }
