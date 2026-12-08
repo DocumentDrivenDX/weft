@@ -24,6 +24,8 @@ pub const OPERATIONS: &[&str] = &[
     "check_truss_object_read_by_key_json",
     "compile_truss_edge_read_by_key_json",
     "check_truss_edge_read_by_key_json",
+    "compile_truss_edges_neighborhood_json",
+    "check_truss_edges_neighborhood_json",
 ];
 
 /// Both protocol revisions are accepted for `installation.inspect`.
@@ -301,17 +303,13 @@ fn call_graph_check(input: &str, check: fn(&str, &str) -> String) -> String {
 /// Dispatch by operation name, for bindings that expose a single entry point
 /// (the C ABI). Check operations take `{"program": ..., "results": ...}`.
 pub fn call_json(name: &str, input: &str) -> String {
-    use crate::truss_graph::{edge_read, object_read};
-    match name {
-        "compile_truss_object_read_by_key_json" => return object_read::compile_json(input),
-        "compile_truss_edge_read_by_key_json" => return edge_read::compile_json(input),
-        "check_truss_object_read_by_key_json" => {
-            return call_graph_check(input, object_read::check_json)
+    for pair in crate::truss_graph::PAIRS {
+        if name == pair.compile_name {
+            return (pair.compile)(input);
         }
-        "check_truss_edge_read_by_key_json" => {
-            return call_graph_check(input, edge_read::check_json)
+        if name == pair.check_name {
+            return call_graph_check(input, pair.check);
         }
-        _ => {}
     }
     match name {
         "compile_truss_installation_inspect_json" => compile_truss_installation_inspect_json(input),
@@ -526,5 +524,14 @@ mod tests {
         assert_eq!(refused["outcome"], "refused");
         let checked: Value = serde_json::from_str(&call_json("check_truss_edge_read_by_key_json", "{}")).unwrap();
         assert_eq!(checked["outcome"], "error");
+    }
+
+    #[test]
+    fn operations_list_every_pair() {
+        for pair in crate::truss_graph::PAIRS {
+            assert!(OPERATIONS.contains(&pair.compile_name), "{}", pair.compile_name);
+            assert!(OPERATIONS.contains(&pair.check_name), "{}", pair.check_name);
+        }
+        assert_eq!(OPERATIONS.len(), 2 + 2 * crate::truss_graph::PAIRS.len());
     }
 }

@@ -26,6 +26,7 @@ pub mod edge_read;
 pub mod encodings;
 pub mod group_result;
 pub mod native;
+pub mod neighborhood;
 pub mod object_read;
 pub mod plan;
 pub mod program;
@@ -34,3 +35,38 @@ pub mod release;
 pub mod statement;
 pub mod strict_json;
 pub mod values;
+
+/// One compile/check pair as exposed to hosts and bindings.
+pub struct Pair {
+    /// The wire `operation` (CONTRACT-020 section 1).
+    pub operation: &'static str,
+    pub compile_name: &'static str,
+    pub check_name: &'static str,
+    pub compile: fn(&str) -> String,
+    pub check: fn(&str, &str) -> String,
+}
+
+/// Every graph pair. `truss_host::OPERATIONS` lists their function names.
+pub const PAIRS: &[Pair] = &[
+    Pair {
+        operation: object_read::OPERATION,
+        compile_name: "compile_truss_object_read_by_key_json",
+        check_name: "check_truss_object_read_by_key_json",
+        compile: object_read::compile_json,
+        check: object_read::check_json,
+    },
+    Pair {
+        operation: edge_read::OPERATION,
+        compile_name: "compile_truss_edge_read_by_key_json",
+        check_name: "check_truss_edge_read_by_key_json",
+        compile: edge_read::compile_json,
+        check: edge_read::check_json,
+    },
+    Pair {
+        operation: neighborhood::OPERATION,
+        compile_name: "compile_truss_edges_neighborhood_json",
+        check_name: "check_truss_edges_neighborhood_json",
+        compile: neighborhood::compile_json,
+        check: neighborhood::check_json,
+    },
+];
