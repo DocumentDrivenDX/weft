@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 /// Python reference raises for these; the operation reports
 /// `error`/`execution_obligation`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Malformed(pub &'static str);
+pub struct Malformed(pub(crate) &'static str);
 
 pub const TEXT_KINDS: [&str; 6] = [
     "string",
