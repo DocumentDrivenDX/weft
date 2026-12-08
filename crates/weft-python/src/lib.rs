@@ -39,10 +39,42 @@ fn compile_truss_installation_inspect_json(request: &str) -> String {
 fn check_truss_installation_inspect_json(program: &str, results: &str) -> String {
     weft_runtime::truss_host::check_truss_installation_inspect_json(program, results)
 }
+/// Truss graph operations (Truss CONTRACT-020). Pure JSON; no I/O or authority.
+macro_rules! graph_pairs {
+    ($(($compile:ident, $check:ident, $module:ident)),* $(,)?) => {
+        $(
+            #[pyfunction]
+            fn $compile(request: &str) -> String {
+                weft_runtime::truss_graph::$module::compile_json(request)
+            }
+            #[pyfunction]
+            fn $check(program: &str, results: &str) -> String {
+                weft_runtime::truss_graph::$module::check_json(program, results)
+            }
+        )*
+        fn add_graph_pairs(m: &Bound<'_, PyModule>) -> PyResult<()> {
+            $(
+                m.add_function(wrap_pyfunction!($compile, m)?)?;
+                m.add_function(wrap_pyfunction!($check, m)?)?;
+            )*
+            Ok(())
+        }
+    };
+}
+graph_pairs!(
+    (compile_truss_object_read_by_key_json, check_truss_object_read_by_key_json, object_read),
+    (compile_truss_edge_read_by_key_json, check_truss_edge_read_by_key_json, edge_read),
+    (compile_truss_graph_apply_json, check_truss_graph_apply_json, apply),
+    (compile_truss_feed_read_after_json, check_truss_feed_read_after_json, feed),
+    (compile_truss_history_revisions_json, check_truss_history_revisions_json, history),
+    (compile_truss_edges_neighborhood_json, check_truss_edges_neighborhood_json, neighborhood),
+    (compile_truss_graph_closure_inspect_json, check_truss_graph_closure_inspect_json, closure)
+);
 #[pymodule]
 fn weft(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compile_truss_installation_inspect_json, m)?)?;
     m.add_function(wrap_pyfunction!(check_truss_installation_inspect_json, m)?)?;
+    add_graph_pairs(m)?;
     #[cfg(feature="raw-postgresql-reads")]
     m.add_function(wrap_pyfunction!(check_engine_temporal_page_json, m)?)?;
     #[cfg(feature="raw-postgresql-reads")]

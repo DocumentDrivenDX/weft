@@ -41,7 +41,7 @@ host slice that reduces `graph.py` to a thin host.
 - **Fidelity rule.** The port is faithful: for every input and every sequence of
   native results, the Weft operation returns the outcome the Python
   implementation returns, including refusal kind, operation index and detail
-  text, except where this contract lists a deviation (Deviations, D-1 to D-6).
+  text, except where this contract lists a deviation (Deviations, D-1 to D-14).
   Quirks that look like defects are kept and listed in R-9 so that they are
   fixed on purpose, not by accident.
 - Python names are cited in `code` so reviewers can trace each rule.
@@ -71,13 +71,14 @@ host slice that reduces `graph.py` to a thin host.
 | `graph.object.read` | `object.read_by_key` | `compile_truss_object_read_by_key_json` / `check_truss_object_read_by_key_json` | `read_object_by_key` |
 | `graph.edge.read` | `edge.read_by_key` | `compile_truss_edge_read_by_key_json` / `check_…` | `read_edge_by_key` |
 | `graph.neighborhood` | `edges.neighborhood` | `compile_truss_edges_neighborhood_json` / `check_…` | `list_incident_edges` |
-| `graph.apply` | `group.apply` (key-addressed subset) | `compile_truss_group_apply_json` / `check_…` | `apply` |
+| `graph.apply` | `graph.apply` (key-addressed subset of `group.apply`, OQ-1) | `compile_truss_graph_apply_json` / `check_…` | `apply` |
 | `graph.history` | `history.revisions` | `compile_truss_history_revisions_json` / `check_…` | `entity_revisions` |
 | `graph.feed` | `feed.read_after` | `compile_truss_feed_read_after_json` / `check_…` | `read_feed_after` |
+| `graph.closure.inspect` | `graph.closure.inspect` | `compile_truss_graph_closure_inspect_json` / `check_…` | `inspect_graph_closure` |
 
 The function stem is `truss_` + the wire operation with `.` replaced by `_` +
 `_json`, which is what Truss `host_operations._weft_pair` derives. `call_json`
-(CONTRACT-019) dispatches all twelve names; check functions take
+(CONTRACT-019) dispatches all sixteen names (`installation.inspect` and the seven graph pairs of `truss_graph::PAIRS`); check functions take
 `{"program":…,"results":…}` through `call_json`.
 
 `group.apply` in this release accepts only the four key-addressed operations of
@@ -167,8 +168,9 @@ A program has the CONTRACT-019 members plus `state`:
 | `object.read_by_key` | 2 | catalog, lookup |
 | `edge.read_by_key` | 4 | catalog; three prefetchable reads, each may need its own round after an earlier error |
 | `edges.neighborhood` | 8 | catalog; up to three node/relationship reads; page; pins |
-| `group.apply` | 8192 | each round resolves at least one read; 1,024 operations need at most about 3 reads each, plus incident pages, original request, context, apply, retry original, recover |
+| `graph.apply` | 8192 | each round resolves at least one read; 1,024 operations need at most about 3 reads each, plus incident pages, original request, context, apply, retry original, recover |
 | `history.revisions` | 8 | catalog; node read or edge row; one R14 call per entity (at most object, edge, partner entity, plus endpoint nodes in one prefetched round); OQ-2 decision |
+| `graph.closure.inspect` | 2 | owner read demanded; roles, routines and privileges prefetched in the same round |
 | `feed.read_after` | 12 | catalog; pins (prefetched together); feed page; R14 of every touched entity (one round); partner reads; partner R14 and endpoint nodes (one round each, prefetched level by level) |
 
 #### 2.4 Statements
@@ -1110,6 +1112,66 @@ Input:
 | Typed decoding of the outcome JSON into `GraphObject`, `GraphEdge`, … (strings → `int` for versions and indexes) | Truss host |
 | Installed routines, `graph_closure` inspection | Truss |
 
+### 13. `graph.closure.inspect`
+
+Port of Truss `graph_closure.inspect_graph_closure` (ADR-011 D8). It reads the
+catalog only: no installed routine is called and nothing is written. Run it with
+a connection that can read `truss.catalog_runtime_installation`.
+
+Input (`release` is in the envelope but unused by the statements):
+```json
+{"release":{…},
+ "baseline":{"routines":[{"name":"person_x","arguments":"a text","sha256":"<64 hex>","references":["helper"]}…],
+             "implicit":["trigger_fn"…],
+             "acl":{"public":["sig"…],"reader":["sig"…],"writer":["sig"…]}},
+ "entries":["person_apply_group"…],
+ "reader_roles":["role"…],"writer_roles":["role"…],"caller_roles":["role"…]}
+```
+`baseline` is derived by the host from the packaged release (`_baseline()` in
+Python): `routines` has one member per `inventory.routines` row with `arguments`
+the identity arguments, `sha256` the lowercase hex SHA-256 of the UTF-8
+definition text and `references` the distinct `truss.<name>(` references of the
+definition; `implicit` is the sorted set of routine names that the release's
+triggers, indexes, constraints, columns, policies and rules name; `acl.<class>`
+is the set of routine signatures (`name(type, type)`, as `format_type` prints)
+whose `EXECUTE` the release grants to that class (`acl` members may be omitted,
+meaning none). `entries` defaults to the seventeen `GRAPH_ENTRY_ROUTINES` of
+`graph_closure.py` (`person_graph_entity_events` included); `caller_roles`
+defaults to empty. Unknown members, an empty name or role, or a `sha256` that is
+not 64 lowercase hex characters are `invalid_request`.
+
+Statements (one round; the first is demanded, the rest prefetched; all text
+parameters, no routine of the installation called):
+
+| Key | Read | Parameters |
+|---|---|---|
+| `["owner"]` | `SELECT owner_oid::text FROM truss.catalog_runtime_installation` | none |
+| `["roles"]` | role name and oid (text) of the named roles that exist | JSON array of reader, writer and caller roles |
+| `["routines"]` | for every `truss` routine whose name is in the closure: name, identity arguments, signature, SHA-256 of `pg_get_functiondef`, owner, `proconfig`, and `aclexplode(coalesce(proacl, acldefault('f', owner)))` as `[grantee oid, privilege, name, grantable]` | JSON array of the closure's names |
+| `["privileges"]` | per existing role: `CREATE` on schema `truss` and the `truss` relations and sequences on which it holds a privilege | JSON array of the roles |
+
+All oids travel as decimal text, so no cell holds a JSON number.
+
+The static closure is Python's `release_closure`: start from every overload of
+each entry and implicit name, follow `references` over every overload of the
+referenced name. Entries without a baseline routine are reported first. The
+checks and message texts are those of `inspect_graph_closure`, in its order:
+missing entries, missing roles, then per routine (sorted by name and arguments)
+not installed, definition digest, owner, pinned `search_path`
+(`search_path=pg_catalog, pg_temp`, quoted or not), `EXECUTE WITH GRANT OPTION`
+for a non-owner, PUBLIC holder against the release, other holders against the
+reader and writer classes, module roles lacking a release grant; then per role
+(in reader, writer, caller order) `CREATE` on the schema and each relation or
+sequence privilege.
+
+Output (`ok`):
+```json
+{"entries":[…],"routines":["name(arguments)"…],"problems":[…],"passed":true}
+```
+A native error on any statement is the usual `error`/`native` outcome (for
+example `42501` when the connection cannot read the installation table). A
+payload that is not the expected shape is `execution_obligation`.
+
 ## Implementation slice plan (Weft 0.4.59)
 
 Module: `crates/weft-runtime/src/truss_graph/`, with `truss_host.rs` keeping
@@ -1128,7 +1190,8 @@ the public dispatch (`OPERATIONS`, `call_json`). Add `base64 = "=0.22.1"` to
 | **S6 apply** | `apply/translate.rs`, `apply/outcome.rs`, `apply/replay.rs` | §8 | table-driven: every refusal and its index/message, precedence when several apply; key injection and mismatch; versioned vs absent expectations after a touch; edge version arithmetic; unchanged put; 1,024 engine operations; 128 for a non-owned profile; `has_edges` counting same-group adds and deletes and paging R7; endpoint admission; E3 bytes for a mixed group; replay digest match/mismatch; expired; frame integrity; RequestConflict retry found/none; `round + 2` guard; outcome mapping incl. revision and record identity |
 | **S7 history** | `history.rs` | §10 | node revisions; edge merge cases (create pair, merged updates, same-transaction create/update/delete = 4/2/1, values-then-endpoints and endpoints-then-values), partner both directions, empty history, `association pair`, node-key resolution and cache, unreadable endpoint type, pagination and continuation |
 | **S8 feed** | `feed.rs` | §11 | node change shape incl. `null` key members; touch pairing incl. delete-and-recreate of one key in one transaction; association not registered when a pin is missing; `edge_of` fallback; history refusal mapping; R8 mapping incl. `55P03` → `catalog_changed` |
-| **S9 bindings and release** | `weft-python/src/lib.rs`, `weft-wasm/src/lib.rs`, `weft-ffi/src/lib.rs`, `include/weft.h` | twelve functions in Python and wasm; `call_json` names; protocol `truss-host/0.2`; version 0.4.59 | one transcript per operation run through `call_json`, the pyo3 function and the wasm function with identical output; FFI round trip; unknown name |
+| **S10 closure** | `closure.rs` | §13 | closure over references, overloads and implicit names; every problem text and order; missing entries and roles; defaults; native error; malformed payloads; statements syntax-checked against PostgreSQL 18 |
+| **S9 bindings and release** | `weft-python/src/lib.rs`, `weft-wasm/src/lib.rs`, `weft-ffi/src/lib.rs`, `include/weft.h` | one compile and one check function per pair (sixteen with `installation.inspect`) in Python and wasm; `call_json` names; protocol `truss-host/0.2`; version 0.4.59 | one transcript per operation run through `call_json`, the pyo3 function and the wasm function with identical output; FFI round trip; unknown name |
 
 S1 and S2 come first; S3 depends on S2; S4–S8 depend on S1–S3 and are
 independent of each other; S9 last.
@@ -1189,6 +1252,18 @@ independent of each other; S9 last.
 - **D-11** Prefetched statements are only issued after the demanded read of the
   round is satisfied, so round one holds the demanded read alone unless the
   planner demands it first; an effect read is always alone in its round.
+
+- **D-12** `feed.read_after` decodes every fact of the page before it reads any
+  entity history, so a malformed later fact is an `execution_obligation` even
+  when an earlier entity's history would have been refused; Python interleaves.
+- **D-13** `graph.closure.inspect` takes the release baseline (digests,
+  references, ACL signatures) from the host instead of the package, compares
+  the SHA-256 of each installed definition instead of the text, and lists
+  holders and missing-grant roles in ascending oid order where Python iterates
+  a set.
+- **D-14** When a request id's original is expired on the RequestConflict retry,
+  the result is `request_expired`, as Python does (the contract draft said
+  otherwise).
 
 ## Open Questions (OQ)
 

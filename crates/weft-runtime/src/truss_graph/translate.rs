@@ -379,7 +379,7 @@ pub fn translate(cx: &mut Cx<'_>, catalog: &Catalog, operations: &[Operation]) -
         let mut edge_slot_key = String::new();
         let reference: Option<Value>;
         let version: Option<u128>;
-        let mut properties: Vec<Property> = Vec::new();
+        let properties: Vec<Property>;
         let mut primary_ids: Vec<i64> = Vec::new();
         let mut association_info = None;
         if object_op {

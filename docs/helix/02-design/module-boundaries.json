@@ -5500,6 +5500,16 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-runtime/src/truss_graph/apply.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-runtime/src/truss_graph/catalog.rs",
           "publicDeclarations": [
             "struct:TypeDef",
@@ -5511,6 +5521,17 @@
             "struct:Record",
             "struct:TypeInfo",
             "struct:AssociationShape"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/closure.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "const:GRAPH_ENTRY_ROUTINES",
+            "fn:compile_json",
+            "fn:check_json"
           ],
           "pathReferences": []
         },
@@ -5546,6 +5567,16 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-runtime/src/truss_graph/feed.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-runtime/src/truss_graph/group_result.rs",
           "publicDeclarations": [
             "struct:Event",
@@ -5564,13 +5595,40 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-runtime/src/truss_graph/history.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "type:Hist",
+            "fn:unavailable",
+            "struct:Ev",
+            "fn:decimal_text",
+            "fn:entity_events",
+            "struct:Revision",
+            "fn:image_values",
+            "fn:actor_and_role",
+            "struct:EdgeCtx",
+            "fn:event_key",
+            "fn:edge_history",
+            "fn:probe_edge_history",
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-runtime/src/truss_graph/mod.rs",
           "publicDeclarations": [
+            "mod:apply",
             "mod:catalog",
+            "mod:closure",
             "mod:edge_read",
             "mod:encodings",
+            "mod:feed",
             "mod:group_result",
+            "mod:history",
             "mod:native",
+            "mod:neighborhood",
             "mod:object_read",
             "mod:plan",
             "mod:program",
@@ -5578,7 +5636,10 @@
             "mod:release",
             "mod:statement",
             "mod:strict_json",
-            "mod:values"
+            "mod:translate",
+            "mod:values",
+            "struct:Pair",
+            "const:PAIRS"
           ],
           "pathReferences": []
         },
@@ -5602,7 +5663,20 @@
             "enum:OriginalRequest",
             "fn:decode_original_request",
             "struct:HistoryEvent",
-            "fn:decode_entity_events"
+            "fn:decode_entity_events",
+            "struct:FeedFact",
+            "struct:FeedTransaction",
+            "fn:decode_feed_page"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/neighborhood.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "fn:compile_json",
+            "fn:check_json"
           ],
           "pathReferences": []
         },
@@ -5612,6 +5686,7 @@
             "const:OPERATION",
             "const:SPEC",
             "enum:ObjectRead",
+            "fn:lookup_for",
             "fn:read_object",
             "fn:found_value",
             "fn:compile_json",
@@ -5668,7 +5743,7 @@
             "fn:incident_edges",
             "fn:read_after",
             "fn:association_partner",
-            "fn:history_page",
+            "fn:entity_events",
             "fn:group_context",
             "fn:apply_group",
             "fn:recover_group",
@@ -5702,6 +5777,15 @@
             "struct:Limits",
             "fn:decode",
             "fn:decode_acceptance"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/translate.rs",
+          "publicDeclarations": [
+            "struct:PlanEntry",
+            "struct:Translated",
+            "fn:translate"
           ],
           "pathReferences": []
         },
@@ -5980,7 +6064,21 @@
             "fn:check_engine_temporal_read_json",
             "fn:check_engine_temporal_page_json",
             "fn:compile_truss_installation_inspect_json",
-            "fn:check_truss_installation_inspect_json"
+            "fn:check_truss_installation_inspect_json",
+            "fn:compile_truss_object_read_by_key_json",
+            "fn:check_truss_object_read_by_key_json",
+            "fn:compile_truss_edge_read_by_key_json",
+            "fn:check_truss_edge_read_by_key_json",
+            "fn:compile_truss_graph_apply_json",
+            "fn:check_truss_graph_apply_json",
+            "fn:compile_truss_feed_read_after_json",
+            "fn:check_truss_feed_read_after_json",
+            "fn:compile_truss_history_revisions_json",
+            "fn:check_truss_history_revisions_json",
+            "fn:compile_truss_edges_neighborhood_json",
+            "fn:check_truss_edges_neighborhood_json",
+            "fn:compile_truss_graph_closure_inspect_json",
+            "fn:check_truss_graph_closure_inspect_json"
           ],
           "pathReferences": []
         }

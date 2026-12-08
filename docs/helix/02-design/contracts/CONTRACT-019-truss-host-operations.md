@@ -28,7 +28,9 @@ PostgreSQL driver. This contract states Weft's side of that protocol.
 - Truss owns the protocol definition (its CONTRACT-015), transaction custody and
   the hosts. Weft performs no I/O and never begins, commits or retries a
   transaction.
-- Slice 1 provides `installation.inspect` only.
+- Slice 1 provides `installation.inspect` only. The graph operations
+  (`truss-host/0.2`) are specified in CONTRACT-020 and are exposed through the
+  same four exposures and `call_json`.
 
 ## Normative Surface
 

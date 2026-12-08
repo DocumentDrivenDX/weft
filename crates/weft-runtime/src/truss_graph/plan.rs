@@ -200,8 +200,15 @@ pub(crate) mod harness {
     }
 
     pub fn routine(sql: &str) -> String {
-        let start = sql.find("truss.").expect("truss call") + 6;
-        sql[start..].split('(').next().unwrap().to_string()
+        match sql.find("truss.") {
+            Some(start)
+                if sql.starts_with("SELECT pg_catalog.encode(")
+                    || sql.starts_with("SELECT truss.") =>
+            {
+                sql[start + 6..].split('(').next().unwrap().to_string()
+            }
+            _ => sql.to_string(),
+        }
     }
 
     pub fn request(spec: &Spec, input: Value) -> String {

@@ -74,4 +74,12 @@ mod tests {
             assert_eq!(CStr::from_ptr(weft_truss_host_protocol()).to_str().unwrap(), "truss-host/0.1");
         }
     }
+
+    #[test]
+    fn every_listed_operation_dispatches() {
+        for name in weft_runtime::truss_host::OPERATIONS {
+            let output = call(name, "{}");
+            assert!(!output.contains("unknown_operation"), "{name}: {output}");
+        }
+    }
 }

@@ -614,12 +614,12 @@ pub fn probe_edge_history(
 ) {
     let record = &association.shape.record_type;
     let release = cx.release;
-    let mut peek = |cx: &mut Cx<'_>,
-                    kind: &str,
-                    doc: &str,
-                    module: &str,
-                    def: &str,
-                    id: &str|
+    let peek = |cx: &mut Cx<'_>,
+                kind: &str,
+                doc: &str,
+                module: &str,
+                def: &str,
+                id: &str|
      -> Option<Vec<Ev>> {
         let id_ok = parse_decimal(id).is_some_and(|n| (1..=i64::MAX as u128).contains(&n));
         if !id_ok {

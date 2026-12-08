@@ -32,6 +32,8 @@ pub const OPERATIONS: &[&str] = &[
     "check_truss_history_revisions_json",
     "compile_truss_feed_read_after_json",
     "check_truss_feed_read_after_json",
+    "compile_truss_graph_closure_inspect_json",
+    "check_truss_graph_closure_inspect_json",
 ];
 
 /// Both protocol revisions are accepted for `installation.inspect`.
@@ -503,39 +505,54 @@ mod tests {
 
     #[test]
     fn protocol_one_is_accepted_for_installation_inspect_and_echoed() {
-        let old = json!({"protocol": PROTOCOL_V1, "operation": "installation.inspect", "input": {}}).to_string();
-        let compiled: Value = serde_json::from_str(&compile_truss_installation_inspect_json(&old)).unwrap();
+        let old =
+            json!({"protocol": PROTOCOL_V1, "operation": "installation.inspect", "input": {}})
+                .to_string();
+        let compiled: Value =
+            serde_json::from_str(&compile_truss_installation_inspect_json(&old)).unwrap();
         assert_eq!(compiled["program"]["protocol"], PROTOCOL_V1);
-        let results = json!({"statements": [{"rows": [["false", null, null, null, null, null, null]]}]});
+        let results =
+            json!({"statements": [{"rows": [["false", null, null, null, null, null, null]]}]});
         let outcome: Value = serde_json::from_str(&check_truss_installation_inspect_json(
             &compiled["program"].to_string(),
             &results.to_string(),
         ))
         .unwrap();
         assert_eq!(outcome["outcome"], "ok");
-        let bad = json!({"protocol": "truss-host/0.3", "operation": "installation.inspect", "input": {}}).to_string();
-        let refused: Value = serde_json::from_str(&compile_truss_installation_inspect_json(&bad)).unwrap();
+        let bad =
+            json!({"protocol": "truss-host/0.3", "operation": "installation.inspect", "input": {}})
+                .to_string();
+        let refused: Value =
+            serde_json::from_str(&compile_truss_installation_inspect_json(&bad)).unwrap();
         assert_eq!(refused["code"], "unsupported_protocol");
     }
 
     #[test]
     fn call_json_dispatches_the_graph_reads() {
-        let bad = json!({"protocol": PROTOCOL_V1, "operation": "object.read_by_key", "input": {}}).to_string();
+        let bad = json!({"protocol": PROTOCOL_V1, "operation": "object.read_by_key", "input": {}})
+            .to_string();
         let refused: Value =
-            serde_json::from_str(&call_json("compile_truss_object_read_by_key_json", &bad)).unwrap();
+            serde_json::from_str(&call_json("compile_truss_object_read_by_key_json", &bad))
+                .unwrap();
         assert_eq!(refused["outcome"], "refused");
-        let bad = json!({"protocol": PROTOCOL, "operation": "edge.read_by_key", "input": {}}).to_string();
+        let bad =
+            json!({"protocol": PROTOCOL, "operation": "edge.read_by_key", "input": {}}).to_string();
         let refused: Value =
             serde_json::from_str(&call_json("compile_truss_edge_read_by_key_json", &bad)).unwrap();
         assert_eq!(refused["outcome"], "refused");
-        let checked: Value = serde_json::from_str(&call_json("check_truss_edge_read_by_key_json", "{}")).unwrap();
+        let checked: Value =
+            serde_json::from_str(&call_json("check_truss_edge_read_by_key_json", "{}")).unwrap();
         assert_eq!(checked["outcome"], "error");
     }
 
     #[test]
     fn operations_list_every_pair() {
         for pair in crate::truss_graph::PAIRS {
-            assert!(OPERATIONS.contains(&pair.compile_name), "{}", pair.compile_name);
+            assert!(
+                OPERATIONS.contains(&pair.compile_name),
+                "{}",
+                pair.compile_name
+            );
             assert!(OPERATIONS.contains(&pair.check_name), "{}", pair.check_name);
         }
         assert_eq!(OPERATIONS.len(), 2 + 2 * crate::truss_graph::PAIRS.len());

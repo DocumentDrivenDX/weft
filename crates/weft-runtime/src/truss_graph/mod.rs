@@ -20,11 +20,14 @@
 //! | `group_result.rs` | native group result, receipt position, replay observation |
 //! | `plan.rs` | planner helpers shared by operations |
 //! | `object_read.rs`, `edge_read.rs` | the key reads |
+//! | `neighborhood.rs`, `apply.rs`, `translate.rs`, `history.rs`, `feed.rs` | the other graph operations |
+//! | `closure.rs` | `graph.closure.inspect`, the write-path closure check |
 
 pub mod apply;
 #[cfg(test)]
 mod apply_tests;
 pub mod catalog;
+pub mod closure;
 pub mod edge_read;
 pub mod encodings;
 pub mod feed;
@@ -95,5 +98,12 @@ pub const PAIRS: &[Pair] = &[
         check_name: "check_truss_edges_neighborhood_json",
         compile: neighborhood::compile_json,
         check: neighborhood::check_json,
+    },
+    Pair {
+        operation: closure::OPERATION,
+        compile_name: "compile_truss_graph_closure_inspect_json",
+        check_name: "check_truss_graph_closure_inspect_json",
+        compile: closure::compile_json,
+        check: closure::check_json,
     },
 ];
