@@ -292,3 +292,60 @@ pub fn compile_truss_installation_inspect_json(request: &str) -> String {
 pub fn check_truss_installation_inspect_json(program: &str, results: &str) -> String {
     weft_runtime::truss_host::check_truss_installation_inspect_json(program, results)
 }
+/// Truss graph operations (Truss CONTRACT-020). Pure JSON; no I/O or authority.
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_object_read_by_key_json(request: &str) -> String {
+    weft_runtime::truss_graph::object_read::compile_json(request)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_object_read_by_key_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::object_read::check_json(program, results)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_edge_read_by_key_json(request: &str) -> String {
+    weft_runtime::truss_graph::edge_read::compile_json(request)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_edge_read_by_key_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::edge_read::check_json(program, results)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_graph_apply_json(request: &str) -> String {
+    weft_runtime::truss_graph::apply::compile_json(request)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_graph_apply_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::apply::check_json(program, results)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_feed_read_after_json(request: &str) -> String {
+    weft_runtime::truss_graph::feed::compile_json(request)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_feed_read_after_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::feed::check_json(program, results)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_history_revisions_json(request: &str) -> String {
+    weft_runtime::truss_graph::history::compile_json(request)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_history_revisions_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::history::check_json(program, results)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_edges_neighborhood_json(request: &str) -> String {
+    weft_runtime::truss_graph::neighborhood::compile_json(request)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_edges_neighborhood_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::neighborhood::check_json(program, results)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_graph_closure_inspect_json(request: &str) -> String {
+    weft_runtime::truss_graph::closure::compile_json(request)
+}
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_graph_closure_inspect_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::closure::check_json(program, results)
+}

@@ -40,6 +40,7 @@ test-third=["dep:weft-backend-probe"]
 [dependencies]
 serde_json.workspace=true
 serde.workspace=true
+base64 = "=0.22.1"
 weft-databricks={path="../weft-databricks",optional=true}
 weft-core={path="../weft-core"}
 weft-backend-probe={path="../../tests/register-backend/probe",optional=true}

@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Truss graph operations (CONTRACT-020, `truss-host/0.2`).
+//!
+//! Every operation is a pure compile/check pair over a multi-round program:
+//! a planner runs over a read cache, demands the statements it needs, and a host
+//! executes them under its own custody. Nothing here performs I/O, and nothing
+//! begins, commits, retries or rolls back a transaction.
+//!
+//! | File | Content |
+//! |---|---|
+//! | `program.rs` | protocol driver: envelope, rounds, state, read cache, results |
+//! | `statement.rs` | statement text and parameter builder |
+//! | `release.rs` | release manifest identity |
+//! | `reads.rs` | the thirteen installed-routine calls and their error tables |
+//! | `strict_json.rs` | numeric-free strict JSON decoder |
+//! | `values.rs` | exact cells, operation admission, value checks |
+//! | `encodings.rs` | E1 to E8 canonical encodings |
+//! | `catalog.rs` | reader-catalog model |
+//! | `native.rs` | decoders for routine payloads |
+//! | `group_result.rs` | native group result, receipt position, replay observation |
+//! | `plan.rs` | planner helpers shared by operations |
+//! | `object_read.rs`, `edge_read.rs` | the key reads |
+//! | `neighborhood.rs`, `apply.rs`, `translate.rs`, `history.rs`, `feed.rs` | the other graph operations |
+//! | `closure.rs` | `graph.closure.inspect`, the write-path closure check |
+
+pub mod apply;
+#[cfg(test)]
+mod apply_tests;
+pub mod catalog;
+pub mod closure;
+pub mod edge_read;
+pub mod encodings;
+pub mod feed;
+pub mod group_result;
+pub mod history;
+pub mod native;
+pub mod neighborhood;
+pub mod object_read;
+pub mod plan;
+pub mod program;
+pub mod reads;
+pub mod release;
+pub mod statement;
+pub mod strict_json;
+pub mod translate;
+pub mod values;
+
+/// One compile/check pair as exposed to hosts and bindings.
+pub struct Pair {
+    /// The wire `operation` (CONTRACT-020 section 1).
+    pub operation: &'static str,
+    pub compile_name: &'static str,
+    pub check_name: &'static str,
+    pub compile: fn(&str) -> String,
+    pub check: fn(&str, &str) -> String,
+}
+
+/// Every graph pair. `truss_host::OPERATIONS` lists their function names.
+pub const PAIRS: &[Pair] = &[
+    Pair {
+        operation: object_read::OPERATION,
+        compile_name: "compile_truss_object_read_by_key_json",
+        check_name: "check_truss_object_read_by_key_json",
+        compile: object_read::compile_json,
+        check: object_read::check_json,
+    },
+    Pair {
+        operation: edge_read::OPERATION,
+        compile_name: "compile_truss_edge_read_by_key_json",
+        check_name: "check_truss_edge_read_by_key_json",
+        compile: edge_read::compile_json,
+        check: edge_read::check_json,
+    },
+    Pair {
+        operation: apply::OPERATION,
+        compile_name: "compile_truss_graph_apply_json",
+        check_name: "check_truss_graph_apply_json",
+        compile: apply::compile_json,
+        check: apply::check_json,
+    },
+    Pair {
+        operation: feed::OPERATION,
+        compile_name: "compile_truss_feed_read_after_json",
+        check_name: "check_truss_feed_read_after_json",
+        compile: feed::compile_json,
+        check: feed::check_json,
+    },
+    Pair {
+        operation: history::OPERATION,
+        compile_name: "compile_truss_history_revisions_json",
+        check_name: "check_truss_history_revisions_json",
+        compile: history::compile_json,
+        check: history::check_json,
+    },
+    Pair {
+        operation: neighborhood::OPERATION,
+        compile_name: "compile_truss_edges_neighborhood_json",
+        check_name: "check_truss_edges_neighborhood_json",
+        compile: neighborhood::compile_json,
+        check: neighborhood::check_json,
+    },
+    Pair {
+        operation: closure::OPERATION,
+        compile_name: "compile_truss_graph_closure_inspect_json",
+        check_name: "check_truss_graph_closure_inspect_json",
+        compile: closure::compile_json,
+        check: closure::check_json,
+    },
+];

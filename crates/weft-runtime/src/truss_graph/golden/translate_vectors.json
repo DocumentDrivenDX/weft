@@ -1,0 +1,4344 @@
+[
+ {
+  "name": "create_object_with_integer_for_decimal",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "zed"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": [
+     [
+      "age",
+      {
+       "kind": "integer",
+       "text": "4"
+      }
+     ],
+     [
+      "score",
+      {
+       "kind": "integer",
+       "text": "5"
+      }
+     ]
+    ]
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "group": [
+   {
+    "typeDefinitionPin": "pin-person",
+    "values": [
+     {
+      "name": "id",
+      "value": {
+       "kind": "string",
+       "text": "zed"
+      }
+     },
+     {
+      "name": "age",
+      "value": {
+       "kind": "integer",
+       "text": "4"
+      }
+     },
+     {
+      "name": "score",
+      "value": {
+       "kind": "decimal",
+       "text": "5"
+      }
+     }
+    ],
+    "ownership": {
+     "state": "rootless"
+    },
+    "alias": "graph-0",
+    "operation": "create_object"
+   }
+  ],
+  "plan": [
+   [
+    0,
+    1
+   ]
+  ]
+ },
+ {
+  "name": "update_changes_then_again",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "alice"
+     }
+    ],
+    "expected": {
+     "state": "version",
+     "version": "3"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": [
+     [
+      "age",
+      {
+       "kind": "integer",
+       "text": "32"
+      }
+     ]
+    ]
+   },
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "alice"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": [
+     [
+      "age",
+      {
+       "kind": "integer",
+       "text": "33"
+      }
+     ],
+     [
+      "id",
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    ]
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "group": [
+   {
+    "target": {
+     "identity": {
+      "id": "10",
+      "typeId": "4",
+      "definitionPin": "pin-person",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "set": [
+     {
+      "name": "id",
+      "value": {
+       "kind": "string",
+       "text": "alice"
+      }
+     },
+     {
+      "name": "age",
+      "value": {
+       "kind": "integer",
+       "text": "32"
+      }
+     }
+    ],
+    "unset": [
+     "score"
+    ],
+    "expectedVersion": "3",
+    "operation": "update_object"
+   },
+   {
+    "target": {
+     "identity": {
+      "id": "10",
+      "typeId": "4",
+      "definitionPin": "pin-person",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "set": [
+     {
+      "name": "age",
+      "value": {
+       "kind": "integer",
+       "text": "33"
+      }
+     },
+     {
+      "name": "id",
+      "value": {
+       "kind": "string",
+       "text": "alice"
+      }
+     }
+    ],
+    "unset": [
+     "score"
+    ],
+    "operation": "update_object"
+   }
+  ],
+  "plan": [
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    1
+   ]
+  ]
+ },
+ {
+  "name": "unchanged_put",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "alice"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": [
+     [
+      "age",
+      {
+       "kind": "integer",
+       "text": "31"
+      }
+     ]
+    ]
+   },
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "alice"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": [
+     [
+      "age",
+      {
+       "kind": "integer",
+       "text": "31"
+      }
+     ]
+    ]
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "group": [
+   {
+    "target": {
+     "identity": {
+      "id": "10",
+      "typeId": "4",
+      "definitionPin": "pin-person",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "set": [
+     {
+      "name": "id",
+      "value": {
+       "kind": "string",
+       "text": "alice"
+      }
+     },
+     {
+      "name": "age",
+      "value": {
+       "kind": "integer",
+       "text": "31"
+      }
+     }
+    ],
+    "unset": [
+     "score"
+    ],
+    "expectedVersion": "3",
+    "operation": "update_object"
+   },
+   {
+    "target": {
+     "identity": {
+      "id": "10",
+      "typeId": "4",
+      "definitionPin": "pin-person",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "set": [
+     {
+      "name": "id",
+      "value": {
+       "kind": "string",
+       "text": "alice"
+      }
+     },
+     {
+      "name": "age",
+      "value": {
+       "kind": "integer",
+       "text": "31"
+      }
+     }
+    ],
+    "unset": [
+     "score"
+    ],
+    "operation": "update_object"
+   }
+  ],
+  "plan": [
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    1
+   ]
+  ]
+ },
+ {
+  "name": "put_edge_new_and_object_in_same_group",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "dan"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": []
+   },
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "k1"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    },
+    "values": [
+     [
+      "weight",
+      {
+       "kind": "decimal",
+       "text": "1.0"
+      }
+     ]
+    ],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "dan"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "group": [
+   {
+    "typeDefinitionPin": "pin-person",
+    "values": [
+     {
+      "name": "id",
+      "value": {
+       "kind": "string",
+       "text": "dan"
+      }
+     }
+    ],
+    "ownership": {
+     "state": "rootless"
+    },
+    "alias": "graph-0",
+    "operation": "create_object"
+   },
+   {
+    "typeDefinitionPin": "pin-knows-record",
+    "values": [
+     {
+      "name": "key",
+      "value": {
+       "kind": "string",
+       "text": "k1"
+      }
+     },
+     {
+      "name": "weight",
+      "value": {
+       "kind": "decimal",
+       "text": "1.0"
+      }
+     }
+    ],
+    "ownership": {
+     "state": "rootless"
+    },
+    "alias": "graph-1-record",
+    "operation": "create_object"
+   },
+   {
+    "relationshipDefinitionPin": "pin-knows",
+    "source": {
+     "identity": {
+      "id": "10",
+      "typeId": "4",
+      "definitionPin": "pin-person",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "target": {
+     "alias": "graph-0",
+     "state": "alias"
+    },
+    "values": [],
+    "orderKey": {
+     "text": "k1",
+     "state": "text"
+    },
+    "alias": "graph-1",
+    "operation": "create_edge"
+   }
+  ],
+  "plan": [
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    2
+   ]
+  ]
+ },
+ {
+  "name": "put_edge_update_moves_target",
+  "operations": [
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "e1"
+     }
+    ],
+    "expected": {
+     "state": "version",
+     "version": "2"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    },
+    "values": [
+     [
+      "weight",
+      {
+       "kind": "decimal",
+       "text": "9"
+      }
+     ]
+    ],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "carol"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {
+    "e1": {
+     "relTypeId": "8",
+     "relationshipId": "Knows",
+     "documentId": "adoc",
+     "moduleId": "m",
+     "edgeId": "12",
+     "edgeVersion": "1",
+     "key": "e1",
+     "object": {
+      "id": "13",
+      "typeId": "5",
+      "version": "2",
+      "props": {
+       "20": {
+        "kind": "string",
+        "text": "e1"
+       },
+       "21": {
+        "kind": "decimal",
+        "text": "2.5"
+       }
+      }
+     },
+     "source": {
+      "id": "10",
+      "typeId": "4",
+      "props": {
+       "10": {
+        "kind": "string",
+        "text": "alice"
+       }
+      }
+     },
+     "target": {
+      "id": "11",
+      "typeId": "4",
+      "props": {
+       "10": {
+        "kind": "string",
+        "text": "bob"
+       }
+      }
+     }
+    }
+   },
+   "incident": {}
+  },
+  "group": [
+   {
+    "target": {
+     "identity": {
+      "id": "13",
+      "typeId": "5",
+      "definitionPin": "pin-knows-record",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "set": [
+     {
+      "name": "key",
+      "value": {
+       "kind": "string",
+       "text": "e1"
+      }
+     },
+     {
+      "name": "weight",
+      "value": {
+       "kind": "decimal",
+       "text": "9"
+      }
+     }
+    ],
+    "unset": [],
+    "expectedVersion": "2",
+    "operation": "update_object"
+   },
+   {
+    "target": {
+     "identity": {
+      "id": "12",
+      "typeId": "8",
+      "definitionPin": "pin-knows",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "set": [],
+    "unset": [],
+    "expectedVersion": "1",
+    "endpointChange": {
+     "source": {
+      "identity": {
+       "id": "10",
+       "typeId": "4",
+       "definitionPin": "pin-person",
+       "owner": {
+        "documentId": "adoc",
+        "moduleId": "m"
+       }
+      },
+      "state": "stored"
+     },
+     "target": {
+      "identity": {
+       "id": "14",
+       "typeId": "4",
+       "definitionPin": "pin-person",
+       "owner": {
+        "documentId": "adoc",
+        "moduleId": "m"
+       }
+      },
+      "state": "stored"
+     }
+    },
+    "operation": "update_edge"
+   }
+  ],
+  "plan": [
+   [
+    0,
+    2
+   ]
+  ]
+ },
+ {
+  "name": "put_edge_update_same_endpoints_unchanged_values",
+  "operations": [
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "e1"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    },
+    "values": [
+     [
+      "weight",
+      {
+       "kind": "decimal",
+       "text": "2.5"
+      }
+     ]
+    ],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "bob"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {
+    "e1": {
+     "relTypeId": "8",
+     "relationshipId": "Knows",
+     "documentId": "adoc",
+     "moduleId": "m",
+     "edgeId": "12",
+     "edgeVersion": "1",
+     "key": "e1",
+     "object": {
+      "id": "13",
+      "typeId": "5",
+      "version": "2",
+      "props": {
+       "20": {
+        "kind": "string",
+        "text": "e1"
+       },
+       "21": {
+        "kind": "decimal",
+        "text": "2.5"
+       }
+      }
+     },
+     "source": {
+      "id": "10",
+      "typeId": "4",
+      "props": {
+       "10": {
+        "kind": "string",
+        "text": "alice"
+       }
+      }
+     },
+     "target": {
+      "id": "11",
+      "typeId": "4",
+      "props": {
+       "10": {
+        "kind": "string",
+        "text": "bob"
+       }
+      }
+     }
+    }
+   },
+   "incident": {}
+  },
+  "group": [
+   {
+    "target": {
+     "identity": {
+      "id": "13",
+      "typeId": "5",
+      "definitionPin": "pin-knows-record",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "set": [
+     {
+      "name": "key",
+      "value": {
+       "kind": "string",
+       "text": "e1"
+      }
+     },
+     {
+      "name": "weight",
+      "value": {
+       "kind": "decimal",
+       "text": "2.5"
+      }
+     }
+    ],
+    "unset": [],
+    "expectedVersion": "2",
+    "operation": "update_object"
+   },
+   {
+    "target": {
+     "identity": {
+      "id": "12",
+      "typeId": "8",
+      "definitionPin": "pin-knows",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "set": [],
+    "unset": [],
+    "expectedVersion": "1",
+    "operation": "update_edge"
+   }
+  ],
+  "plan": [
+   [
+    0,
+    2
+   ]
+  ]
+ },
+ {
+  "name": "delete_edge_then_object",
+  "operations": [
+   {
+    "operation": "delete_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "e1"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    }
+   },
+   {
+    "operation": "delete_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "alice"
+     }
+    ],
+    "expected": {
+     "state": "version",
+     "version": "3"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {
+    "e1": {
+     "relTypeId": "8",
+     "relationshipId": "Knows",
+     "documentId": "adoc",
+     "moduleId": "m",
+     "edgeId": "12",
+     "edgeVersion": "1",
+     "key": "e1",
+     "object": {
+      "id": "13",
+      "typeId": "5",
+      "version": "2",
+      "props": {
+       "20": {
+        "kind": "string",
+        "text": "e1"
+       },
+       "21": {
+        "kind": "decimal",
+        "text": "2.5"
+       }
+      }
+     },
+     "source": {
+      "id": "10",
+      "typeId": "4",
+      "props": {
+       "10": {
+        "kind": "string",
+        "text": "alice"
+       }
+      }
+     },
+     "target": {
+      "id": "11",
+      "typeId": "4",
+      "props": {
+       "10": {
+        "kind": "string",
+        "text": "bob"
+       }
+      }
+     }
+    }
+   },
+   "incident": {
+    "10": [
+     {
+      "relTypeId": "8",
+      "relationshipId": "Knows",
+      "documentId": "adoc",
+      "moduleId": "m",
+      "edgeId": "12",
+      "edgeVersion": "1",
+      "key": "e1",
+      "object": {
+       "id": "13",
+       "typeId": "5",
+       "version": "2",
+       "props": {
+        "20": {
+         "kind": "string",
+         "text": "e1"
+        },
+        "21": {
+         "kind": "decimal",
+         "text": "2.5"
+        }
+       }
+      },
+      "source": {
+       "id": "10",
+       "typeId": "4",
+       "props": {
+        "10": {
+         "kind": "string",
+         "text": "alice"
+        }
+       }
+      },
+      "target": {
+       "id": "11",
+       "typeId": "4",
+       "props": {
+        "10": {
+         "kind": "string",
+         "text": "bob"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "group": [
+   {
+    "operation": "delete_edge",
+    "target": {
+     "identity": {
+      "id": "12",
+      "typeId": "8",
+      "definitionPin": "pin-knows",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "expectedVersion": "1"
+   },
+   {
+    "operation": "delete_object",
+    "target": {
+     "identity": {
+      "id": "13",
+      "typeId": "5",
+      "definitionPin": "pin-knows-record",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "expectedVersion": "2"
+   },
+   {
+    "operation": "delete_object",
+    "target": {
+     "identity": {
+      "id": "10",
+      "typeId": "4",
+      "definitionPin": "pin-person",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "expectedVersion": "3"
+   }
+  ],
+  "plan": [
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    1
+   ]
+  ]
+ },
+ {
+  "name": "delete_object_with_live_edge",
+  "operations": [
+   {
+    "operation": "delete_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "alice"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {
+    "e1": {
+     "relTypeId": "8",
+     "relationshipId": "Knows",
+     "documentId": "adoc",
+     "moduleId": "m",
+     "edgeId": "12",
+     "edgeVersion": "1",
+     "key": "e1",
+     "object": {
+      "id": "13",
+      "typeId": "5",
+      "version": "2",
+      "props": {
+       "20": {
+        "kind": "string",
+        "text": "e1"
+       },
+       "21": {
+        "kind": "decimal",
+        "text": "2.5"
+       }
+      }
+     },
+     "source": {
+      "id": "10",
+      "typeId": "4",
+      "props": {
+       "10": {
+        "kind": "string",
+        "text": "alice"
+       }
+      }
+     },
+     "target": {
+      "id": "11",
+      "typeId": "4",
+      "props": {
+       "10": {
+        "kind": "string",
+        "text": "bob"
+       }
+      }
+     }
+    }
+   },
+   "incident": {
+    "10": [
+     {
+      "relTypeId": "8",
+      "relationshipId": "Knows",
+      "documentId": "adoc",
+      "moduleId": "m",
+      "edgeId": "12",
+      "edgeVersion": "1",
+      "key": "e1",
+      "object": {
+       "id": "13",
+       "typeId": "5",
+       "version": "2",
+       "props": {
+        "20": {
+         "kind": "string",
+         "text": "e1"
+        },
+        "21": {
+         "kind": "decimal",
+         "text": "2.5"
+        }
+       }
+      },
+      "source": {
+       "id": "10",
+       "typeId": "4",
+       "props": {
+        "10": {
+         "kind": "string",
+         "text": "alice"
+        }
+       }
+      },
+      "target": {
+       "id": "11",
+       "typeId": "4",
+       "props": {
+        "10": {
+         "kind": "string",
+         "text": "bob"
+        }
+       }
+      }
+     },
+     {
+      "relTypeId": "8",
+      "relationshipId": "Knows",
+      "documentId": "adoc",
+      "moduleId": "m",
+      "edgeId": "20",
+      "edgeVersion": "1",
+      "key": "e2",
+      "object": {
+       "id": "21",
+       "typeId": "5",
+       "version": "2",
+       "props": {
+        "20": {
+         "kind": "string",
+         "text": "e2"
+        },
+        "21": {
+         "kind": "decimal",
+         "text": "2.5"
+        }
+       }
+      },
+      "source": {
+       "id": "10",
+       "typeId": "4",
+       "props": {
+        "10": {
+         "kind": "string",
+         "text": "alice"
+        }
+       }
+      },
+      "target": {
+       "id": "11",
+       "typeId": "4",
+       "props": {
+        "10": {
+         "kind": "string",
+         "text": "bob"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "refused": {
+   "kind": "has_edges",
+   "index": 0,
+   "detail": "2 association edges"
+  }
+ },
+ {
+  "name": "delete_object_clean",
+  "operations": [
+   {
+    "operation": "delete_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "bob"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "group": [
+   {
+    "operation": "delete_object",
+    "target": {
+     "identity": {
+      "id": "11",
+      "typeId": "4",
+      "definitionPin": "pin-person",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "expectedVersion": "1"
+   }
+  ],
+  "plan": [
+   [
+    0,
+    1
+   ]
+  ]
+ },
+ {
+  "name": "delete_then_recreate_object",
+  "operations": [
+   {
+    "operation": "delete_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "bob"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    }
+   },
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "bob"
+     }
+    ],
+    "expected": {
+     "state": "absent"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": [
+     [
+      "age",
+      {
+       "kind": "integer",
+       "text": "1"
+      }
+     ]
+    ]
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "group": [
+   {
+    "operation": "delete_object",
+    "target": {
+     "identity": {
+      "id": "11",
+      "typeId": "4",
+      "definitionPin": "pin-person",
+      "owner": {
+       "documentId": "adoc",
+       "moduleId": "m"
+      }
+     },
+     "state": "stored"
+    },
+    "expectedVersion": "1"
+   },
+   {
+    "typeDefinitionPin": "pin-person",
+    "values": [
+     {
+      "name": "id",
+      "value": {
+       "kind": "string",
+       "text": "bob"
+      }
+     },
+     {
+      "name": "age",
+      "value": {
+       "kind": "integer",
+       "text": "1"
+      }
+     }
+    ],
+    "ownership": {
+     "state": "rootless"
+    },
+    "alias": "graph-1",
+    "operation": "create_object"
+   }
+  ],
+  "plan": [
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    1
+   ]
+  ]
+ },
+ {
+  "name": "refuse_unknown_type",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "a"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Nope"
+    },
+    "values": []
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "invalid",
+   "index": 0,
+   "detail": "unknown node type"
+  }
+ },
+ {
+  "name": "refuse_no_primary",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "a"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Loose"
+    },
+    "values": []
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "unsupported",
+   "index": 0,
+   "detail": "node type has no primary key"
+  }
+ },
+ {
+  "name": "refuse_key_arity",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "a"
+     },
+     {
+      "kind": "string",
+      "text": "b"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": []
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "invalid",
+   "index": 0,
+   "detail": "key arity"
+  }
+ },
+ {
+  "name": "refuse_key_conflict",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "alice"
+     }
+    ],
+    "expected": {
+     "state": "absent"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": []
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "key_conflict",
+   "index": 0,
+   "detail": ""
+  }
+ },
+ {
+  "name": "refuse_not_found_version",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "zed"
+     }
+    ],
+    "expected": {
+     "state": "version",
+     "version": "1"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": []
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "not_found",
+   "index": 0,
+   "detail": ""
+  }
+ },
+ {
+  "name": "refuse_version_conflict",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "alice"
+     }
+    ],
+    "expected": {
+     "state": "version",
+     "version": "2"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": []
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "version_conflict",
+   "index": 0,
+   "detail": "live version 3"
+  }
+ },
+ {
+  "name": "refuse_delete_missing",
+  "operations": [
+   {
+    "operation": "delete_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "zed"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "not_found",
+   "index": 0,
+   "detail": ""
+  }
+ },
+ {
+  "name": "refuse_delete_edge_missing",
+  "operations": [
+   {
+    "operation": "delete_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "nokey"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "not_found",
+   "index": 0,
+   "detail": ""
+  }
+ },
+ {
+  "name": "refuse_key_field_differs",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "zed"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": [
+     [
+      "id",
+      {
+       "kind": "string",
+       "text": "other"
+      }
+     ]
+    ]
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "invalid",
+   "index": 0,
+   "detail": "id: key field differs from object key"
+  }
+ },
+ {
+  "name": "refuse_edge_key_field_differs",
+  "operations": [
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "k"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    },
+    "values": [
+     [
+      "key",
+      {
+       "kind": "string",
+       "text": "z"
+      }
+     ]
+    ],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "bob"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "invalid",
+   "index": 0,
+   "detail": "key field differs from edge key"
+  }
+ },
+ {
+  "name": "refuse_undeclared_field",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "zed"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": [
+     [
+      "nope",
+      {
+       "kind": "integer",
+       "text": "1"
+      }
+     ]
+    ]
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "invalid",
+   "index": 0,
+   "detail": "nope: undeclared field"
+  }
+ },
+ {
+  "name": "refuse_null_not_allowed",
+  "operations": [
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "k"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    },
+    "values": [
+     [
+      "weight",
+      {
+       "kind": "null"
+      }
+     ]
+    ],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "bob"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "invalid",
+   "index": 0,
+   "detail": "weight: null not allowed"
+  }
+ },
+ {
+  "name": "refuse_wrong_kind",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "zed"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": [
+     [
+      "age",
+      {
+       "kind": "string",
+       "text": "x"
+      }
+     ]
+    ]
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "invalid",
+   "index": 0,
+   "detail": "age: expected integer"
+  }
+ },
+ {
+  "name": "refuse_unknown_association",
+  "operations": [
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "k"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Plain"
+    },
+    "values": [],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "bob"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "invalid",
+   "index": 0,
+   "detail": "unknown association relationship"
+  }
+ },
+ {
+  "name": "refuse_edge_key_not_one_string",
+  "operations": [
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "integer",
+      "text": "1"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    },
+    "values": [],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "bob"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "invalid",
+   "index": 0,
+   "detail": "edge key is one string"
+  }
+ },
+ {
+  "name": "refuse_source_missing",
+  "operations": [
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "k"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    },
+    "values": [],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "nobody"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "bob"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "endpoint_violation",
+   "index": 0,
+   "detail": "source not found"
+  }
+ },
+ {
+  "name": "refuse_target_type",
+  "operations": [
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "k"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    },
+    "values": [],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Nope"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "bob"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "endpoint_violation",
+   "index": 0,
+   "detail": "target type"
+  }
+ },
+ {
+  "name": "refuse_pair_not_admitted",
+  "operations": [
+   {
+    "operation": "put_edge",
+    "key": [
+     {
+      "kind": "string",
+      "text": "k"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "relationship_id": "Knows"
+    },
+    "values": [],
+    "source": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "m",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "alice"
+      }
+     ]
+    },
+    "target": {
+     "type": {
+      "document_id": "adoc",
+      "module_id": "other",
+      "record_id": "Person"
+     },
+     "key": [
+      {
+       "kind": "string",
+       "text": "o1"
+      }
+     ]
+    }
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"o1\"}]": {
+     "id": "50",
+     "typeId": "40",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "o1"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "endpoint_violation",
+   "index": 0,
+   "detail": "endpoint pair not admitted"
+  }
+ },
+ {
+  "name": "refuse_missing_type_pin",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "zed"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": []
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "authorization_denied",
+   "index": 0,
+   "detail": ""
+  }
+ },
+ {
+  "name": "refuse_second_operation_index",
+  "operations": [
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "zed"
+     }
+    ],
+    "expected": {
+     "state": "any"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": []
+   },
+   {
+    "operation": "put_object",
+    "key": [
+     {
+      "kind": "string",
+      "text": "alice"
+     }
+    ],
+    "expected": {
+     "state": "absent"
+    },
+    "type": {
+     "document_id": "adoc",
+     "module_id": "m",
+     "record_id": "Person"
+    },
+    "values": []
+   }
+  ],
+  "fixture": {
+   "typePins": {
+    "Person": "pin-person",
+    "Knows": "pin-knows-record"
+   },
+   "relPins": {
+    "Knows": "pin-knows"
+   },
+   "nodes": {
+    "[{\"kind\": \"string\", \"text\": \"alice\"}]": {
+     "id": "10",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 3,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "alice"
+       }
+      ],
+      [
+       "age",
+       {
+        "kind": "integer",
+        "text": "31"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"bob\"}]": {
+     "id": "11",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 1,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "bob"
+       }
+      ]
+     ]
+    },
+    "[{\"kind\": \"string\", \"text\": \"carol\"}]": {
+     "id": "14",
+     "typeId": "4",
+     "pin": "pin-person",
+     "version": 2,
+     "values": [
+      [
+       "id",
+       {
+        "kind": "string",
+        "text": "carol"
+       }
+      ],
+      [
+       "score",
+       {
+        "kind": "decimal",
+        "text": "1.5"
+       }
+      ]
+     ]
+    }
+   },
+   "edges": {},
+   "incident": {}
+  },
+  "refused": {
+   "kind": "key_conflict",
+   "index": 1,
+   "detail": ""
+  }
+ }
+]

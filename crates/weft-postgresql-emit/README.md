@@ -17,7 +17,7 @@ Published to crates.io with every weft release, at the release version: the
 `vX.Y.Z` tag, the `umf-weft` wheel and all four shared crates (`weft-model`,
 `weft-expr`, `weft-backend`, `weft-postgresql-emit`) carry the same number, and
 `weft_postgresql_emit::VERSION` reports it. Depend on them at one exact version, for example
-`weft-postgresql-emit = "=0.4.58"`. While weft is 0.x any release may change the public
+`weft-postgresql-emit = "=0.4.59"`. While weft is 0.x any release may change the public
 surface below; `CHANGELOG.md` records each change. Emitted text and refusal codes are part of the surface.
 
 ## Public surface
