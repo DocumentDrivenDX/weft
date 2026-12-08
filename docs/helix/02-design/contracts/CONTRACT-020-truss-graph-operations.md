@@ -1301,6 +1301,11 @@ independent of each other; S9 last.
 - **R-15** `graph.closure.inspect` becomes a Weft pair too (slice S10); the
   Python `graph_closure` keeps only the host call.
 
+Truss T2 test changes (2026-12-08): the interleaved-commit replay test became a
+two-connection race (OQ-4), and the closure native test expects
+`person_graph_entity_events` instead of `read_history` in the closure (D-4). No
+other assertion changed.
+
 ## Assumptions (A)
 
 - **A-1** The installed routines are unchanged; their parameter order is as in

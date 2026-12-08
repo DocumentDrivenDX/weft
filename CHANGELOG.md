@@ -2,6 +2,20 @@
 
 Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/releases).
 
+## 0.4.59 - 2026-12-08
+
+- Truss graph operations (`truss-host/0.2`, CONTRACT-020): compile/check pairs
+  for `object.read_by_key`, `edge.read_by_key`, `edges.neighborhood`,
+  `graph.apply`, `history.revisions`, `feed.read_after` and
+  `graph.closure.inspect`, in `weft_runtime::truss_graph`. Weft owns every
+  statement, the key-addressed write planning (expected versions, edge versions,
+  endpoint admission, request-id replay), value and wire encodings, the
+  per-transaction edge-history merge and feed pairing. Programs run over several
+  rounds; inter-round `state` is covered by the program digest. Exported from the
+  `weft` Python module (`compile_truss_<op>_json` / `check_truss_<op>_json`),
+  `weft-wasm` and the `weft-ffi` `weft_call` dispatcher.
+- `truss-host/0.1` stays accepted for `installation.inspect`.
+
 ## 0.4.58 - 2026-12-05
 
 - Truss host operations (`truss-host/0.1`, CONTRACT-019): the
