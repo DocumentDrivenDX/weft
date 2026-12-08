@@ -28,6 +28,7 @@ pub mod catalog;
 pub mod edge_read;
 pub mod encodings;
 pub mod group_result;
+pub mod history;
 pub mod native;
 pub mod neighborhood;
 pub mod object_read;
@@ -72,6 +73,13 @@ pub const PAIRS: &[Pair] = &[
         check_name: "check_truss_graph_apply_json",
         compile: apply::compile_json,
         check: apply::check_json,
+    },
+    Pair {
+        operation: history::OPERATION,
+        compile_name: "compile_truss_history_revisions_json",
+        check_name: "check_truss_history_revisions_json",
+        compile: history::compile_json,
+        check: history::check_json,
     },
     Pair {
         operation: neighborhood::OPERATION,

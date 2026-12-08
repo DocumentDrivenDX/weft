@@ -221,38 +221,33 @@ pub fn association_partner(
     }
 }
 
-/// R10 history page: prefetchable. `selection` is E8; `cursor_base64` the
-/// previous page's cursor.
-pub fn history_page(
+/// R14 entity events: prefetchable. Every retained event of one entity below
+/// the snapshot frontier, oldest first, in one bounded call. `id` is a canonical
+/// decimal string.
+pub fn entity_events(
     entity_kind: &str,
     document: &str,
     module: &str,
     definition: &str,
     id: &str,
-    selection: &str,
-    cursor_base64: Option<&str>,
     release: &Release,
 ) -> Read {
+    let selection =
+        super::encodings::history_selection(entity_kind, document, module, definition, id);
     let mut args = Args::new();
-    args.jsonb(selection);
-    match cursor_base64 {
-        Some(cursor) => args.bytea_base64(cursor),
-        None => args.null("bytea"),
-    };
-    args.null("int8").literal(4096).literal(8_388_608);
+    args.jsonb(&selection).int4("65536").int4("16777216");
     release_args(&mut args, release);
     Read {
         key: key(json!([
-            "history",
+            "events",
             entity_kind,
             document,
             module,
             definition,
-            id,
-            cursor_base64
+            id
         ])),
         kind: ReadKind::Prefetchable,
-        statement: args.call("read_history", Cast::Base64),
+        statement: args.call("person_graph_entity_events", Cast::Base64),
     }
 }
 
@@ -341,7 +336,7 @@ pub enum Site {
     Refusal,
     /// R8: the feed table (`55P03` is `catalog_changed`).
     Feed,
-    /// R10: the history table.
+    /// R14 (and the superseded R10): the history table.
     History,
     /// R11, R12, R13: `P1403` only.
     Group,
@@ -522,10 +517,14 @@ mod tests {
         let r9 = association_partner("8123", "adoc", "m", "L", "o", "e1", &rel);
         assert_eq!(sql(&r9), "SELECT truss.person_graph_association_partner($1::pg_catalog.text,$2::pg_catalog.text,$3::pg_catalog.text,$4::pg_catalog.text,$5::pg_catalog.text,$6::pg_catalog.text,$7::pg_catalog.text,$8::pg_catalog.text)::pg_catalog.text");
 
-        let r10 = history_page("object", "adoc", "m", "N", "12", "{}", None, &rel);
-        assert_eq!(sql(&r10), "SELECT pg_catalog.encode(truss.read_history($1::pg_catalog.jsonb,NULL::pg_catalog.bytea,NULL::pg_catalog.int8,4096,8388608,$2::pg_catalog.text,$3::pg_catalog.text),'base64')");
-        let r10c = history_page("edge", "adoc", "m", "L", "12", "{}", Some("AAE="), &rel);
-        assert!(sql(&r10c).contains("truss.read_history($1::pg_catalog.jsonb,pg_catalog.decode($2::pg_catalog.text,'base64'),"));
+        let r14 = entity_events("object", "adoc", "m", "N", "12", &rel);
+        assert_eq!(sql(&r14), "SELECT pg_catalog.encode(truss.person_graph_entity_events($1::pg_catalog.jsonb,$2::pg_catalog.int4,$3::pg_catalog.int4,$4::pg_catalog.text,$5::pg_catalog.text),'base64')");
+        assert_eq!(r14.statement.params[1..3], ["65536", "16777216"]);
+        assert_eq!(
+            r14.key,
+            "[\"events\",\"object\",\"adoc\",\"m\",\"N\",\"12\"]"
+        );
+        assert_eq!(r14.kind, ReadKind::Prefetchable);
 
         let r11 = group_context(&rel);
         assert_eq!(sql(&r11), "SELECT pg_catalog.encode(truss.person_group_context($1::pg_catalog.text,$2::pg_catalog.text),'base64')");
@@ -563,7 +562,7 @@ mod tests {
             incident_edges("1", "2", "in", None, None, "1", "1", &rel),
             read_after(None, "1", &[], "1", &rel),
             association_partner("1", "d", "m", "L", "e", "k", &rel),
-            history_page("object", "d", "m", "R", "1", "{}", None, &rel),
+            entity_events("object", "d", "m", "R", "1", &rel),
             group_context(&rel),
             apply_group(1, b"a", b"b", b"c", &rel),
             recover_group(1, b"a", b"b", b"c", &rel),
