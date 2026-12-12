@@ -138,11 +138,23 @@ pub fn checked_json_bounded(
     max_depth: usize,
     max_nodes: usize,
 ) -> RawResult<Value> {
+    validate_json_bounded(raw, max_bytes, max_depth, max_nodes)?;
+    faithful_tree(raw)
+}
+
+/// Validate JSON transport bounds and duplicate members without building a
+/// `Value` tree. Use when the caller will parse selected raw members itself.
+pub fn validate_json_bounded(
+    raw: &str,
+    max_bytes: usize,
+    max_depth: usize,
+    max_nodes: usize,
+) -> RawResult<()> {
     if raw.len() > max_bytes {
         return Err("WFT-LIMIT");
     }
     inspect_json(raw, 1, &mut 0, max_depth, max_nodes)?;
-    faithful_tree(raw)
+    Ok(())
 }
 /// Same bounded reader with parse visits consumed from the caller's work ledger.
 /// Raw inspection temporaries are separately bounded by input bytes and depth;
@@ -163,7 +175,16 @@ pub fn checked_json_bounded_charged(
 }
 #[cfg(test)]
 mod bounded_transport_tests {
-    use super::checked_json_bounded_charged;
+    use super::{checked_json_bounded_charged, validate_json_bounded};
+    #[test]
+    fn validate_only_reader_keeps_bounds_and_duplicate_checks() {
+        assert!(validate_json_bounded(r#"{"ok":[1,true]}"#, 32, 4, 8).is_ok());
+        assert_eq!(
+            validate_json_bounded(r#"{"a":1,"\u0061":2}"#, 64, 4, 8),
+            Err("WFT-JSON-DUPLICATE")
+        );
+        assert_eq!(validate_json_bounded("[]", 1, 4, 8), Err("WFT-LIMIT"));
+    }
     #[test]
     fn charged_reader_uses_the_callers_actual_remaining_work() {
         let raw = "{\"a\":[1,2]}";

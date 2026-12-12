@@ -52,6 +52,13 @@ jobs:
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bindings/go/go.mod
+      - name: Build the experimental Go WebAssembly module and run parity checks
+        run: |
+          scripts/build-go-weft-wasm.sh
+          (cd bindings/go && go test ./...)
 
   python:
     runs-on: ubuntu-24.04
