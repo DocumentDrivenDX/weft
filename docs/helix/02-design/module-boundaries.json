@@ -5490,6 +5490,20 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-runtime/src/truss_graph/accept.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/admin.rs",
+          "publicDeclarations": [],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-runtime/src/truss_graph/apply.rs",
           "publicDeclarations": [
             "const:OPERATION",
@@ -5633,6 +5647,15 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-runtime/src/truss_graph/grant.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-runtime/src/truss_graph/group_result.rs",
           "publicDeclarations": [
             "struct:Event",
@@ -5713,6 +5736,15 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-runtime/src/truss_graph/install.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-runtime/src/truss_graph/local.rs",
           "publicDeclarations": [
             "fn:compile_json",
@@ -5723,6 +5755,9 @@
         {
           "path": "crates/weft-runtime/src/truss_graph/mod.rs",
           "publicDeclarations": [
+            "mod:install",
+            "mod:accept",
+            "mod:grant",
             "mod:apply",
             "mod:catalog",
             "mod:closure",
@@ -6262,7 +6297,7 @@
           "rename": null,
           "target": null,
           "features": [],
-          "defaultFeatures": true,
+          "defaultFeatures": false,
           "path": "crates/weft-runtime"
         }
       ],
@@ -6355,7 +6390,13 @@
             "fn:compile_truss_graph_reset_positions_json",
             "fn:check_truss_graph_reset_positions_json",
             "fn:compile_truss_graph_replace_json",
-            "fn:check_truss_graph_replace_json"
+            "fn:check_truss_graph_replace_json",
+            "fn:compile_truss_installation_install_json",
+            "fn:check_truss_installation_install_json",
+            "fn:compile_truss_catalog_accept_json",
+            "fn:check_truss_catalog_accept_json",
+            "fn:compile_truss_module_access_grant_json",
+            "fn:check_truss_module_access_grant_json"
           ],
           "pathReferences": []
         },

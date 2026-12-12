@@ -59,7 +59,7 @@ host slice that reduces `graph.py` to a thin host.
   planning, not a transaction retry: it is one more round in the caller's
   transaction, exactly as the Python implementation does.
 - Not in scope: the registered feed with acknowledgement, traversal, catalog
-  acceptance, the scoped closure check (`truss.graph_closure`, see R-15),
+  preparation, the scoped closure check (`truss.graph_closure`, see R-15),
   the `person_apply_group_prepared` route (D-1).
 
 ## Normative Surface
@@ -345,12 +345,10 @@ digest and have neither. **`transaction_setup`** means:
 
 #### 2.10 Session time zone
 
-No program in this contract needs a session time zone, and Weft neither sets nor
-checks it. Each installed routine these programs call sets `TimeZone` to `UTC`
+The graph operations need no particular session time zone. Each installed routine these programs call sets `TimeZone` to `UTC`
 for its own duration, and the cells are text or base64 that PostgreSQL does not
 convert. Truss CONTRACT-015 still asks for `UTC` on a Go host's session; the
-owner of the connection sets it. A later operation that does depend on it
-(installing, accepting a catalog) must say so in its own section.
+owner of the connection sets it. Section 15 specifies how administration runs in any session time zone.
 
 ### 3. Values and shared JSON shapes
 
@@ -1327,7 +1325,7 @@ Common rules:
   `"detail":{"detail":"epoch"}`. An unknown reason, or a shape that Truss does
   not define, is `error` / `execution_obligation`.
 - **`checked_savepoint`** replaces `operation_savepoint` in these three operations
-  only. The host opens the savepoint after `setup` and keeps it open through the
+  and in §15. The host opens the savepoint after `setup` and keeps it open through the
   last check. When the outcome is `ok`, it releases the savepoint and then reports
   `ok`. In every other case it rolls back to it and then releases it: any `refused`,
   also one that was a native error, any `error`, and a stop by the caller. A refusal has written
@@ -1972,3 +1970,113 @@ Checking round 2 with `[[null]]` returns
 ```json
 {"outcome":"refused","code":"version_conflict","detail":{"index":"2","message":"live version 4"}}
 ```
+
+### 15. Fresh installation and catalog administration (experimental W4/W5)
+
+Use §1 naming, protocol 0.3 only, §2.8 release, §2.9 setup, READ COMMITTED
+and §14 `checked_savepoint`. Install and grant have two rounds. The first
+takes locks and checks readiness, the second writes and checks readback.
+Each round pairs a command with a scalar SELECT. A command error ends
+that round immediately. Grant validation returns an array of indexed errors
+(empty when ready), install readiness returns `ready`.
+Accept has one round. Keep **one savepoint across both rounds** until the
+last checked success. Roll back on any other outcome, including a failed
+check. Setup stays outside it and truss.runtime_digest lasts to transaction
+end. Only here, a statement with columns 0 and empty params may contain
+multiple commands. Send unchanged via simple query on the same connection,
+consume every result, require no rows and report `{"rows":[]}`. A row is
+an execution obligation failure. Each SELECT returns one text cell.
+
+§2 errors apply. Wrong version gives unsupported_protocol, mismatched
+operation unknown_operation, malformed fields or bounds invalid_request,
+bad bundle content invalid_input, lock contention busy and missing authority
+unauthorized. Results remain pending commit. The trusted host verifies
+the embedded runtime tree and profile pins at packaging, chooses names,
+creates logins and module permission roles and manages memberships.
+The browser binding omits these pairs unless built with the truss-admin
+feature. The Go host uses the full C ABI. Only install receives SQL.
+Never source release files from a bundle.
+
+The manifest covers UTF-8 installation.json with exactly these members.
+
+| Member | Meaning |
+|---|---|
+| interfaceVersion | truss-installation/1 |
+| units | Ordered array of `{"file":"layout.sql","startAt":null}` etc. String startAt retains the first matching marker and everything after it |
+| settings | Exact catalog_preparation._configuration() object |
+| relations | Original _STRUCTURE["relations"] query |
+| registrar, administrator | Arrays of unqualified signatures like catalog_report(int), including the CURRENT_USER subset in both |
+| reader, writer, allWriters, closedWriter | Same syntax for both requested roles, requested writers only, all module_access writers and the partial write routines to revoke respectively |
+
+**installation.install** (8 MiB) takes release, files, owner_role,
+registrar_role and key_reuse (allow or forbid). Files maps basenames to
+original text of installation.json, its SQL units and both person entrypoint
+JSON files. Weft verifies the hashes and emits the recipe. The host gives
+install its own transaction. SQL pins search_path, TimeZone (UTC), DateStyle
+(ISO, MDY) and truss.install_key_reuse locally before DDL and restores
+them afterwards.
+Any server time zone works. Checks run in this order.
+
+1. invalid_roles for equal, empty, NUL, pg_-prefixed or over-63-byte names.
+2. busy if pg_try_advisory_xact_lock(1953658227,1735549296) fails.
+3. unauthorized unless direct superuser, read_only for a read-only transaction,
+   unsupported_postgres outside the manifest major and minimum minor,
+   unsupported_profile outside READ COMMITTED.
+4. An occupied schema gives already_installed only for a plain installation
+   table with the expected columns, matching release, digest and layout and
+   valid empty managed policy. Otherwise incompatible. Then role_exists for
+   occupied names. Concurrent installs in different databases can race
+   after this check, in which case role creation can return native 23505.
+5. Before writing, refuse incompatible for any enabled database event
+   trigger, any cluster role membership with member OID at least 16384,
+   or rights or default privileges outside PUBLIC, installer and PostgreSQL
+   roles. The authority and privilege refusals direct callers to Truss's
+   Python installer. Other incompatible refusals describe the failed check.
+
+An initially absent custom setting restores as the PostgreSQL empty
+placeholder. SQL creates two NOLOGIN NOINHERIT roles without special attributes, transfers
+ownership, closes PUBLIC defaults and grants the release entries. Require
+ownership, role attributes and exact final ACLs including grantors and grant
+options. Store installation, empty managed policy and the witness in
+_initialization_custody.canonical bytes (sorted ASCII keys, integer OIDs,
+UTC, installerSha256 from manifest ../_initialization_custody.py naming the
+rules, originalRelation from relations). Bracket groups.sql on one backend,
+transaction and database within 300 seconds. Require the observed horizon
+in the complete native candidate set. Failed custody or final checks give
+incompatible. Success returns kind installed and installation_id.
+
+**catalog.accept** (24 MiB) takes release, prepared_base64, documents_base64,
+capability_profiles_base64 and request_key (1–1024 bytes). The bundle tool
+checks names and evaluate_catalog_support. Run CONTRACT-015 OpenCatalog
+including settings and release checks before database access. Send standard
+base64 of the exact prepared block, ordered original documents (array) and
+embedded capability-profiles.json. The block is
+`{"input":<AcceptanceInput 0.2.0>,"reportEvidence":<registration preparation 2.0>}`
+in producer order. Evidence has exactly interfaceVersion
+(truss-registration-preparation/2.0) and documents matching input.documents
+in number and order. Each has exactly documentId, contentSha256, validation,
+plus dddProfile and dddValidation iff vocabularies["umf.ddd"].version is
+0.1.0. Both validations require valid true, boolean complete and list
+diagnostics. Weft checks identities and SHA-256 against original bytes,
+builds source/2 archives and the summary (sourceFormat, umf, documentValidations)
+and calls person_catalog_accept_with_keys as registrar login with empty
+declarations, origin {}, no CAS. The routine sets its own path and zone.
+SQL checks installation, settings, evidence, authority and replay and
+compares report acceptedInput, revision and identity. Return kind registered
+or unchanged, revision, registration_id and replayed. Bad input or settings
+give invalid_input, changed replay request_conflict, incompatible data
+compatibility with violations, native bounds resource, missing runtime
+installation and unsupported transaction or feature unsupported_profile.
+
+**module_access.grant** (8 MiB) takes release, installation_base64 (original
+installation.json) and grants, 1–512 objects with document_id, module_id
+(1–4096 bytes), distinct reader_role and writer_role (1–63 bytes). SQL
+pins and restores search_path. Require direct role administrator inheriting
+the owner or superuser. Refuse protection before and after locking
+catalog_runtime_installation SHARE ROW EXCLUSIVE NOWAIT. Lock schema_head
+FOR SHARE NOWAIT. Protected, mismatched or unaccepted installation gives
+incompatible, wrong transaction unsupported_profile. Batch invalid_input
+lists indexed errors for duplicate_selection, unknown_module, unknown_role
+and unsafe_role (including inherited privileges). SQL upserts and reads
+back policy, grants schema and routine rights and closes partial writes.
+Success returns kind granted.

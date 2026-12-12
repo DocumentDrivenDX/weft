@@ -31,6 +31,14 @@ try {
     await wasm.default();
     if (wasm.truss_host_protocol() !== transcript.protocol) throw Error('WASM protocol mismatch');
     for (const item of transcript.cases) {
+      if (['installation.install', 'module_access.grant', 'catalog.accept'].includes(item.input.operation)) {
+        for (const name of [item.name, item.name.replace('compile_', 'check_')]) {
+          if (name in wasm || JSON.parse(wasm.call_truss_host_json(name, '{}')).code !== 'unknown_operation') {
+            throw Error(`${name} exposed in browser`);
+          }
+        }
+        continue;
+      }
       const raw = item.name === 'not_a_truss_operation'
         ? wasm.call_truss_host_json(item.name, JSON.stringify(item.input))
         : item.name.startsWith('check_')

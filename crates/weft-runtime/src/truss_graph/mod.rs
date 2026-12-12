@@ -21,9 +21,14 @@
 //! | `plan.rs` | planner helpers shared by operations |
 //! | `object_read.rs`, `edge_read.rs` | the key reads |
 //! | `neighborhood.rs`, `apply.rs`, `translate.rs`, `history.rs`, `feed.rs` | the other graph operations |
+//! | `admin.rs`, `install.rs`, `accept.rs`, `grant.rs` | fresh installation and catalog administration |
 //! | `closure.rs` | `graph.closure.inspect`, the write-path closure check |
 //! | `local.rs` | single-round browser replica operations (`weft-copy/0.1`) |
 
+mod admin;
+pub mod install;
+pub mod accept;
+pub mod grant;
 pub mod apply;
 #[cfg(test)]
 mod apply_tests;
@@ -61,6 +66,30 @@ pub struct Pair {
 
 /// Every graph pair. `truss_host::OPERATIONS` lists their function names.
 pub const PAIRS: &[Pair] = &[
+    #[cfg(feature = "truss-admin")]
+    Pair {
+        operation: grant::OPERATION,
+        compile_name: "compile_truss_module_access_grant_json",
+        check_name: "check_truss_module_access_grant_json",
+        compile: grant::compile_json,
+        check: grant::check_json,
+    },
+    #[cfg(feature = "truss-admin")]
+    Pair {
+        operation: accept::OPERATION,
+        compile_name: "compile_truss_catalog_accept_json",
+        check_name: "check_truss_catalog_accept_json",
+        compile: accept::compile_json,
+        check: accept::check_json,
+    },
+    #[cfg(feature = "truss-admin")]
+    Pair {
+        operation: install::OPERATION,
+        compile_name: "compile_truss_installation_install_json",
+        check_name: "check_truss_installation_install_json",
+        compile: install::compile_json,
+        check: install::check_json,
+    },
     Pair {
         operation: object_read::OPERATION,
         compile_name: "compile_truss_object_read_by_key_json",

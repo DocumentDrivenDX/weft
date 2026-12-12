@@ -9,6 +9,7 @@
 //! into the next program. The cache and the normalized input travel in the
 //! program's `state` member, which the program digest covers.
 
+use super::admin;
 use super::statement::Statement;
 use super::{closure, copy, replace, release::Release};
 pub use crate::truss_host::PROTOCOL;
@@ -262,7 +263,7 @@ enum Advance {
 
 fn accepts_protocol(operation: &str, protocol: Option<&str>) -> bool {
     protocol == Some(PROTOCOL)
-        || (protocol == Some(PROTOCOL_V2) && !matches!(operation, copy::CHANGES | copy::RESET | replace::OPERATION))
+        || (protocol == Some(PROTOCOL_V2) && !admin::operation(operation) && !matches!(operation, copy::CHANGES | copy::RESET | replace::OPERATION))
 }
 
 fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> Advance {
@@ -311,10 +312,19 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
     program.insert("operation".into(), json!(spec.operation));
     program.insert("round".into(), json!(next_round));
     program.insert("max_rounds".into(), json!(spec.max_rounds));
-    program.insert(
-        "statements".into(),
-        Value::Array(reads.into_iter().map(|read| read.statement.into_json()).collect()),
-    );
+    let mut statements: Vec<_> = reads.into_iter().map(|read| read.statement.into_json()).collect();
+    if admin::operation(spec.operation) {
+        // The command and its readback share the checked savepoint. Retain
+        // only what is needed to verify the result, never another DDL copy.
+        if let Some(sql) = state.input.get_mut("commands")
+            .and_then(|v| v.get_mut(next_round as usize - 1))
+        {
+            statements.insert(0, json!({"sql":sql.take(), "params":[], "columns":0}));
+            state.pending.insert(0, admin::COMMAND.into());
+        }
+        if next_round == spec.max_rounds { state.input = Value::Null; }
+    }
+    program.insert("statements".into(), Value::Array(statements));
     let mut obligations = vec!["text_results"];
     if protocol == PROTOCOL && next_round == 1 && spec.operation != closure::OPERATION {
         program.insert(
@@ -329,7 +339,7 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
         );
         obligations.push("transaction_setup");
     }
-    if matches!(spec.operation, copy::CHANGES | copy::RESET | replace::OPERATION) {
+    if admin::operation(spec.operation) || matches!(spec.operation, copy::CHANGES | copy::RESET | replace::OPERATION) {
         obligations.push("checked_savepoint");
     } else {
         obligations.push("operation_savepoint");
@@ -389,7 +399,8 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
         return refuse("unsupported_protocol", "Unsupported truss-host protocol");
     }
     if object["operation"].as_str() != Some(spec.operation) {
-        return refuse("invalid_request", "Operation mismatch");
+        let code = if admin::operation(spec.operation) { "unknown_operation" } else { "invalid_request" };
+        return refuse(code, "Operation mismatch");
     }
     let Some(Value::Object(mut input)) = object.remove("input") else {
         return refuse("invalid_request", "Operation input must be an object");
@@ -407,6 +418,9 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
         Ok(release) => release,
         Err(message) => return refuse("invalid_request", message),
     };
+    if admin::operation(spec.operation) {
+        input.insert("release".into(), release_input);
+    }
     let normalized = match (spec.normalize)(&input) {
         Ok(normalized) => normalized,
         Err(outcome) => return Advance::Outcome(outcome),
@@ -519,7 +533,9 @@ pub(crate) fn verify_program(spec: &Spec, program: &Value) -> Result<(u32, State
         .get("statements")
         .and_then(Value::as_array)
         .map(Vec::len);
-    if statements != Some(state.pending.len()) || state.pending.is_empty() {
+    if statements != Some(state.pending.len()) || state.pending.is_empty()
+        || (state.pending.iter().any(|key| key == admin::COMMAND)
+            && (!admin::operation(spec.operation) || state.pending.len() != 2 || state.pending[0] != admin::COMMAND)) {
         return Err(invalid("Program statements do not match its state"));
     }
     Ok((round, state))
@@ -568,6 +584,13 @@ fn record_results(results: &Value, state: &mut State) -> Result<(), Value> {
                 .get("rows")
                 .and_then(Value::as_array)
                 .ok_or_else(|| invalid("Statement rows required"))?;
+            if state.pending[index] == admin::COMMAND {
+                if !rows.is_empty() {
+                    return Err(invalid("Command returned rows"));
+                }
+                recorded.push((index, Entry::Cell(None)));
+                continue;
+            }
             let [row] = rows.as_slice() else {
                 return Err(invalid("Exactly one row required"));
             };
@@ -583,6 +606,14 @@ fn record_results(results: &Value, state: &mut State) -> Result<(), Value> {
     }
     if !errored && statements.len() != state.pending.len() {
         return Err(invalid("A result is required for every statement"));
+    }
+    // The command and scalar readback form one logical effect. An error
+    // in either is terminal and is consumed at the same planner site.
+    if state.pending.first().is_some_and(|k| k == admin::COMMAND) {
+        let (_, entry) = recorded.pop().expect("complete or failed command");
+        state.reads.insert(state.pending[1].clone(), entry);
+        state.pending.clear();
+        return Ok(());
     }
     for (index, entry) in recorded {
         state.reads.insert(state.pending[index].clone(), entry);
