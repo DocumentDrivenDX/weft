@@ -3299,6 +3299,7 @@
             "fn:checked_json",
             "fn:checked_truss_runtime_catalog_json",
             "fn:checked_json_bounded",
+            "fn:validate_json_bounded",
             "fn:checked_json_bounded_charged"
           ],
           "pathReferences": []
