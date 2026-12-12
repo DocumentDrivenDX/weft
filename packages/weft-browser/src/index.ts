@@ -6,13 +6,20 @@ export interface WasmCompiler {
 export interface Compiler {
   compileJson(requestJson: string): string;
 }
+export interface WasmMutationCompiler {
+  MutationCompiler: new (configurationJson: string) => WasmCompiler;
+}
+export interface MutationCompiler {
+  compileMutationJson(requestJson: string): string;
+}
 export interface WasmTrussPageCompiler {
   compile_truss_runtime_page_json(request: string, pageSize: number, afterJson: string): string;
 }
 export interface TrussPageCompiler {
   compilePageJson(requestJson: string, pageSize: number, after?: readonly string[] | null): string;
 }
-const fatalResponse='{"diagnostics":[{"code":"WFT-BACKEND-FAILURE","message":"Compiler host trapped; initialize a fresh instance","phase":"host","recoverability":"host-action","severity":"error"}],"interfaceVersion":"weft-compile/0.1.0","status":"blocked"}';
+const trapped=(interfaceVersion: string)=>`{"diagnostics":[{"code":"WFT-BACKEND-FAILURE","message":"Compiler host trapped; initialize a fresh instance","phase":"host","recoverability":"host-action","severity":"error"}],"interfaceVersion":"${interfaceVersion}","status":"blocked"}`;
+const fatalResponse=trapped('weft-compile/0.1.0');
 function scalarText(value: unknown): asserts value is string {
   if(typeof value!=='string')throw new TypeError('compileJson requires a UTF-8 scalar string');
   for(let i=0;i<value.length;i++){
@@ -33,18 +40,27 @@ function boundedScalarText(value: unknown,maximum: number): number {
   }
   return bytes;
 }
-/** Bind an explicitly initialized, trusted WASM module; no executable URL comes from content. */
-export function bindCompiler(api: WasmCompiler): Compiler {
+function scalarTransport(compile: (request: string)=>string,fatal: string): (request: string)=>string {
   let poisoned=false;
-  return Object.freeze({compileJson(requestJson: string):string{
+  return requestJson=>{
     scalarText(requestJson);
-    if(poisoned)return fatalResponse;
-    try{return api.compile_json(requestJson);}
+    if(poisoned)return fatal;
+    try{return compile(requestJson);}
     catch(error){
       if(!(error instanceof WebAssembly.RuntimeError))throw error;
-      poisoned=true;return fatalResponse;
+      poisoned=true;return fatal;
     }
-  }});
+  };
+}
+/** Bind an explicitly initialized, trusted WASM module; no executable URL comes from content. */
+export function bindCompiler(api: WasmCompiler): Compiler {
+  return Object.freeze({compileJson:scalarTransport(request=>api.compile_json(request),fatalResponse)});
+}
+/** Install host-supplied action preparations in the shared Rust mutation compiler. */
+export function createMutationCompiler(api: WasmMutationCompiler,configurationJson: string): MutationCompiler {
+  scalarText(configurationJson);
+  const native=new api.MutationCompiler(configurationJson);
+  return Object.freeze({compileMutationJson:scalarTransport(request=>native.compile_json(request),trapped('weft-mutation-compile/0.1.0'))});
 }
 /** Host calls wasm-bindgen init first and supplies its module object to bindCompiler. */
 export function bindTrussPageCompiler(api: WasmTrussPageCompiler): TrussPageCompiler {
