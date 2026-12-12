@@ -762,6 +762,7 @@ mod tests {
     #[test]
     fn original_decimal_property_compiles_comparator_owned_sum() {
         original_numeric_property_fixture(
+            &original_application_case(),
             "Orders",
             "total",
             "decimal",
@@ -774,6 +775,7 @@ mod tests {
     #[test]
     fn original_unsigned_property_compiles_comparator_owned_sum() {
         original_numeric_property_fixture(
+            &original_application_case(),
             "Customer",
             "id",
             "integer",
@@ -785,8 +787,10 @@ mod tests {
     }
     #[test]
     fn original_signed_integer_properties_admit_and_compile_both_storage_homes() {
+        let case = original_application_case();
         for bits in [1, 8, 16, 32, 64] {
             original_numeric_property_fixture(
+                &case,
                 "Customer",
                 "id",
                 "integer",
@@ -799,8 +803,10 @@ mod tests {
     }
     #[test]
     fn original_decimal_domains_compile_both_storage_homes() {
+        let case = original_application_case();
         for (precision, scale) in (1..=28).flat_map(|p| (0..=p).map(move |s| (p, s))) {
             original_numeric_property_fixture(
+                &case,
                 "Orders",
                 "total",
                 "decimal",
@@ -811,7 +817,16 @@ mod tests {
             );
         }
     }
+    /// The first application case. The file is large, so a test parses it once.
+    fn original_application_case() -> Value {
+        let mut cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../tests/truss-postgresql/fixtures/application-cases.json"
+        ))
+        .unwrap();
+        cases.swap_remove(0)
+    }
     fn original_numeric_property_fixture(
+        original_case: &Value,
         record_name: &str,
         member_name: &str,
         family: &str,
@@ -825,12 +840,9 @@ mod tests {
             Definition as Leaf, OriginalArtifact, Selection as LeafSelection,
         };
         use weft_core::json::sha256;
-        let mut cases: Vec<Value> = serde_json::from_str(include_str!(
-            "../../../tests/truss-postgresql/fixtures/application-cases.json"
-        ))
-        .unwrap();
+        let mut case = original_case.clone();
         if signed_width.is_some() || decimal_facets.is_some() {
-            let request = &mut cases[0]["request"];
+            let request = &mut case["request"];
             let mut document: Value =
                 serde_json::from_str(request["modules"][0]["documentJson"].as_str().unwrap())
                     .unwrap();
@@ -874,7 +886,7 @@ mod tests {
             request["target"]["bindingJson"] = json!(binding_json);
             request["target"]["bindingSha256"] = json!(sha256(binding_json.as_bytes()));
         }
-        let inputs = serde_json::from_value(cases[0]["request"]["modules"].clone()).unwrap();
+        let inputs = serde_json::from_value(case["request"]["modules"].clone()).unwrap();
         let catalog = Catalog::prepare(inputs).unwrap();
         let name = |value: &str| Name {
             value: value.to_ascii_lowercase(),
@@ -885,12 +897,8 @@ mod tests {
         let (member, descriptors) = catalog
             .member_descriptor(&record, &name(member_name))
             .unwrap();
-        let mut binding: Value = serde_json::from_str(
-            cases[0]["request"]["target"]["bindingJson"]
-                .as_str()
-                .unwrap(),
-        )
-        .unwrap();
+        let mut binding: Value =
+            serde_json::from_str(case["request"]["target"]["bindingJson"].as_str().unwrap()).unwrap();
         let index = binding["properties"]
             .as_array()
             .unwrap()
@@ -2010,7 +2018,7 @@ mod tests {
                 let compiled=compiler.registry.compile(&catalog,weft_core::backend::Plan::V02(&plan),&target,&final_input).unwrap();
                 let checks:Vec<_>=compiled.emission.obligations.iter().filter_map(|o|o.parameters.get("sql").and_then(|v|v.as_str())).collect();
                 assert!(checks.len()>=6);
-                let mut request=cases[0]["request"].clone();request.as_object_mut().unwrap().remove("readProfile");
+                let mut request=case["request"].clone();request.as_object_mut().unwrap().remove("readProfile");
                 request["sql"]=json!(sql);request["target"]["backendId"]=json!("truss.postgresql.original");request["target"]["backendVersion"]=json!("0.1.0-candidate");
                 request["target"]["bindingJson"]=json!(final_input.json);request["target"]["bindingSha256"]=json!(final_input.sha256);
                 if kind=="has" {request["parameters"]=json!({parameter_name:{"family":"integer","value":parameter_value}});}
@@ -2223,7 +2231,7 @@ mod tests {
                 ]
                 };
                 for (kind, sql) in queries {
-                    let mut request = cases[0]["request"].clone();
+                    let mut request = case["request"].clone();
                     request["sql"] = json!(sql);
                     request["target"]["backendId"] = json!("truss.postgresql.original");
                     request["target"]["backendVersion"] = json!("0.1.0-candidate");

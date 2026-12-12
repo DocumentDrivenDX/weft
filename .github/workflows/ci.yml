@@ -172,8 +172,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Candidate registrations
         run: cargo test --workspace --features weft-runtime/truss-postgresql-candidate,weft-runtime/ashlar-databricks-candidate,weft-runtime/test-original,weft-runtime/test-third,weft-postgresql/conformance-original --locked
+      # The excluded packages do not depend on weft-runtime, so the registration
+      # choice cannot change their tests and the candidate arm above has run them.
+      # Excluding keeps a new package in both arms until it is listed here.
       - name: Qualified registrations
-        run: cargo test --workspace --features weft-runtime/truss-postgresql-qualified,weft-runtime/ashlar-databricks-qualified,weft-runtime/test-original,weft-runtime/test-third,weft-postgresql/conformance-original --locked
+        run: cargo test --workspace --exclude weft-model --exclude weft-expr --exclude weft-backend --exclude weft-backend-probe --exclude weft-core --exclude weft-databricks --exclude weft-frontend-probe --exclude weft-postgresql --exclude weft-postgresql-emit --features weft-runtime/truss-postgresql-qualified,weft-runtime/ashlar-databricks-qualified,weft-runtime/test-original,weft-runtime/test-third,weft-postgresql/conformance-original --locked
       - name: Implicit arithmetic and CLI transport
         run: cargo test --locked -j1 -p weft-runtime --no-default-features --features ashlar-databricks-paths-keys,ashlar-databricks-implicit-arithmetic
       - name: Build optional runtimes
