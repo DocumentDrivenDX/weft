@@ -13,6 +13,7 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 - Graph reads preserve native database errors and report pin refusals consistently.
 - Truss hosts can stream graph changes and reset copy positions with truss-host/0.3.
 - Graph replacement validates the complete set of nodes and links and returns checked change counts.
+- Browser pages can sync a PGlite graph copy and list nodes by type and key with the copy-only WebAssembly build.
 
 ## 0.4.59 - 2026-12-08
 

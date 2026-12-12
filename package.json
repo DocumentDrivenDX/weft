@@ -9,6 +9,7 @@
     "modules:check": "python3 scripts/checks/check-module-boundaries.py && bun scripts/module-boundaries.ts && bun test scripts/module-boundaries.test.ts"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.10",
     "ajv": "8.17.1",
     "playwright": "1.62.1",
     "typescript": "5.9.3",

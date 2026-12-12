@@ -139,7 +139,7 @@ pub(super) fn endpoint(value: &Value) -> bool {
         .is_some_and(|object| object.len() == 2 && type_and_key(object))
 }
 
-fn copy_item(value: &Value, full: bool) -> bool {
+pub(super) fn copy_item(value: &Value, full: bool) -> bool {
     let Some(outer) = value.as_object().filter(|object| object.len() == 1) else {
         return false;
     };

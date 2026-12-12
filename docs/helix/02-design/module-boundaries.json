@@ -5713,6 +5713,14 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-runtime/src/truss_graph/local.rs",
+          "publicDeclarations": [
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-runtime/src/truss_graph/mod.rs",
           "publicDeclarations": [
             "mod:apply",
@@ -5724,6 +5732,7 @@
             "mod:feed",
             "mod:group_result",
             "mod:history",
+            "mod:local",
             "mod:native",
             "mod:neighborhood",
             "mod:object_read",
@@ -6259,7 +6268,7 @@
       ],
       "sources": [
         {
-          "path": "crates/weft-wasm/src/lib.rs",
+          "path": "crates/weft-wasm/src/full.rs",
           "publicDeclarations": [
             "fn:inspect_security_mapping_subject_key_json",
             "fn:prepare_security_mapping_json",
@@ -6347,6 +6356,14 @@
             "fn:check_truss_graph_reset_positions_json",
             "fn:compile_truss_graph_replace_json",
             "fn:check_truss_graph_replace_json"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-wasm/src/lib.rs",
+          "publicDeclarations": [
+            "fn:compile_truss_copy_json",
+            "fn:check_truss_copy_json"
           ],
           "pathReferences": []
         }
@@ -6540,6 +6557,7 @@
     "package.json": {
       "dependencies": {},
       "devDependencies": {
+        "@electric-sql/pglite": "0.5.10",
         "ajv": "8.17.1",
         "playwright": "1.62.1",
         "typescript": "5.9.3",
