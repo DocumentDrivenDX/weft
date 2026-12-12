@@ -4,7 +4,7 @@
 use std::ffi::{c_char, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-const PROTOCOL: &CStr = c"truss-host/0.1";
+static PROTOCOL: std::sync::OnceLock<CString> = std::sync::OnceLock::new();
 
 fn error_envelope(message: &str) -> String {
     format!(r#"{{"outcome":"error","class":"execution_obligation","message":"{message}"}}"#)
@@ -43,7 +43,9 @@ pub unsafe extern "C" fn weft_free(output: *mut c_char) {
 
 #[no_mangle]
 pub extern "C" fn weft_truss_host_protocol() -> *const c_char {
-    PROTOCOL.as_ptr()
+    PROTOCOL
+        .get_or_init(|| CString::new(weft_runtime::truss_host::PROTOCOL).unwrap())
+        .as_ptr()
 }
 
 #[cfg(test)]
@@ -71,7 +73,50 @@ mod tests {
         assert!(call("nope", "{}").contains("unknown_operation"));
         unsafe {
             assert!(weft_call(std::ptr::null(), std::ptr::null()).is_null() == false);
-            assert_eq!(CStr::from_ptr(weft_truss_host_protocol()).to_str().unwrap(), "truss-host/0.1");
+            assert_eq!(
+                CStr::from_ptr(weft_truss_host_protocol())
+                    .to_str()
+                    .unwrap(),
+                "truss-host/0.2"
+            );
+        }
+    }
+
+    #[test]
+    fn shared_protocol_transcript_through_c_abi() {
+        let transcript: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/truss-host/protocol-transcript.json"
+        ))
+        .unwrap();
+        assert_eq!(weft_runtime::truss_host::PROTOCOL, transcript["protocol"]);
+        for case in transcript["cases"].as_array().unwrap() {
+            let output: serde_json::Value = serde_json::from_str(&call(
+                case["name"].as_str().unwrap(),
+                &case["input"].to_string(),
+            ))
+            .unwrap();
+            if let Some(protocol) = case.get("programProtocol").and_then(serde_json::Value::as_str) {
+                assert_eq!(output["program"]["protocol"], protocol, "{}", case["id"]);
+                let checked = call(
+                    "check_truss_installation_inspect_json",
+                    &serde_json::json!({
+                        "program": output["program"],
+                        "results": {"statements":[{"rows":[["false",null,null,null,null,null,null]]}]}
+                    })
+                    .to_string(),
+                );
+                let checked: serde_json::Value = serde_json::from_str(&checked).unwrap();
+                assert_eq!(checked["outcome"], "ok", "{}", case["id"]);
+            }
+            for (key, field) in [
+                ("expectedOutcome", "outcome"),
+                ("expectedCode", "code"),
+                ("expectedClass", "class"),
+            ] {
+                if let Some(expected) = case.get(key).and_then(serde_json::Value::as_str) {
+                    assert_eq!(output[field], expected, "{}", case["id"]);
+                }
+            }
         }
     }
 

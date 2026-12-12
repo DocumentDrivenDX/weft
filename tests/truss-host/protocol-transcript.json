@@ -1,0 +1,266 @@
+{
+  "protocol": "truss-host/0.2",
+  "cases": [
+    {
+      "id": "installation-v1",
+      "name": "compile_truss_installation_inspect_json",
+      "input": {
+        "protocol": "truss-host/0.1",
+        "operation": "installation.inspect",
+        "input": {}
+      },
+      "programProtocol": "truss-host/0.1"
+    },
+    {
+      "id": "installation-v2",
+      "name": "compile_truss_installation_inspect_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "installation.inspect",
+        "input": {}
+      },
+      "programProtocol": "truss-host/0.2"
+    },
+    {
+      "id": "unknown-name",
+      "name": "not_a_truss_operation",
+      "input": {},
+      "expectedOutcome": "refused",
+      "expectedCode": "unknown_operation"
+    },
+    {
+      "id": "check-invalid-program",
+      "name": "check_truss_installation_inspect_json",
+      "input": {
+        "program": {},
+        "results": {}
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
+    },
+    {
+      "id": "check-object-read-by-key",
+      "name": "check_truss_object_read_by_key_json",
+      "input": {
+        "program": {},
+        "results": {}
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
+    },
+    {
+      "id": "check-edge-read-by-key",
+      "name": "check_truss_edge_read_by_key_json",
+      "input": {
+        "program": {},
+        "results": {}
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
+    },
+    {
+      "id": "check-edges-neighborhood",
+      "name": "check_truss_edges_neighborhood_json",
+      "input": {
+        "program": {},
+        "results": {}
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
+    },
+    {
+      "id": "check-graph-apply",
+      "name": "check_truss_graph_apply_json",
+      "input": {
+        "program": {},
+        "results": {}
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
+    },
+    {
+      "id": "check-history-revisions",
+      "name": "check_truss_history_revisions_json",
+      "input": {
+        "program": {},
+        "results": {}
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
+    },
+    {
+      "id": "check-feed-read-after",
+      "name": "check_truss_feed_read_after_json",
+      "input": {
+        "program": {},
+        "results": {}
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
+    },
+    {
+      "id": "check-graph-closure-inspect",
+      "name": "check_truss_graph_closure_inspect_json",
+      "input": {
+        "program": {},
+        "results": {}
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
+    },
+    {
+      "id": "object_read_by_key-v01-compile",
+      "name": "compile_truss_object_read_by_key_json",
+      "input": {
+        "protocol": "truss-host/0.1",
+        "operation": "object.read_by_key",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "object_read_by_key-v02-compile",
+      "name": "compile_truss_object_read_by_key_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "object.read_by_key",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "invalid_request"
+    },
+    {
+      "id": "edge_read_by_key-v01-compile",
+      "name": "compile_truss_edge_read_by_key_json",
+      "input": {
+        "protocol": "truss-host/0.1",
+        "operation": "edge.read_by_key",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "edge_read_by_key-v02-compile",
+      "name": "compile_truss_edge_read_by_key_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "edge.read_by_key",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "invalid_request"
+    },
+    {
+      "id": "edges_neighborhood-v01-compile",
+      "name": "compile_truss_edges_neighborhood_json",
+      "input": {
+        "protocol": "truss-host/0.1",
+        "operation": "edges.neighborhood",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "edges_neighborhood-v02-compile",
+      "name": "compile_truss_edges_neighborhood_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "edges.neighborhood",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "invalid_request"
+    },
+    {
+      "id": "graph_apply-v01-compile",
+      "name": "compile_truss_graph_apply_json",
+      "input": {
+        "protocol": "truss-host/0.1",
+        "operation": "graph.apply",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "graph_apply-v02-compile",
+      "name": "compile_truss_graph_apply_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "graph.apply",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "invalid_request"
+    },
+    {
+      "id": "history_revisions-v01-compile",
+      "name": "compile_truss_history_revisions_json",
+      "input": {
+        "protocol": "truss-host/0.1",
+        "operation": "history.revisions",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "history_revisions-v02-compile",
+      "name": "compile_truss_history_revisions_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "history.revisions",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "invalid_request"
+    },
+    {
+      "id": "feed_read_after-v01-compile",
+      "name": "compile_truss_feed_read_after_json",
+      "input": {
+        "protocol": "truss-host/0.1",
+        "operation": "feed.read_after",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "feed_read_after-v02-compile",
+      "name": "compile_truss_feed_read_after_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "feed.read_after",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "invalid_request"
+    },
+    {
+      "id": "graph_closure_inspect-v01-compile",
+      "name": "compile_truss_graph_closure_inspect_json",
+      "input": {
+        "protocol": "truss-host/0.1",
+        "operation": "graph.closure.inspect",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "graph_closure_inspect-v02-compile",
+      "name": "compile_truss_graph_closure_inspect_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "graph.closure.inspect",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "invalid_request"
+    }
+  ]
+}

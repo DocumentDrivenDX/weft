@@ -288,6 +288,18 @@ pub fn check_engine_temporal_page_json(program:&js_sys::JsString,request:&js_sys
 pub fn compile_truss_installation_inspect_json(request: &str) -> String {
     weft_runtime::truss_host::compile_truss_installation_inspect_json(request)
 }
+
+/// Truss host protocol advertised by this embedding.
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn truss_host_protocol() -> String {
+    weft_runtime::truss_host::PROTOCOL.to_owned()
+}
+
+/// Generic Truss host operation dispatcher used by protocol transcript harnesses.
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn call_truss_host_json(name: &str, input: &str) -> String {
+    weft_runtime::truss_host::call_json(name, input)
+}
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn check_truss_installation_inspect_json(program: &str, results: &str) -> String {
     weft_runtime::truss_host::check_truss_installation_inspect_json(program, results)

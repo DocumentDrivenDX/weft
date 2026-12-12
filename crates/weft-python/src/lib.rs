@@ -39,6 +39,10 @@ fn compile_truss_installation_inspect_json(request: &str) -> String {
 fn check_truss_installation_inspect_json(program: &str, results: &str) -> String {
     weft_runtime::truss_host::check_truss_installation_inspect_json(program, results)
 }
+#[pyfunction]
+fn call_truss_host_json(name: &str, input: &str) -> String {
+    weft_runtime::truss_host::call_json(name, input)
+}
 /// Truss graph operations (Truss CONTRACT-020). Pure JSON; no I/O or authority.
 macro_rules! graph_pairs {
     ($(($compile:ident, $check:ident, $module:ident)),* $(,)?) => {
@@ -72,6 +76,8 @@ graph_pairs!(
 );
 #[pymodule]
 fn weft(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add("TRUSS_HOST_PROTOCOL", weft_runtime::truss_host::PROTOCOL)?;
+    m.add_function(wrap_pyfunction!(call_truss_host_json, m)?)?;
     m.add_function(wrap_pyfunction!(compile_truss_installation_inspect_json, m)?)?;
     m.add_function(wrap_pyfunction!(check_truss_installation_inspect_json, m)?)?;
     add_graph_pairs(m)?;

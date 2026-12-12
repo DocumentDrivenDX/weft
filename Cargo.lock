@@ -2288,6 +2288,7 @@ dependencies = [
 name = "weft-ffi"
 version = "0.4.59"
 dependencies = [
+ "serde_json",
  "weft-runtime",
 ]
 
