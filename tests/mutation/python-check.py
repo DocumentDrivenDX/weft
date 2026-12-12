@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Native Rust extension proof; independent owner golden and exact predicate oracle."""
-import copy, hashlib, json, pathlib, sys
+import copy, hashlib, json, os, pathlib, sys
 import weft
 root=pathlib.Path(__file__).resolve().parents[2]
 fixtures=root/'tests/mutation/fixtures'
@@ -54,7 +54,7 @@ def evaluate(p,row):
     return {'eq':lambda:left==right,'ne':lambda:left!=right,'lt':lambda:left<right,'le':lambda:left<=right,'gt':lambda:left>right,'ge':lambda:left>=right}[c['op']]()
 rows=[dict(id='below',**{'last-seen':99,'active':False}),dict(id='edge-active',**{'last-seen':100,'active':True}),dict(id='edge-inactive',**{'last-seen':100,'active':False}),dict(id='above',**{'last-seen':101,'active':True})]
 assert [row['id'] for row in rows if evaluate(ast,row)]==['below','edge-active']
-out=root/'target/mutation';out.mkdir(parents=True,exist_ok=True)
+out=pathlib.Path(os.environ.get('WEFT_MUTATION_OUT') or root/'target/mutation');out.mkdir(parents=True,exist_ok=True)
 (out/'parity-cases.json').write_text(json.dumps(cases,ensure_ascii=False))
 report=dict(scope='native Python wrapper of Rust compiler; no executor',cases=len(cases),passed=True,ownerGolden=True,predicateOracle=True,nativeModule=weft.__file__)
 (out/'python-results.json').write_text(json.dumps(report,indent=2)+'\n')

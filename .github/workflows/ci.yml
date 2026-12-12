@@ -265,6 +265,13 @@ jobs:
             "$RUNNER_TEMP/weft-web" \
             tests/truss-host/protocol-transcript.json \
             "$RUNNER_TEMP/truss-host-browser.json"
+      - name: Browser parity for bulk UPDATE with the installed wheel
+        run: |
+          export WEFT_MUTATION_OUT="$RUNNER_TEMP/mutation"
+          python -I tests/mutation/python-check.py
+          WEFT_PROBE_JS="$RUNNER_TEMP/weft-web/weft_wasm.js" \
+          WEFT_PROBE_WASM="$RUNNER_TEMP/weft-web/weft_wasm_bg.wasm" \
+            bun tests/mutation/browser-check.ts
 
   postgres:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

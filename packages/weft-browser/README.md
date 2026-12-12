@@ -11,4 +11,8 @@ The transport does not bundle or download a compiler, connect to databases or
 implement SQL/model semantics. `compileJson` passes scalar strings to Rust.
 A WASM runtime trap retires that instance; initialize a fresh module to recover.
 
+For bulk UPDATE plans, `createMutationCompiler(module, configurationJson)`
+installs the host's action preparations in the Rust compiler and returns
+`compileMutationJson`. It compiles plans and executes nothing.
+
 Distribution requires the owner license decision and final release evidence.
