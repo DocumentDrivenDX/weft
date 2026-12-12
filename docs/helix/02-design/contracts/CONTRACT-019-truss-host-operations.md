@@ -42,10 +42,20 @@ PostgreSQL driver. This contract states Weft's side of that protocol.
 | `check_truss_installation_inspect_json(program, results)` | The program as returned, and `{"statements":[{"rows":[[text|null,…]]} or {"error":{…}}]}` | A terminal `{"outcome":…}` |
 | `call_json(name, input)` | An operation name above; check input is `{"program":…,"results":…}` | As the named function; an unknown name is refused `unknown_operation` |
 
+The C ABI also exposes `weft_alloc(size)` and `weft_dealloc(ptr, size)` for
+hosts such as Go that must copy NUL-terminated inputs into WebAssembly linear
+memory. The host must pass the same size when releasing an allocation. The
+returned `weft_call` string is released with `weft_free`.
+
 Exposure: the `weft_runtime::truss_host` Rust module, the `weft` Python module
 (`umf-weft` wheel), the `weft-wasm` package, and the `weft-ffi` C ABI
-(`weft_call`, `weft_free`, `weft_truss_host_protocol`; header
+(`weft_call`, `weft_free`, `weft_truss_host_protocol`, `weft_alloc`,
+`weft_dealloc`; header
 `crates/weft-ffi/include/weft.h`). Every exposure returns the same JSON.
+For WASM, panic-abort traps instead of returning the `catch_unwind` error
+envelope; the host must close an instance after any trap. Hosts also own the
+linear-memory limit and must create one instance per goroutine rather than
+sharing an instance concurrently.
 
 ### Program
 

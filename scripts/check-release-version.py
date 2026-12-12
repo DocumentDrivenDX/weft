@@ -6,7 +6,8 @@ Usage: check-release-version.py vX.Y.Z
        check-release-version.py --shared-crates   (only the shared-crate check; CI runs it on every PR)
 
 Checks that the tag, both pyproject.toml files and the Cargo workspace version
-carry the same version, that no Cargo.toml pins UMF by commit (`rev =`), that
+carry the same version as the nested `bindings/go` module, that no Cargo.toml
+pins UMF by commit (`rev =`), that
 CHANGELOG.md has a section for the version, and that each shared compiler crate
 (SHARED_CRATES, published to crates.io) inherits the workspace version, is
 publishable only to crates.io, and is pinned at exactly that version in
@@ -56,6 +57,12 @@ def main(tag: str) -> int:
         )["project"]["version"],
         "Cargo.toml [workspace.package]": workspace()["package"]["version"],
     }
+    go_source = (ROOT / "bindings/go/weft.go").read_text()
+    go_version = re.search(r'^const Version = "([^"]+)"$', go_source, re.M)
+    if go_version is None:
+        errors.append("bindings/go/weft.go must declare its release Version")
+    else:
+        fields["bindings/go/weft.go Version"] = go_version.group(1)
     for name, value in fields.items():
         if value != version:
             errors.append(f"{name} has version {value}, tag is {version}")

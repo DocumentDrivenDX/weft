@@ -2,7 +2,12 @@
 
 Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/releases).
 
-## Unreleased
+## 0.4.60 - Unreleased
+
+- Experimental nested Go module `github.com/DocumentDrivenDX/weft/bindings/go`:
+  embeds the no-import `weft-ffi` WebAssembly module for wazero without cgo.
+  The release artifact is generated in a tag-only commit; this does not publish
+  the module or change the existing release workflow.
 
 - Weft reads large, nested JSON inputs faster while preserving results, limits and refusal codes.
 

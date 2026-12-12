@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Weft C ABI (see `include/weft.h`). JSON in, JSON out, no callbacks.
 
+use std::alloc::{alloc, dealloc, Layout};
 use std::ffi::{c_char, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -19,6 +20,8 @@ fn into_raw(text: String) -> *mut c_char {
 
 /// # Safety
 /// `name` and `input` must be NULL or valid NUL-terminated strings.
+/// With panic-abort builds (including WebAssembly), a panic traps instead of
+/// returning the error envelope handled by `catch_unwind` below.
 #[no_mangle]
 pub unsafe extern "C" fn weft_call(name: *const c_char, input: *const c_char) -> *mut c_char {
     if name.is_null() || input.is_null() {
@@ -38,6 +41,33 @@ pub unsafe extern "C" fn weft_call(name: *const c_char, input: *const c_char) ->
 pub unsafe extern "C" fn weft_free(output: *mut c_char) {
     if !output.is_null() {
         drop(CString::from_raw(output));
+    }
+}
+
+/// Reserve `size` bytes for a caller that cannot pass native pointers.
+///
+/// # Safety
+/// The returned pointer must be released with `weft_dealloc` and the same size.
+#[no_mangle]
+pub extern "C" fn weft_alloc(size: usize) -> *mut u8 {
+    let Some(layout) = Layout::from_size_align(size.max(1), 1).ok() else {
+        return std::ptr::null_mut();
+    };
+    // SAFETY: layout has a non-zero size and alignment one.
+    unsafe { alloc(layout) }
+}
+
+/// Release memory returned by `weft_alloc`.
+///
+/// # Safety
+/// `ptr` must be NULL or have been returned by `weft_alloc(size)` and not freed.
+#[no_mangle]
+pub unsafe extern "C" fn weft_dealloc(ptr: *mut u8, size: usize) {
+    if !ptr.is_null() {
+        if let Ok(layout) = Layout::from_size_align(size.max(1), 1) {
+            // SAFETY: the caller guarantees this pointer/layout came from weft_alloc.
+            unsafe { dealloc(ptr, layout) };
+        }
     }
 }
 

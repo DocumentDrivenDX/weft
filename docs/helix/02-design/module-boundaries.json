@@ -6380,6 +6380,8 @@
           "publicDeclarations": [
             "fn:weft_call",
             "fn:weft_free",
+            "fn:weft_alloc",
+            "fn:weft_dealloc",
             "fn:weft_truss_host_protocol"
           ],
           "pathReferences": []
@@ -6412,6 +6414,39 @@
       ]
     },
     {
+      "name": "go-wasm-binding",
+      "responsibility": "Experimental Go module embedding the no-import Weft C ABI WebAssembly artifact",
+      "ownedTypes": "Go bytes/version API, Wazero parity and memory tests, release license and build notes",
+      "constructionAndIntegration": "The host compiles embedded bytes, owns memory limits and instance lifecycle; no cgo",
+      "coverage": "Checked Go source inventory; parity uses native C ABI and wazero",
+      "roots": [
+        "bindings/go"
+      ],
+      "extensions": [
+        ".go",
+        ".mod",
+        ".sum",
+        ".md",
+        ".txt"
+      ],
+      "sources": [
+        "bindings/go/LICENSE",
+        "bindings/go/LICENSE-APACHE",
+        "bindings/go/LICENSE-MIT",
+        "bindings/go/README.md",
+        "bindings/go/THIRD-PARTY-LICENSES.txt",
+        "bindings/go/go.mod",
+        "bindings/go/go.sum",
+        "bindings/go/weft.go",
+        "bindings/go/weft_test.go"
+      ],
+      "configs": [
+        "bindings/go/LICENSE",
+        "bindings/go/LICENSE-APACHE",
+        "bindings/go/LICENSE-MIT"
+      ]
+    },
+    {
       "name": "reliability-tooling",
       "responsibility": "Host configuration, qualification orchestration, mutation, evidence and diagnostic tools",
       "ownedTypes": "Host-only configuration, manifests, evidence and diagnostic records",
@@ -6429,6 +6464,7 @@
         ".sh"
       ],
       "sources": [
+        "scripts/build-go-weft-wasm.sh",
         "scripts/build-site.mjs",
         "scripts/check-release-version.py",
         "scripts/check-site.mjs",
