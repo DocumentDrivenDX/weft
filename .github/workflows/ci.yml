@@ -280,9 +280,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked -p weft-postgresql --test table_operation --test table_lifecycle
       - name: Native table operations
-        # TODO(follow-up): publish umf-access>=0.10.11 to PyPI (umf 0.10.11 release; PyPI has only
-        # 0.1.0.dev8), then delete continue-on-error. Until then this step cannot install and is not a gate.
-        continue-on-error: true
         run: |
           pip install maturin==1.9.6 'umf-access>=0.10.11,<0.11' 'umf-codegen>=0.10.11,<0.11' 'psycopg[binary]==3.2.13' 'pydantic==2.13.5'
           maturin build --locked --profile dev --manifest-path crates/weft-python/Cargo.toml --out dist
@@ -337,5 +334,8 @@ jobs:
           echo "UMF tag: $tag"
           sed -i -E "/umf\.git/ s/(rev|tag) = \"[^\"]*\"/tag = \"$tag\"/" Cargo.toml crates/weft-core/Cargo.toml
           cargo update -p umf-core -p umf-codegen
-      # Red here means upstream moved; it tells the maintainer to bump the tag.
-      - run: cargo test -p weft-model -p weft-core -p weft-postgresql
+      # The tag step above going red means upstream moved; it tells the maintainer to bump
+      # the tag. This step compiles the production raw-postgresql-reads path (weft-core
+      # engine-temporal over the rewritten umf-core/umf-codegen) and runs the temporal
+      # inspector/oracle tests, so a red test step after a successful update is API drift.
+      - run: cargo test -p weft-model -p weft-core -p weft-postgresql -p weft-runtime --features weft-runtime/raw-postgresql-reads

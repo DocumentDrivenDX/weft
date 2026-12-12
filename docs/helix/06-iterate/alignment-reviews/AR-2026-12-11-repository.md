@@ -56,6 +56,7 @@ The current canary can resolve the Git packages and pass without compiling the o
 Changes can pass the installed-wheel tests without exercising the browser mutation transport.
 
 - **INCOMPLETE.** US-011-AC2 calls for the same exact source/plan and ordered diagnostics on Rust, installed Python and Chromium. `tests/mutation/python-check.py:39–44,57–60` prepares exact wide-integer and Unicode cases. `tests/mutation/browser-check.ts:6,14–16` exists but CI only consumes the Truss read reports (`.github/workflows/ci.yml:229–250`).
+- **Additional gap.** `tests/mutation/browser-check.ts` calls `createMutationCompiler`, which `packages/weft-browser/src/index.ts` does not export; FR-26 and US-011-AC2 promise browser mutation compilation, so the browser package should export the shared-core compiler instead of deleting the check.
 - **Assignment.** Small, small and well-specified.
 - **Completion.** Run the existing browser check from the current CI-built WASM/wrapper and installed-wheel corpus with outputs in the runner temp directory. Assert exact responses, golden plan digests and UTF-16 surrogate refusal.
 - **Coordination.** Can reuse the Chromium build from rank 1. Independent of native mutation execution.
