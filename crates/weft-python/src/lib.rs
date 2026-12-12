@@ -94,6 +94,14 @@ fn compile_truss_graph_reset_positions_json(request: &str) -> String {
 fn check_truss_graph_reset_positions_json(program: &str, results: &str) -> String {
     weft_runtime::truss_graph::copy::check_reset_json(program, results)
 }
+#[pyfunction]
+fn compile_truss_graph_replace_json(request: &str) -> String {
+    weft_runtime::truss_graph::replace::compile_json(request)
+}
+#[pyfunction]
+fn check_truss_graph_replace_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::replace::check_json(program, results)
+}
 #[pymodule]
 fn weft(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("TRUSS_HOST_PROTOCOL", weft_runtime::truss_host::PROTOCOL)?;
@@ -106,6 +114,8 @@ fn weft(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(check_truss_graph_changes_row_json, m)?)?;
     m.add_function(wrap_pyfunction!(compile_truss_graph_reset_positions_json, m)?)?;
     m.add_function(wrap_pyfunction!(check_truss_graph_reset_positions_json, m)?)?;
+    m.add_function(wrap_pyfunction!(compile_truss_graph_replace_json, m)?)?;
+    m.add_function(wrap_pyfunction!(check_truss_graph_replace_json, m)?)?;
     #[cfg(feature="raw-postgresql-reads")]
     m.add_function(wrap_pyfunction!(check_engine_temporal_page_json, m)?)?;
     #[cfg(feature="raw-postgresql-reads")]

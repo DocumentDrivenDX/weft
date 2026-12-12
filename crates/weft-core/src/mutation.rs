@@ -465,24 +465,52 @@ fn digest(v: &Value) -> bool {
     })
 }
 pub fn canonical(value: &Value) -> String {
-    match value {
-        Value::Object(object) => {
-            let mut entries: Vec<_> = object.iter().collect();
-            entries.sort_by(|(a, _), (b, _)| a.encode_utf16().cmp(b.encode_utf16()));
-            format!(
-                "{{{}}}",
-                entries
-                    .iter()
-                    .map(|(k, v)| format!("{}:{}", serde_json::to_string(k).unwrap(), canonical(v)))
-                    .collect::<Vec<_>>()
-                    .join(",")
-            )
+    let mut out = Vec::new();
+    write_canonical(value, &mut out);
+    String::from_utf8(out).expect("canonical JSON is UTF-8")
+}
+
+/// Canonical JSON for an object whose members are borrowed from other values.
+pub fn canonical_object<'a>(entries: impl IntoIterator<Item = (&'a str, &'a Value)>) -> String {
+    let mut out = Vec::new();
+    write_canonical_object(entries, &mut out);
+    String::from_utf8(out).expect("canonical JSON is UTF-8")
+}
+
+fn write_canonical_object<'a>(
+    entries: impl IntoIterator<Item = (&'a str, &'a Value)>,
+    out: &mut Vec<u8>,
+) {
+    let mut entries: Vec<_> = entries.into_iter().collect();
+    entries.sort_by(|(a, _), (b, _)| a.encode_utf16().cmp(b.encode_utf16()));
+    out.push(b'{');
+    for (index, (key, value)) in entries.into_iter().enumerate() {
+        if index != 0 {
+            out.push(b',');
         }
-        Value::Array(items) => format!(
-            "[{}]",
-            items.iter().map(canonical).collect::<Vec<_>>().join(",")
+        serde_json::to_writer(&mut *out, key).expect("write canonical key");
+        out.push(b':');
+        write_canonical(value, out);
+    }
+    out.push(b'}');
+}
+
+fn write_canonical(value: &Value, out: &mut Vec<u8>) {
+    match value {
+        Value::Object(object) => write_canonical_object(
+            object.iter().map(|(key, value)| (key.as_str(), value)), out,
         ),
-        _ => serde_json::to_string(value).unwrap(),
+        Value::Array(items) => {
+            out.push(b'[');
+            for (index, item) in items.iter().enumerate() {
+                if index != 0 {
+                    out.push(b',');
+                }
+                write_canonical(item, out);
+            }
+            out.push(b']');
+        }
+        _ => serde_json::to_writer(out, value).expect("write canonical value"),
     }
 }
 fn generated(value: Value) -> MResult<Artifact> {

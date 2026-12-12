@@ -40,6 +40,9 @@ try {
           : wasm[item.name](JSON.stringify(item.input));
       const value = JSON.parse(raw);
       if (item.programProtocol && value.program?.protocol !== item.programProtocol) throw Error(`${item.id}: protocol`);
+      if (item.expectedObligations && JSON.stringify(value.program.obligations) !== JSON.stringify(item.expectedObligations)) {
+        throw Error(`${item.id}: obligations`);
+      }
       for (const [key, field] of [['expectedOutcome', 'outcome'], ['expectedCode', 'code'], ['expectedClass', 'class']]) {
         if (item[key] && value[field] !== item[key]) throw Error(`${item.id}: ${field}`);
       }

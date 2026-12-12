@@ -95,7 +95,7 @@ store operations (§14).
 
 | Operation | Accepts |
 |---|---|
-| `graph.changes`, `graph.reset_positions` and the planned `graph.replace` | `truss-host/0.3` |
+| `graph.changes`, `graph.reset_positions` and `graph.replace` | `truss-host/0.3` |
 | The seven graph operations of §1 | `truss-host/0.2`, `truss-host/0.3` |
 | `installation.inspect` | `truss-host/0.1`, `truss-host/0.2`, `truss-host/0.3` |
 
@@ -1339,7 +1339,7 @@ Common rules:
   outcome the member `"transaction_unusable":true`, next to the caller's own error in
   the form of the platform. The caller must then roll back its transaction.
 
-#### 14.1 `graph.replace` (planned)
+#### 14.1 `graph.replace`
 
 Input: `{"release":…,"scopes":[…],"options":{"remove":["gamma"],"allowEmpty":false}}`.
 `scopes` is the member of that name of Truss's `original_set`. All members are
@@ -1358,7 +1358,7 @@ Weft writes both documents as canonical JSON (§3.4), with lists in the order gi
 | `original_options` | `{"allowEmpty":…,"remove":[…]}` | 1,048,576 bytes | `refused` / `invalid_request` |
 | The request, before it is parsed (instead of §2.2) | | 37,115,224 bytes | `refused` / `too_large` |
 
-`too_large` has three empty lists, as from Truss, and nothing runs. The request limit
+Weft’s `too_large` has `"total":"0"` and three empty lists, and nothing runs. The request limit
 is the doubled set, the doubled options, a manifest of 1 MiB in base64, and 64 KiB for
 the envelope:
 
@@ -1387,7 +1387,10 @@ is `[]`, never `null`.
 | `Map` | `{"kind":"map","entries":[{"key":…,"value":…}]}`, in the order given |
 
 A `Value` that was never set is not `Null`; it is written `{}`, and Weft refuses it. A
-received cell of another kind of §3.1 is kept as it is. Go's encoder replaces invalid
+received cell of another kind of §3.1 is kept as it is. Weft passes authored key
+spellings through. Truss keeps the first stored spelling of a key, including when
+its current copy row is a delete, and uses that spelling in items and link ends.
+Go's encoder replaces invalid
 UTF-8 without an error, so the host refuses such a string before it encodes.
 
 Call, an effect (§2.5):
@@ -1403,13 +1406,18 @@ The result is decoded as in §2.4. `replaced` gives the value
 `{"kind":"replaced","created":D,"changed":D,"deleted":D,"unchanged":D}`.
 `refused` has one of the reasons `too_large`, `busy`, `second_replace`,
 `invalid`, `duplicate`, `wrong_scope`, `empty`, `unlisted_scope`, `missing_end`,
-`multiplicity`, and `detail` has `scopes`, `nodes` and `links`. `busy` from a
-native error has `detail.message` instead.
+`multiplicity`. The detail preserves Truss’s `total`, `scopes`, `nodes` and
+`links`. Truss gives the number of entries before truncation as a canonical
+decimal string and lists at most 100 entries across the three lists. The cap
+fills scopes first, then nodes, then links. Each list follows the set’s order,
+with stored scopes ordered by name in byte order. Each scope name and each
+type and key counts once. For `invalid`, each listed node and link also has the
+first five field names at most, in byte order. A native busy error has
+`detail.message` instead.
 
-A refusal lists everything Truss found and has no limit of its own. If that makes the
-results larger than the 48 MiB of §2.2, the outcome is `error` /
-`execution_obligation` with the message `Result too large`. The reason is then lost,
-but nothing is stored.
+Truss bounds the refusal to fit the 48 MiB results limit in §2.2. If a host
+supplies larger results, `check` returns `error` / `execution_obligation`
+with the message `Result too large`.
 
 #### 14.2 `graph.changes`
 
@@ -1542,7 +1550,7 @@ Results and outcome, then the same for a store that also has the scope `beta`:
 ```
 ```json
 {"statements":[{"rows":[["<base64 of {\"outcome\":\"refused\",\"reason\":\"unlisted_scope\",<…>}>"]]}]}
-{"outcome":"refused","code":"unlisted_scope","detail":{"scopes":["beta"],"nodes":[],"links":[]}}
+{"outcome":"refused","code":"unlisted_scope","detail":{"total":"1","scopes":["beta"],"nodes":[],"links":[]}}
 ```
 
 **Changes, full copy.** The second item is larger than 256 KiB and is alone in
@@ -1618,8 +1626,13 @@ the final check returns:
 
 #### 14.5 Not covered
 
-- Weft's own memory for a set near 16 MiB is not measured. The WASM instance may
-  use 256 MiB (Truss ADR-013 D2); the step that builds `graph.replace` measures it.
+- For 16 MiB sets, measured WebAssembly linear memory ranged from about
+  180 to 422 MiB at compile. The large-value fixture used about 216 MiB at
+  check with a stand-in success response. At compile, 32,406 nodes with 20
+  null fields used 422 MiB and 65,149 links used 317 MiB. Many small items
+  use more memory because Weft holds the set as a JSON tree. The Go host
+  will use a 512 MiB limit. The host budgets for its graph and PostgreSQL
+  separately.
 - `tests/truss-host/pg18-copy.py` uses stand-in routines on PostgreSQL 18. It checks
   pinned deparsing and restoration of `search_path` within one statement, an ordered
   Function Scan without a Sort, release setup without assigning a transaction ID,

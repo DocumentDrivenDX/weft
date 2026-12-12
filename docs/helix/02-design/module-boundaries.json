@@ -1782,7 +1782,8 @@
             "fn:selection_capabilities",
             "fn:lower_selection",
             "fn:compile_json",
-            "fn:canonical"
+            "fn:canonical",
+            "fn:canonical_object"
           ],
           "pathReferences": []
         },
@@ -5730,6 +5731,7 @@
             "mod:program",
             "mod:reads",
             "mod:release",
+            "mod:replace",
             "mod:statement",
             "mod:strict_json",
             "mod:translate",
@@ -5940,6 +5942,16 @@
             "field:id",
             "field:sha256",
             "fn:from_input"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/replace.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "fn:compile_json",
+            "fn:check_json"
           ],
           "pathReferences": []
         },
@@ -6332,7 +6344,9 @@
             "fn:check_truss_graph_changes_json",
             "fn:check_truss_graph_changes_row_json",
             "fn:compile_truss_graph_reset_positions_json",
-            "fn:check_truss_graph_reset_positions_json"
+            "fn:check_truss_graph_reset_positions_json",
+            "fn:compile_truss_graph_replace_json",
+            "fn:check_truss_graph_replace_json"
           ],
           "pathReferences": []
         }

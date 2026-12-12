@@ -78,7 +78,7 @@ fn refusal_row(row: &Map<String, Value>) -> Option<Value> {
     }
 }
 
-fn native(sqlstate: &str, message: &str) -> Stop {
+pub(super) fn native(sqlstate: &str, message: &str) -> Stop {
     match sqlstate {
         "P1403" => refusal("authorization_denied", None, sqlstate),
         "55P03" => refusal("busy", None, sqlstate),
@@ -119,11 +119,11 @@ fn plan_reset(cx: &mut Cx<'_>) -> Flow<Value> {
     }
 }
 
-fn has_members(object: &Map<String, Value>, names: &[&str]) -> bool {
+pub(super) fn has_members(object: &Map<String, Value>, names: &[&str]) -> bool {
     object.len() == names.len() && names.iter().all(|name| object.contains_key(*name))
 }
 
-fn type_and_key(item: &Map<String, Value>) -> bool {
+pub(super) fn type_and_key(item: &Map<String, Value>) -> bool {
     item.get("type")
         .and_then(Value::as_array)
         .is_some_and(|types| types.len() == 3 && types.iter().all(Value::is_string))
@@ -133,7 +133,7 @@ fn type_and_key(item: &Map<String, Value>) -> bool {
             .is_some_and(|key| key.iter().all(admit_cell))
 }
 
-fn endpoint(value: &Value) -> bool {
+pub(super) fn endpoint(value: &Value) -> bool {
     value
         .as_object()
         .is_some_and(|object| object.len() == 2 && type_and_key(object))

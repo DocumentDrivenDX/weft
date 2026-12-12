@@ -10,7 +10,7 @@
 //! program's `state` member, which the program digest covers.
 
 use super::statement::Statement;
-use super::{closure, copy, release::Release};
+use super::{closure, copy, replace, release::Release};
 pub use crate::truss_host::PROTOCOL;
 use crate::truss_host::{verify_digest, PROTOCOL_V2};
 use serde_json::{json, Map, Value};
@@ -257,12 +257,12 @@ impl State {
 /// What one planner run produced.
 enum Advance {
     Outcome(Value),
-    Program(Value),
+    Program(String),
 }
 
 fn accepts_protocol(operation: &str, protocol: Option<&str>) -> bool {
     protocol == Some(PROTOCOL)
-        || (protocol == Some(PROTOCOL_V2) && !matches!(operation, copy::CHANGES | copy::RESET))
+        || (protocol == Some(PROTOCOL_V2) && !matches!(operation, copy::CHANGES | copy::RESET | replace::OPERATION))
 }
 
 fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> Advance {
@@ -302,6 +302,9 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
             }
         }
     }
+    if spec.operation == replace::OPERATION {
+        state.input = json!({});
+    }
     state.pending = reads.iter().map(|read| read.key.clone()).collect();
     let mut program = Map::new();
     program.insert("protocol".into(), json!(protocol));
@@ -310,7 +313,7 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
     program.insert("max_rounds".into(), json!(spec.max_rounds));
     program.insert(
         "statements".into(),
-        Value::Array(reads.iter().map(|read| read.statement.to_json()).collect()),
+        Value::Array(reads.into_iter().map(|read| read.statement.into_json()).collect()),
     );
     let mut obligations = vec!["text_results"];
     if protocol == PROTOCOL && next_round == 1 && spec.operation != closure::OPERATION {
@@ -326,7 +329,7 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
         );
         obligations.push("transaction_setup");
     }
-    if matches!(spec.operation, copy::CHANGES | copy::RESET) {
+    if matches!(spec.operation, copy::CHANGES | copy::RESET | replace::OPERATION) {
         obligations.push("checked_savepoint");
     } else {
         obligations.push("operation_savepoint");
@@ -337,10 +340,12 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
     program.insert("obligations".into(), json!(obligations));
     program.insert("state".into(), state.to_json());
     let sealed = crate::truss_host::seal_program(program);
-    if sealed.to_string().len() > MAX_PROGRAM_BYTES {
+    let response = serde_json::to_string(&Map::from_iter([("program".into(), sealed)]))
+        .expect("serialize program");
+    if response.len() - r#"{"program":}"#.len() > MAX_PROGRAM_BYTES {
         return Advance::Outcome(refused_envelope("invalid", "resource"));
     }
-    Advance::Program(sealed)
+    Advance::Program(response)
 }
 
 /// Compile a request: validate the envelope and input, run the planner with an
@@ -348,12 +353,15 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
 pub fn compile(spec: &Spec, request: &str) -> String {
     match compile_value(spec, request) {
         Advance::Outcome(outcome) => outcome.to_string(),
-        Advance::Program(program) => json!({"program": program}).to_string(),
+        Advance::Program(response) => response,
     }
 }
 
 fn compile_value(spec: &Spec, request: &str) -> Advance {
     let refuse = |code: &str, message: &str| Advance::Outcome(refused_envelope(code, message));
+    if spec.operation == replace::OPERATION && request.len() > spec.max_request_bytes {
+        return Advance::Outcome(replace::too_large());
+    }
     let Ok(parsed) = weft_core::json::checked_json_bounded(
         request,
         spec.max_request_bytes,
@@ -362,7 +370,7 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
     ) else {
         return refuse("invalid_request", "Bounded JSON request required");
     };
-    let Some(object) = parsed.as_object() else {
+    let Value::Object(mut object) = parsed else {
         return refuse("invalid_request", "Request object required");
     };
     if object.len() != 3
@@ -375,14 +383,15 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
             "Request requires exactly protocol, operation and input",
         );
     }
-    let protocol = object["protocol"].as_str();
+    let protocol_value = object.remove("protocol").expect("envelope");
+    let protocol = protocol_value.as_str();
     if !accepts_protocol(spec.operation, protocol) {
         return refuse("unsupported_protocol", "Unsupported truss-host protocol");
     }
     if object["operation"].as_str() != Some(spec.operation) {
         return refuse("invalid_request", "Operation mismatch");
     }
-    let Some(input) = object["input"].as_object() else {
+    let Some(Value::Object(mut input)) = object.remove("input") else {
         return refuse("invalid_request", "Operation input must be an object");
     };
     if protocol == Some(PROTOCOL_V2)
@@ -391,19 +400,18 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
     {
         return refuse("invalid_request", "fixed_body requires truss-host/0.3");
     }
-    let Some(release_input) = input.get("release") else {
+    let Some(release_input) = input.remove("release") else {
         return refuse("invalid_request", "Release required");
     };
-    let release = match Release::from_input(release_input) {
+    let release = match Release::from_input(&release_input) {
         Ok(release) => release,
         Err(message) => return refuse("invalid_request", message),
     };
-    let mut rest = input.clone();
-    rest.remove("release");
-    let normalized = match (spec.normalize)(&rest) {
+    let normalized = match (spec.normalize)(&input) {
         Ok(normalized) => normalized,
         Err(outcome) => return Advance::Outcome(outcome),
     };
+    drop(input);
     let mut state = State {
         input: normalized,
         release,
@@ -418,13 +426,16 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
 pub fn check(spec: &Spec, program: &str, results: &str) -> String {
     match check_value(spec, program, results) {
         Advance::Outcome(outcome) => outcome.to_string(),
-        Advance::Program(program) => json!({"program": program}).to_string(),
+        Advance::Program(response) => response,
     }
 }
 
 fn check_value(spec: &Spec, program: &str, results: &str) -> Advance {
     let obligation =
         |message: &str| Advance::Outcome(outcome_error("execution_obligation", message));
+    if spec.operation == replace::OPERATION && results.len() > MAX_RESULTS_BYTES {
+        return obligation("Result too large");
+    }
     if program.len() > MAX_PROGRAM_BYTES || results.len() > MAX_RESULTS_BYTES {
         return obligation("Program or results exceed the byte bound");
     }
