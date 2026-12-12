@@ -16,3 +16,4 @@ __pycache__/
 *.stderr
 *.so
 *.dylib
+/bindings/go/weft.wasm

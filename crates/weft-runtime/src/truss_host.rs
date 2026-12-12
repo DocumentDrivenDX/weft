@@ -8,7 +8,8 @@
 //! `program` (execute it, then check) or `outcome` (terminal). No I/O happens
 //! here, and nothing here begins, commits or retries a transaction.
 
-use serde_json::{json, Map, Value};
+use serde::Deserialize;
+use serde_json::{json, value::RawValue, Map, Value};
 
 /// The protocol of the graph operations and the current protocol.
 pub const PROTOCOL: &str = "truss-host/0.2";
@@ -295,17 +296,48 @@ pub fn check_truss_installation_inspect_json(program: &str, results: &str) -> St
 /// Graph `check` takes `{"program":…,"results":…}` with the larger byte bounds.
 fn call_graph_check(input: &str, check: fn(&str, &str) -> String) -> String {
     const BOUND: usize = (64 + 48) << 20;
-    let Ok(value) = weft_core::json::checked_json_bounded(input, BOUND + 1024, 132, BOUND) else {
+    #[derive(Deserialize)]
+    #[serde(bound(deserialize = "'de: 'a"))]
+    struct CheckInput<'a> {
+        program: &'a RawValue,
+        results: &'a RawValue,
+    }
+    if weft_core::json::validate_json_bounded(input, BOUND + 1024, 132, BOUND).is_err() {
         return outcome_error("execution_obligation", "Bounded JSON input required").to_string();
+    }
+    let value = if input.trim_start().starts_with('{') {
+        serde_json::from_str::<CheckInput>(input).ok()
+    } else {
+        None
     };
-    match (value.get("program"), value.get("results")) {
-        (Some(program), Some(results)) => check(&program.to_string(), &results.to_string()),
-        _ => outcome_error(
+    let Some(value) = value else {
+        return outcome_error(
             "execution_obligation",
             "Check input requires program and results",
         )
-        .to_string(),
+        .to_string();
+    };
+    // Keep ordinary members borrowed. Only normalize an over-bound raw member,
+    // since the previous Value extraction compacted whitespace before applying
+    // the individual program/results byte limits.
+    fn compact_if_over_bound<'a>(
+        raw: &'a str,
+        bound: usize,
+    ) -> Result<std::borrow::Cow<'a, str>, ()> {
+        if raw.len() <= bound {
+            return Ok(std::borrow::Cow::Borrowed(raw));
+        }
+        weft_core::json::checked_json_bounded(raw, BOUND, 132, BOUND)
+            .map(|value| std::borrow::Cow::Owned(value.to_string()))
+            .map_err(|_| ())
     }
+    let (Ok(program), Ok(results)) = (
+        compact_if_over_bound(value.program.get(), 64 << 20),
+        compact_if_over_bound(value.results.get(), 48 << 20),
+    ) else {
+        return outcome_error("execution_obligation", "Bounded JSON input required").to_string();
+    };
+    check(&program, &results)
 }
 
 /// Dispatch by operation name, for bindings that expose a single entry point
@@ -543,6 +575,7 @@ mod tests {
         let checked: Value =
             serde_json::from_str(&call_json("check_truss_edge_read_by_key_json", "{}")).unwrap();
         assert_eq!(checked["outcome"], "error");
+        assert!(call_json("check_truss_edge_read_by_key_json", " \n[{},{}]").contains("Check input requires program and results"));
     }
 
     #[test]
