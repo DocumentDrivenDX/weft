@@ -41,6 +41,8 @@ pub const OPERATIONS: &[&str] = &[
     "check_truss_graph_changes_row_json",
     "compile_truss_graph_reset_positions_json",
     "check_truss_graph_reset_positions_json",
+    "compile_truss_graph_replace_json",
+    "check_truss_graph_replace_json",
 ];
 
 /// All protocol revisions are accepted for `installation.inspect`.
@@ -78,10 +80,10 @@ pub(crate) fn digest(program_without_digest: &Value) -> String {
 }
 
 /// The program object with its digest member (no `program` wrapper).
-pub(crate) fn seal_program(mut program: Map<String, Value>) -> Value {
-    let unsealed = Value::Object(program.clone());
-    program.insert("digest".into(), Value::String(digest(&unsealed)));
-    Value::Object(program)
+pub(crate) fn seal_program(program: Map<String, Value>) -> Value {
+    let mut sealed = Value::Object(program);
+    sealed["digest"] = Value::String(digest(&sealed));
+    sealed
 }
 
 /// Recompute the digest of an existing program object.
@@ -123,9 +125,14 @@ fn verify_program(program: &Value, operation: &str) -> Result<(), Value> {
 }
 
 pub(crate) fn verify_digest(object: &Map<String, Value>) -> bool {
-    let mut unsealed = object.clone();
-    let claimed = unsealed.remove("digest");
-    claimed.as_ref().and_then(Value::as_str) == Some(digest(&Value::Object(unsealed)).as_str())
+    let Some(claimed) = object.get("digest").and_then(Value::as_str) else {
+        return false;
+    };
+    let canonical = weft_core::mutation::canonical_object(
+        object.iter().filter(|(key, _)| *key != "digest")
+            .map(|(key, value)| (key.as_str(), value)),
+    );
+    claimed == format!("sha256:{}", weft_core::json::sha256(canonical.as_bytes()))
 }
 
 /// Map a failed statement to its terminal outcome (CONTRACT-015 error semantics).

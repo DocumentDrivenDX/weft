@@ -386,3 +386,13 @@ pub fn compile_truss_graph_reset_positions_json(request: &str) -> String {
 pub fn check_truss_graph_reset_positions_json(program: &str, results: &str) -> String {
     weft_runtime::truss_graph::copy::check_reset_json(program, results)
 }
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_graph_replace_json(request: &str) -> String {
+    weft_runtime::truss_graph::replace::compile_json(request)
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_graph_replace_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::replace::check_json(program, results)
+}

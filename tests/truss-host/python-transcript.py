@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -32,6 +33,8 @@ for case in transcript["cases"]:
                 wire({"statements": [{"rows": [["false", None, None, None, None, None, None]]}]}),
             ))
             assert checked["outcome"] == "ok", case["id"]
+    if "expectedObligations" in case:
+        assert result["program"]["obligations"] == case["expectedObligations"], case["id"]
     for key, field in (("expectedOutcome", "outcome"), ("expectedCode", "code"), ("expectedClass", "class")):
         if key in case:
             assert result[field] == case[key], case["id"]
@@ -94,5 +97,14 @@ reset = compile_copy("graph.reset_positions")
 assert json.loads(weft.check_truss_graph_reset_positions_json(
     wire(reset), wire({"statements": [{"rows": [["eyJvdXRjb21lIjoicmVzZXQifQ=="]]}]}),
 )) == {"outcome": "ok", "value": {"kind": "reset"}}
+
+replacement = compile_copy("graph.replace", scopes=[], options={"allowEmpty": False, "remove": []})
+replace_payload = {"outcome": "refused", "reason": "empty", "total": "0",
+                   "scopes": [], "nodes": [], "links": []}
+encoded = base64.b64encode(wire(replace_payload).encode()).decode()
+assert json.loads(weft.check_truss_graph_replace_json(
+    wire(replacement), wire({"statements": [{"rows": [[encoded]]}]}),
+)) == {"outcome": "refused", "code": "empty",
+       "detail": {"total": "0", "scopes": [], "nodes": [], "links": []}}
 
 print(json.dumps({"protocol": weft.TRUSS_HOST_PROTOCOL, "cases": len(transcript["cases"])}))

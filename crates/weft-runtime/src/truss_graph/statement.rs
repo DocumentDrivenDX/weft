@@ -6,7 +6,7 @@
 //! the SQL text, SQL `NULL` written inline, bytea as base64 text, one row, one
 //! column.
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 /// One statement of a program.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,11 +17,20 @@ pub struct Statement {
 
 impl Statement {
     pub fn to_json(&self) -> Value {
-        json!({
-            "sql": self.sql,
-            "params": self.params.iter().map(|p| json!({"family": "text", "value": p})).collect::<Vec<_>>(),
-            "columns": 1,
-        })
+        self.clone().into_json()
+    }
+
+    pub(super) fn into_json(self) -> Value {
+        let params = self.params.into_iter().map(|value| {
+            Value::Object(Map::from_iter([
+                ("family".into(), "text".into()), ("value".into(), Value::String(value)),
+            ]))
+        }).collect();
+        Value::Object(Map::from_iter([
+            ("sql".into(), Value::String(self.sql)),
+            ("params".into(), Value::Array(params)),
+            ("columns".into(), json!(1)),
+        ]))
     }
 }
 

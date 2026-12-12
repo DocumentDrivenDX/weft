@@ -602,6 +602,62 @@
       },
       "expectedOutcome": "error",
       "expectedClass": "execution_obligation"
+    },
+    {
+      "id": "graph.replace-v03-program",
+      "name": "compile_truss_graph_replace_json",
+      "input": {
+        "protocol": "truss-host/0.3",
+        "operation": "graph.replace",
+        "input": {
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          },
+          "scopes": [
+            {
+              "name": "alpha",
+              "nodes": [],
+              "links": []
+            }
+          ],
+          "options": {
+            "remove": [],
+            "allowEmpty": false
+          }
+        }
+      },
+      "programProtocol": "truss-host/0.3",
+      "expectedObligations": [
+        "text_results",
+        "transaction_setup",
+        "checked_savepoint"
+      ]
+    },
+    {
+      "id": "graph.replace-v02-refusal",
+      "name": "compile_truss_graph_replace_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "graph.replace",
+        "input": {
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          },
+          "scopes": [
+            {
+              "name": "alpha",
+              "nodes": [],
+              "links": []
+            }
+          ],
+          "options": {
+            "remove": [],
+            "allowEmpty": false
+          }
+        }
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
     }
   ]
 }

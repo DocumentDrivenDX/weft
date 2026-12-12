@@ -41,6 +41,7 @@ pub mod plan;
 pub mod program;
 pub mod reads;
 pub mod release;
+pub mod replace;
 pub mod statement;
 pub mod strict_json;
 pub mod translate;
@@ -120,5 +121,12 @@ pub const PAIRS: &[Pair] = &[
         check_name: "check_truss_graph_reset_positions_json",
         compile: copy::compile_reset_json,
         check: copy::check_reset_json,
+    },
+    Pair {
+        operation: replace::OPERATION,
+        compile_name: "compile_truss_graph_replace_json",
+        check_name: "check_truss_graph_replace_json",
+        compile: replace::compile_json,
+        check: replace::check_json,
     },
 ];
