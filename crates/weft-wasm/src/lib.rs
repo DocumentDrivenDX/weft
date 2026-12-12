@@ -361,3 +361,28 @@ pub fn compile_truss_graph_closure_inspect_json(request: &str) -> String {
 pub fn check_truss_graph_closure_inspect_json(program: &str, results: &str) -> String {
     weft_runtime::truss_graph::closure::check_json(program, results)
 }
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_graph_changes_json(request: &str) -> String {
+    weft_runtime::truss_graph::copy::compile_changes_json(request)
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_graph_changes_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::copy::check_changes_json(program, results)
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_graph_changes_row_json(program: &str, state: &str, row: &str) -> String {
+    weft_runtime::truss_graph::copy::check_changes_row_json(program, state, row)
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_graph_reset_positions_json(request: &str) -> String {
+    weft_runtime::truss_graph::copy::compile_reset_json(request)
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_graph_reset_positions_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::copy::check_reset_json(program, results)
+}

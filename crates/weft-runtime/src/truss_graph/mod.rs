@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Truss graph operations (CONTRACT-020, `truss-host/0.2`).
+//! Truss graph operations (CONTRACT-020, `truss-host/0.3`).
 //!
 //! Every operation is a pure compile/check pair over a multi-round program:
 //! a planner runs over a read cache, demands the statements it needs, and a host
@@ -28,6 +28,7 @@ pub mod apply;
 mod apply_tests;
 pub mod catalog;
 pub mod closure;
+pub mod copy;
 pub mod edge_read;
 pub mod encodings;
 pub mod feed;
@@ -105,5 +106,19 @@ pub const PAIRS: &[Pair] = &[
         check_name: "check_truss_graph_closure_inspect_json",
         compile: closure::compile_json,
         check: closure::check_json,
+    },
+    Pair {
+        operation: copy::CHANGES,
+        compile_name: "compile_truss_graph_changes_json",
+        check_name: "check_truss_graph_changes_json",
+        compile: copy::compile_changes_json,
+        check: copy::check_changes_json,
+    },
+    Pair {
+        operation: copy::RESET,
+        compile_name: "compile_truss_graph_reset_positions_json",
+        check_name: "check_truss_graph_reset_positions_json",
+        compile: copy::compile_reset_json,
+        check: copy::check_reset_json,
     },
 ];

@@ -5571,6 +5571,21 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-runtime/src/truss_graph/copy.rs",
+          "publicDeclarations": [
+            "const:CHANGES",
+            "const:RESET",
+            "const:CHANGES_SPEC",
+            "const:RESET_SPEC",
+            "fn:check_changes_row_json",
+            "fn:compile_changes_json",
+            "fn:check_changes_json",
+            "fn:compile_reset_json",
+            "fn:check_reset_json"
+          ],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-runtime/src/truss_graph/edge_read.rs",
           "publicDeclarations": [
             "const:OPERATION",
@@ -5702,6 +5717,7 @@
             "mod:apply",
             "mod:catalog",
             "mod:closure",
+            "mod:copy",
             "mod:edge_read",
             "mod:encodings",
             "mod:feed",
@@ -5857,7 +5873,7 @@
         {
           "path": "crates/weft-runtime/src/truss_graph/program.rs",
           "publicDeclarations": [
-            "const:PROTOCOL",
+            "use:crate : : truss_host : : PROTOCOL",
             "const:STATE_SCHEMA",
             "enum:ReadKind",
             "struct:Read",
@@ -5944,6 +5960,7 @@
             "fn:bytea_base64",
             "fn:null",
             "fn:literal",
+            "fn:ordered_rows",
             "fn:call"
           ],
           "pathReferences": []
@@ -6039,6 +6056,7 @@
           "path": "crates/weft-runtime/src/truss_host.rs",
           "publicDeclarations": [
             "const:PROTOCOL",
+            "const:PROTOCOL_V2",
             "const:PROTOCOL_V1",
             "const:OPERATIONS",
             "fn:compile_truss_installation_inspect_json",
@@ -6309,7 +6327,12 @@
             "fn:compile_truss_edges_neighborhood_json",
             "fn:check_truss_edges_neighborhood_json",
             "fn:compile_truss_graph_closure_inspect_json",
-            "fn:check_truss_graph_closure_inspect_json"
+            "fn:check_truss_graph_closure_inspect_json",
+            "fn:compile_truss_graph_changes_json",
+            "fn:check_truss_graph_changes_json",
+            "fn:check_truss_graph_changes_row_json",
+            "fn:compile_truss_graph_reset_positions_json",
+            "fn:check_truss_graph_reset_positions_json"
           ],
           "pathReferences": []
         }

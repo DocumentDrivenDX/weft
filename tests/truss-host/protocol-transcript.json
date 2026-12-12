@@ -1,5 +1,5 @@
 {
-  "protocol": "truss-host/0.2",
+  "protocol": "truss-host/0.3",
   "cases": [
     {
       "id": "installation-v1",
@@ -9,7 +9,8 @@
         "operation": "installation.inspect",
         "input": {}
       },
-      "programProtocol": "truss-host/0.1"
+      "programProtocol": "truss-host/0.1",
+      "responseSha256": "68c92a7748ae59fa7bddf7bd89cccc51820b2f9000efffad06881a3af6157a00"
     },
     {
       "id": "installation-v2",
@@ -19,7 +20,8 @@
         "operation": "installation.inspect",
         "input": {}
       },
-      "programProtocol": "truss-host/0.2"
+      "programProtocol": "truss-host/0.2",
+      "responseSha256": "259fc2611fabcb8bee043d41cde539e73b148587f1b160dfe8ecbba756c3cc51"
     },
     {
       "id": "unknown-name",
@@ -261,6 +263,345 @@
       },
       "expectedOutcome": "refused",
       "expectedCode": "invalid_request"
+    },
+    {
+      "id": "object.read_by_key-v02-program",
+      "name": "compile_truss_object_read_by_key_json",
+      "input": {
+        "input": {
+          "key": [
+            {
+              "kind": "string",
+              "text": "alpha"
+            }
+          ],
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          },
+          "type": {
+            "document_id": "docs",
+            "module_id": "docs",
+            "record_id": "Document"
+          }
+        },
+        "operation": "object.read_by_key",
+        "protocol": "truss-host/0.2"
+      },
+      "responseSha256": "cdfcf6bb711988269133a1aeb0dcca3082719028dfda869e384c1293de1f7f9f"
+    },
+    {
+      "id": "edge.read_by_key-v02-program",
+      "name": "compile_truss_edge_read_by_key_json",
+      "input": {
+        "input": {
+          "key": [
+            {
+              "kind": "string",
+              "text": "alpha"
+            }
+          ],
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          },
+          "type": {
+            "document_id": "docs",
+            "module_id": "docs",
+            "relationship_id": "links"
+          }
+        },
+        "operation": "edge.read_by_key",
+        "protocol": "truss-host/0.2"
+      },
+      "responseSha256": "0e2c67cd694e5d540821ac6eb87c74315652fd0d465fa0f900fab8f1291703f2"
+    },
+    {
+      "id": "edges.neighborhood-v02-program",
+      "name": "compile_truss_edges_neighborhood_json",
+      "input": {
+        "input": {
+          "node": {
+            "key": [
+              {
+                "kind": "string",
+                "text": "alpha"
+              }
+            ],
+            "type": {
+              "document_id": "docs",
+              "module_id": "docs",
+              "record_id": "Document"
+            }
+          },
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          }
+        },
+        "operation": "edges.neighborhood",
+        "protocol": "truss-host/0.2"
+      },
+      "responseSha256": "62b3c7e32aedb4755762b9eb37b51328740345b5dc037f7fa3ff32483ea51016"
+    },
+    {
+      "id": "graph.apply-v02-program",
+      "name": "compile_truss_graph_apply_json",
+      "input": {
+        "input": {
+          "actor": null,
+          "documents": [],
+          "now": null,
+          "operations": [
+            {
+              "expected": {
+                "state": "any"
+              },
+              "key": [
+                {
+                  "kind": "string",
+                  "text": "alpha"
+                }
+              ],
+              "operation": "put_object",
+              "type": {
+                "document_id": "docs",
+                "module_id": "docs",
+                "record_id": "Document"
+              },
+              "values": []
+            }
+          ],
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          },
+          "request_id": null
+        },
+        "operation": "graph.apply",
+        "protocol": "truss-host/0.2"
+      },
+      "responseSha256": "0350a6566120643a6d1b5a5896e742ae1a9e1dadfe3fbc74c1425de349c92e13"
+    },
+    {
+      "id": "history.revisions-v02-program",
+      "name": "compile_truss_history_revisions_json",
+      "input": {
+        "input": {
+          "key": [
+            {
+              "kind": "string",
+              "text": "alpha"
+            }
+          ],
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          },
+          "type": {
+            "document_id": "docs",
+            "module_id": "docs",
+            "record_id": "Document"
+          }
+        },
+        "operation": "history.revisions",
+        "protocol": "truss-host/0.2"
+      },
+      "responseSha256": "e9a788a64ba6c8a09fd3e6f026ed6be684e9fe9554dfb05110bde6e9ae9a4404"
+    },
+    {
+      "id": "feed.read_after-v02-program",
+      "name": "compile_truss_feed_read_after_json",
+      "input": {
+        "input": {
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          }
+        },
+        "operation": "feed.read_after",
+        "protocol": "truss-host/0.2"
+      },
+      "responseSha256": "d20f6084b34eacae5b0b3f8abdbcb62119095aa65d370abd6e0634cbbc730a02"
+    },
+    {
+      "id": "graph.closure.inspect-v02-program",
+      "name": "compile_truss_graph_closure_inspect_json",
+      "input": {
+        "input": {
+          "baseline": {
+            "acl": {},
+            "implicit": [],
+            "routines": []
+          },
+          "entries": [],
+          "reader_roles": [],
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          },
+          "writer_roles": []
+        },
+        "operation": "graph.closure.inspect",
+        "protocol": "truss-host/0.2"
+      },
+      "responseSha256": "a92bb1e4ae33e4522936da9047b2a89392151ae6d20faa8413736b04571dbd9c"
+    },
+    {
+      "id": "object.read_by_key-v02-round2",
+      "name": "check_truss_object_read_by_key_json",
+      "input": {
+        "program": {
+          "digest": "sha256:e4047c3a53a3604bbe38fa332cf15af297d84a128948f88e1893de2fa6d2e1fa",
+          "max_rounds": 2,
+          "obligations": [
+            "text_results",
+            "operation_savepoint"
+          ],
+          "operation": "object.read_by_key",
+          "protocol": "truss-host/0.2",
+          "round": 1,
+          "state": {
+            "input": {
+              "key": [
+                {
+                  "kind": "string",
+                  "text": "alpha"
+                }
+              ],
+              "type": {
+                "document_id": "docs",
+                "module_id": "docs",
+                "record_id": "Document"
+              }
+            },
+            "pending": [
+              "[\"catalog\"]"
+            ],
+            "reads": {},
+            "release": {
+              "id": "example",
+              "sha256": "9611188364d10314ef97da6ee3c70ed8e6414e7f00500f75f46785c4a0a72abf"
+            },
+            "schema": "truss-graph-state/0.1"
+          },
+          "statements": [
+            {
+              "columns": 1,
+              "params": [
+                {
+                  "family": "text",
+                  "value": "example"
+                },
+                {
+                  "family": "text",
+                  "value": "9611188364d10314ef97da6ee3c70ed8e6414e7f00500f75f46785c4a0a72abf"
+                }
+              ],
+              "sql": "SELECT pg_catalog.encode(truss.person_reader_catalog(65536,1048576,$1::pg_catalog.text,$2::pg_catalog.text),'base64')"
+            }
+          ]
+        },
+        "results": {
+          "statements": [
+            {
+              "rows": [
+                [
+                  "eyJjYXRhbG9nUmV2aXNpb24iOjIsImxheW91dFByb2ZpbGUiOnsiaWRlbnRpdHkiOiJleGFtcGxlIiwidmVyc2lvbiI6IjAuMSIsInNoYTI1NiI6ImFiIn0sIm1vZHVsZXMiOlt7ImRvY3VtZW50SWQiOiJkb2NzIiwibW9kdWxlSWQiOiJkb2NzIiwidHlwZXMiOlt7InR5cGVJZCI6NCwicmVjb3JkSWQiOiJEb2N1bWVudCIsImtpbmQiOiJyZWNvcmQiLCJwcm92aXNpb25hbCI6ZmFsc2V9XSwicHJvcGVydGllcyI6W3sicHJvcGVydHlJZCI6MTAsInR5cGVJZCI6NCwiZmllbGRJZCI6ImlkIiwibmFtZSI6ImlkIiwic2NhbGFyVHlwZSI6InN0cmluZyIsIm51bGxhYmlsaXR5IjoicmVxdWlyZWQiLCJjYXJkaW5hbGl0eSI6Im9uZSIsIml0ZW1EZWZpbml0aW9uIjpudWxsfV0sImtleXMiOlt7InR5cGVJZCI6NCwia2V5SWQiOiJwcmltYXJ5Iiwia2V5TnVtYmVyIjoxLCJwcm9wZXJ0eUlkcyI6WzEwXSwicHJpbWFyeSI6dHJ1ZX1dLCJyZWxhdGlvbnNoaXBzIjpbXX1dfQ=="
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "responseSha256": "f3a8e46978124301491313b7b4720fbcc083d57f1268e4edbd676b30f820f4a7"
+    },
+    {
+      "id": "installation.inspect-v03-program",
+      "name": "compile_truss_installation_inspect_json",
+      "input": {
+        "protocol": "truss-host/0.3",
+        "operation": "installation.inspect",
+        "input": {}
+      },
+      "programProtocol": "truss-host/0.3"
+    },
+    {
+      "id": "graph.reset_positions-v03-program",
+      "name": "compile_truss_graph_reset_positions_json",
+      "input": {
+        "protocol": "truss-host/0.3",
+        "operation": "graph.reset_positions",
+        "input": {
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          }
+        }
+      },
+      "programProtocol": "truss-host/0.3",
+      "expectedObligations": [
+        "text_results",
+        "transaction_setup",
+        "checked_savepoint"
+      ]
+    },
+    {
+      "id": "graph.reset_positions-v02-refusal",
+      "name": "compile_truss_graph_reset_positions_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "graph.reset_positions",
+        "input": {
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          }
+        }
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "graph.changes-v03-program",
+      "name": "compile_truss_graph_changes_json",
+      "input": {
+        "protocol": "truss-host/0.3",
+        "operation": "graph.changes",
+        "input": {
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          },
+          "after": null
+        }
+      },
+      "programProtocol": "truss-host/0.3",
+      "expectedObligations": [
+        "text_results",
+        "transaction_setup",
+        "checked_savepoint",
+        "stream_rows"
+      ]
+    },
+    {
+      "id": "graph.changes-v02-refusal",
+      "name": "compile_truss_graph_changes_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "graph.changes",
+        "input": {
+          "release": {
+            "manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="
+          },
+          "after": null
+        }
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "changes-row-invalid-program",
+      "name": "check_truss_graph_changes_row_json",
+      "input": {
+        "program": {},
+        "state": null,
+        "row": [
+          null
+        ]
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
     }
   ]
 }

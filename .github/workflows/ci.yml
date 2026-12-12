@@ -286,6 +286,13 @@ jobs:
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked -p weft-postgresql --test table_operation --test table_lifecycle
+      - name: Truss host copy-store probes
+        run: |
+          pip install maturin==1.9.6
+          maturin build --locked -j 4 --profile dev --manifest-path crates/weft-python/Cargo.toml --out "$RUNNER_TEMP/copy-wheel"
+          python -m venv "$RUNNER_TEMP/copy-venv"
+          "$RUNNER_TEMP/copy-venv/bin/pip" install "$RUNNER_TEMP"/copy-wheel/*.whl 'psycopg[binary]==3.3.10'
+          "$RUNNER_TEMP/copy-venv/bin/python" tests/truss-host/pg18-copy.py
       - name: Native table operations
         run: |
           pip install maturin==1.9.6 'umf-access>=0.10.11,<0.11' 'umf-codegen>=0.10.11,<0.11' 'psycopg[binary]==3.2.13' 'pydantic==2.13.5'

@@ -107,7 +107,7 @@ mod tests {
                 CStr::from_ptr(weft_truss_host_protocol())
                     .to_str()
                     .unwrap(),
-                "truss-host/0.2"
+                "truss-host/0.3"
             );
         }
     }
@@ -127,6 +127,8 @@ mod tests {
             .unwrap();
             if let Some(protocol) = case.get("programProtocol").and_then(serde_json::Value::as_str) {
                 assert_eq!(output["program"]["protocol"], protocol, "{}", case["id"]);
+            }
+            if case["programProtocol"].is_string() && case["name"] == "compile_truss_installation_inspect_json" {
                 let checked = call(
                     "check_truss_installation_inspect_json",
                     &serde_json::json!({

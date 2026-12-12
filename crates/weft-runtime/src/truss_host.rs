@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Truss host operations (Truss CONTRACT-019/020, `truss-host/0.2`).
+//! Truss host operations (Truss CONTRACT-019/020, `truss-host/0.3`).
 //!
 //! Each Truss operation is a pure compile/check pair. A host passes a request
 //! envelope to `compile_*`, executes the returned program's statements on its
@@ -12,7 +12,8 @@ use serde::Deserialize;
 use serde_json::{json, value::RawValue, Map, Value};
 
 /// The protocol of the graph operations and the current protocol.
-pub const PROTOCOL: &str = "truss-host/0.2";
+pub const PROTOCOL: &str = "truss-host/0.3";
+pub const PROTOCOL_V2: &str = "truss-host/0.2";
 /// `installation.inspect` is also accepted under the original protocol.
 pub const PROTOCOL_V1: &str = "truss-host/0.1";
 const MAX_INPUT_BYTES: usize = 1 << 20;
@@ -35,11 +36,16 @@ pub const OPERATIONS: &[&str] = &[
     "check_truss_feed_read_after_json",
     "compile_truss_graph_closure_inspect_json",
     "check_truss_graph_closure_inspect_json",
+    "compile_truss_graph_changes_json",
+    "check_truss_graph_changes_json",
+    "check_truss_graph_changes_row_json",
+    "compile_truss_graph_reset_positions_json",
+    "check_truss_graph_reset_positions_json",
 ];
 
-/// Both protocol revisions are accepted for `installation.inspect`.
+/// All protocol revisions are accepted for `installation.inspect`.
 fn accepts_protocol(value: Option<&str>) -> bool {
-    value == Some(PROTOCOL) || value == Some(PROTOCOL_V1)
+    matches!(value, Some(PROTOCOL | PROTOCOL_V2 | PROTOCOL_V1))
 }
 
 const INSTALLATION_RELATIONS: [&str; 6] = [
@@ -107,16 +113,19 @@ fn verify_program(program: &Value, operation: &str) -> Result<(), Value> {
             "Program protocol or operation mismatch",
         ));
     }
-    let claimed = object.get("digest").and_then(Value::as_str).unwrap_or("");
-    let mut unsealed = object.clone();
-    unsealed.remove("digest");
-    if claimed != digest(&Value::Object(unsealed)) {
+    if !verify_digest(object) {
         return Err(outcome_error(
             "execution_obligation",
             "Program digest mismatch",
         ));
     }
     Ok(())
+}
+
+pub(crate) fn verify_digest(object: &Map<String, Value>) -> bool {
+    let mut unsealed = object.clone();
+    let claimed = unsealed.remove("digest");
+    claimed.as_ref().and_then(Value::as_str) == Some(digest(&Value::Object(unsealed)).as_str())
 }
 
 /// Map a failed statement to its terminal outcome (CONTRACT-015 error semantics).
@@ -352,6 +361,7 @@ pub fn call_json(name: &str, input: &str) -> String {
         }
     }
     match name {
+        "check_truss_graph_changes_row_json" => crate::truss_graph::copy::call_row_json(input),
         "compile_truss_installation_inspect_json" => compile_truss_installation_inspect_json(input),
         "check_truss_installation_inspect_json" => {
             let Some(value) = parse_bounded(input) else {
@@ -552,7 +562,7 @@ mod tests {
         .unwrap();
         assert_eq!(outcome["outcome"], "ok");
         let bad =
-            json!({"protocol": "truss-host/0.3", "operation": "installation.inspect", "input": {}})
+            json!({"protocol": "truss-host/0.4", "operation": "installation.inspect", "input": {}})
                 .to_string();
         let refused: Value =
             serde_json::from_str(&compile_truss_installation_inspect_json(&bad)).unwrap();
@@ -567,23 +577,27 @@ mod tests {
         .unwrap();
         assert_eq!(PROTOCOL, transcript["protocol"]);
         for case in transcript["cases"].as_array().unwrap() {
-            let id = case["id"].as_str().unwrap();
-            // The embedding suites retain these cases to prove their advertised
-            // boundary matches the runtime; runtime-specific tests cover them.
-            if id == "installation-v1"
-                || id == "installation-v2"
-                || id == "unknown-name"
-                || id.ends_with("-v01-compile")
-            {
-                continue;
+            let raw = call_json(case["name"].as_str().unwrap(), &case["input"].to_string());
+            if let Some(hash) = case["responseSha256"].as_str() {
+                // Captured from 4225fc8a, including every graph compile and a check
+                // that advances to another round.
+                assert_eq!(
+                    weft_core::json::sha256(raw.as_bytes()),
+                    hash,
+                    "{}",
+                    case["id"]
+                );
             }
-            let result: Value = serde_json::from_str(&call_json(
-                case["name"].as_str().unwrap(),
-                &case["input"].to_string(),
-            ))
-            .unwrap();
+            let result: Value = serde_json::from_str(&raw).unwrap();
             if let Some(protocol) = case.get("programProtocol").and_then(Value::as_str) {
                 assert_eq!(result["program"]["protocol"], protocol, "{}", case["id"]);
+            }
+            if let Some(expected) = case.get("expectedObligations") {
+                let program = &result["program"];
+                assert_eq!(&program["obligations"], expected, "{}", case["id"]);
+                assert_eq!(program["round"], 1);
+                assert_eq!(program["max_rounds"], 1);
+                assert_eq!(program["setup"]["columns"], 1);
             }
             if let Some(expected) = case.get("expectedOutcome").and_then(Value::as_str) {
                 assert_eq!(result["outcome"], expected, "{}", case["id"]);
@@ -595,6 +609,63 @@ mod tests {
                 assert_eq!(result["class"], expected, "{}", case["id"]);
             }
         }
+    }
+
+    #[test]
+    fn transaction_setup_is_sealed_and_runs_only_before_round_one() {
+        let transcript: Value = serde_json::from_str(include_str!(
+            "../../../tests/truss-host/protocol-transcript.json"
+        ))
+        .unwrap();
+        let case = transcript["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|case| case["id"] == "object.read_by_key-v02-round2")
+            .unwrap();
+        let first = transcript["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|case| case["id"] == "object.read_by_key-v02-program")
+            .unwrap();
+        let mut request = first["input"].clone();
+        request["protocol"] = json!(PROTOCOL);
+        let response: Value = serde_json::from_str(&call_json(
+            "compile_truss_object_read_by_key_json",
+            &request.to_string(),
+        ))
+        .unwrap();
+        let program = &response["program"];
+        assert_eq!(
+            program["setup"],
+            json!({"sql":"SELECT pg_catalog.set_config('truss.runtime_digest',$1::pg_catalog.text,true)",
+                   "params":[{"family":"text","value":program["statements"][0]["params"][1]["value"]}],
+                   "columns":1})
+        );
+        assert_eq!(
+            program["obligations"],
+            json!(["text_results", "transaction_setup", "operation_savepoint"])
+        );
+        let run = |program: &Value| -> Value {
+            serde_json::from_str(&call_json(
+                "check_truss_object_read_by_key_json",
+                &json!({"program":program, "results":case["input"]["results"]}).to_string(),
+            ))
+            .unwrap()
+        };
+        let second = run(program);
+        let next = &second["program"];
+        assert_eq!(next["round"], 2, "{second}");
+        assert_eq!(next["protocol"], PROTOCOL);
+        assert_eq!(
+            next["obligations"],
+            json!(["text_results", "operation_savepoint"])
+        );
+        assert!(next.get("setup").is_none());
+        let mut tampered = program.clone();
+        tampered["setup"]["sql"] = json!("SELECT 'other setup'");
+        assert_eq!(run(&tampered)["message"], "Program digest mismatch");
     }
 
     #[test]
@@ -626,6 +697,7 @@ mod tests {
             );
             assert!(OPERATIONS.contains(&pair.check_name), "{}", pair.check_name);
         }
-        assert_eq!(OPERATIONS.len(), 2 + 2 * crate::truss_graph::PAIRS.len());
+        assert!(OPERATIONS.contains(&"check_truss_graph_changes_row_json"));
+        assert_eq!(OPERATIONS.len(), 3 + 2 * crate::truss_graph::PAIRS.len());
     }
 }

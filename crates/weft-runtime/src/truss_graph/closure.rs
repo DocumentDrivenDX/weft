@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `graph.closure.inspect` (CONTRACT-020 section 7.8): the scoped closure
+//! `graph.closure.inspect` (CONTRACT-020 §13): the scoped closure
 //! check of the graph interface's write path (Truss `graph_closure.py`,
 //! ADR-011 D8).
 //!
 //! The host supplies the release baseline (routine digests, references, ACL
 //! signatures) that Python reads from its package. Weft computes the static
-//! call closure, issues four catalog reads in one round, and applies the same
+//! call closure, issues catalog reads in one round, and applies the same
 //! checks. Nothing is written and no routine of the installation is called.
 
 use super::program::{native_error, obligation, Cx, Entry, Flow, Read, ReadKind, Spec};
@@ -95,6 +95,7 @@ fn normalize(input: &Map<String, Value>) -> Result<Value, Value> {
         "writer_roles",
         "caller_roles",
         "entries",
+        "fixed_body",
     ];
     if input.keys().any(|k| !allowed.contains(&k.as_str()))
         || !["baseline", "reader_roles", "writer_roles"]
@@ -165,13 +166,69 @@ fn normalize(input: &Map<String, Value>) -> Result<Value, Value> {
         Some(value) => strings(value, "entries")?,
         None => GRAPH_ENTRY_ROUTINES.iter().map(|s| s.to_string()).collect(),
     };
-    Ok(json!({
+    let mut normalized = json!({
         "baseline": {"routines": routines, "implicit": implicit, "acl": acl},
         "entries": entries,
         "reader_roles": roles("reader_roles", true)?,
         "writer_roles": roles("writer_roles", true)?,
         "caller_roles": roles("caller_roles", false)?,
-    }))
+    });
+    if let Some(body) = input.get("fixed_body") {
+        validate_fixed_body(body)?;
+        normalized["fixed_body"] = body.clone();
+    }
+    Ok(normalized)
+}
+
+const FIXED_ROUTINE: &str = "graph_changes_answer";
+const FIXED_SIGNATURES: [&str; 2] = [
+    "graph_changes(text, text, text)",
+    "graph_changes_answer(text, oid)",
+];
+
+fn validate_fixed_body(body: &Value) -> Result<(), Value> {
+    let body = exact(
+        body,
+        &["routine", "digests", "relations", "functions", "operators"],
+        "fixed_body",
+    )?;
+    let bad = || invalid("Invalid fixed_body");
+    if body["routine"] != FIXED_ROUTINE {
+        return Err(bad());
+    }
+    let mut remaining = BTreeSet::from(FIXED_SIGNATURES);
+    for digest in body["digests"]
+        .as_array()
+        .filter(|d| d.len() == 2)
+        .ok_or_else(bad)?
+    {
+        let digest = exact(digest, &["signature", "sha256"], "fixed definition")?;
+        if !remaining.remove(digest["signature"].as_str().ok_or_else(bad)?)
+            || !digest["sha256"].as_str().is_some_and(is_sha256)
+        {
+            return Err(bad());
+        }
+    }
+    for category in ["relations", "functions", "operators"] {
+        for name in strings(&body[category], category)? {
+            let member = if category == "relations" {
+                name.as_str()
+            } else {
+                let (member, _) = name
+                    .strip_suffix(')')
+                    .and_then(|s| s.split_once('('))
+                    .ok_or_else(bad)?;
+                member
+            };
+            if !member
+                .split_once('.')
+                .is_some_and(|(schema, name)| !schema.is_empty() && !name.is_empty())
+            {
+                return Err(bad());
+            }
+        }
+    }
+    Ok(())
 }
 
 fn exact_subset<'a>(value: &'a Value, members: &[&str]) -> Result<&'a Map<String, Value>, Value> {
@@ -206,6 +263,30 @@ CASE WHEN g.grantee = 0 THEN 'PUBLIC' ELSE g.grantee::pg_catalog.regrole::pg_cat
 FROM pg_catalog.aclexplode(coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))) g))), '[]'::pg_catalog.jsonb)::pg_catalog.text \
 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace \
 WHERE n.nspname = 'truss' AND p.proname = ANY(ARRAY(SELECT pg_catalog.jsonb_array_elements_text($1::pg_catalog.jsonb)))";
+
+const BODY_SQL: &str = include_str!("closure_body.sql");
+
+fn pinned_routines_sql() -> String {
+    // Correlate the read with the result of set_config. The final projection only
+    // restores the path after the materialized definitions have been evaluated.
+    let routines = ROUTINES_SQL
+        .replace(" = ", " OPERATOR(pg_catalog.=) ")
+        .replace(" || ", " OPERATOR(pg_catalog.||) ");
+    format!(
+        "WITH saved AS MATERIALIZED (
+            SELECT pg_catalog.current_setting('search_path') AS path
+        ), pinned AS MATERIALIZED (
+            SELECT path, pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true) AS active
+            FROM saved
+        ), definitions AS MATERIALIZED (
+            SELECT path, ({routines} AND pinned.active OPERATOR(pg_catalog.=) 'pg_catalog, pg_temp') AS payload
+            FROM pinned
+        )
+        SELECT CASE WHEN pg_catalog.set_config('search_path', path, true) OPERATOR(pg_catalog.=) path
+                    THEN payload END
+        FROM definitions"
+    )
+}
 
 const PRIVILEGES_SQL: &str = "SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(\
 'role', r.name, \
@@ -384,7 +465,11 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
         .chain(&caller_roles)
         .cloned()
         .collect();
-    let names: BTreeSet<&str> = closure.keys().map(|(name, _)| name.as_str()).collect();
+    let fixed = input.get("fixed_body");
+    let mut names: BTreeSet<&str> = closure.keys().map(|(name, _)| name.as_str()).collect();
+    if fixed.is_some() {
+        names.extend(["graph_changes", FIXED_ROUTINE]);
+    }
     let names_json = weft_core::mutation::canonical(&json!(names));
     let roles_json = weft_core::mutation::canonical(&json!(all_roles));
 
@@ -395,10 +480,17 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
         ROLES_SQL,
         vec![roles_json.clone()],
     );
+    let pinned;
+    let routines_sql = if fixed.is_some() {
+        pinned = pinned_routines_sql();
+        &pinned
+    } else {
+        ROUTINES_SQL
+    };
     let routines_read = read(
         "routines",
         ReadKind::Prefetchable,
-        ROUTINES_SQL,
+        routines_sql,
         vec![names_json],
     );
     let privileges_read = read(
@@ -410,6 +502,20 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
     for extra in [&roles_read, &routines_read, &privileges_read] {
         cx.prefetch(extra.clone());
     }
+    let body_read = fixed.map(|fixed| {
+        read(
+            "body",
+            ReadKind::Prefetchable,
+            BODY_SQL,
+            vec![
+                FIXED_ROUTINE.into(),
+                weft_core::mutation::canonical(&fixed["relations"]),
+            ],
+        )
+    });
+    if let Some(body) = &body_read {
+        cx.prefetch(body.clone());
+    }
     let owner = match cx.read(owner_read)? {
         Entry::Native(state) => return Err(native_error(&state)),
         Entry::Cell(None) => return Err(obligation("Installation owner required")),
@@ -418,6 +524,9 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
     let roles_value = cell_json(cx.read(roles_read)?)?;
     let installed = installed_routines(&cell_json(cx.read(routines_read)?)?)?;
     let privileges = cell_json(cx.read(privileges_read)?)?;
+    let body = body_read
+        .map(|read| cell_json(cx.read(read)?))
+        .transpose()?;
 
     let mut roles: BTreeMap<String, String> = BTreeMap::new();
     for row in roles_value
@@ -567,12 +676,124 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
         }
     }
 
+    if let Some((fixed, body)) = fixed.zip(body) {
+        check_fixed_body(fixed, &body, &installed, &mut problems)?;
+    } else if list(input, "entries")
+            .iter()
+            .any(|name| name == "person_graph_changes")
+    {
+        problems.push("person_graph_changes: fixed body not checked".into());
+    }
+
     Ok(json!({
         "entries": list(input, "entries"),
         "routines": closure.keys().map(|(n, a)| format!("{n}({a})")).collect::<Vec<_>>(),
         "passed": problems.is_empty(),
         "problems": problems,
     }))
+}
+
+fn check_fixed_body(
+    fixed: &Value,
+    body: &Value,
+    installed: &BTreeMap<Key, Installed>,
+    problems: &mut Vec<String>,
+) -> Flow<()> {
+    let bad = || obligation("Invalid fixed body catalog payload");
+    let body = body
+        .as_object()
+        .filter(|body| body.len() == 5)
+        .ok_or_else(bad)?;
+    for signature in FIXED_SIGNATURES {
+        let digest = fixed["digests"]
+            .as_array()
+            .expect("normalized")
+            .iter()
+            .find(|entry| entry["signature"] == signature)
+            .expect("normalized");
+        if !installed
+            .values()
+            .any(|routine| routine.signature == signature && digest["sha256"] == routine.digest)
+        {
+            problems.push(format!("{signature}: fixed definition differs"));
+        }
+    }
+    if !body.get("found").and_then(Value::as_bool).ok_or_else(bad)? {
+        problems.push(format!("{FIXED_ROUTINE}: no fixed body"));
+    }
+    let mut unexpected = BTreeSet::new();
+    for category in ["relations", "functions", "operators"] {
+        let allowed: BTreeSet<_> = fixed[category]
+            .as_array()
+            .expect("normalized")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        for item in body
+            .get(category)
+            .and_then(Value::as_array)
+            .ok_or_else(bad)?
+        {
+            let name = item
+                .as_str()
+                .filter(|name| !name.is_empty())
+                .ok_or_else(bad)?;
+            if !allowed.contains(name) {
+                unexpected.insert(name);
+            }
+        }
+    }
+    problems.extend(
+        unexpected
+            .into_iter()
+            .map(|name| format!("{FIXED_ROUTINE}: uses {name}")),
+    );
+
+    let mut expected: BTreeSet<_> = fixed["relations"]
+        .as_array()
+        .expect("normalized")
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|name| name.starts_with("truss."))
+        .collect();
+    let mut not_plain = BTreeSet::new();
+    for row in body
+        .get("tables")
+        .and_then(Value::as_array)
+        .ok_or_else(bad)?
+    {
+        let Some([name, kind, rls, policies, rules]) = row.as_array().map(Vec::as_slice) else {
+            return Err(bad());
+        };
+        let name = name.as_str().ok_or_else(bad)?;
+        if !expected.remove(name) {
+            return Err(bad());
+        }
+        let kind = match kind {
+            Value::Null => None,
+            Value::String(kind) if kind.len() == 1 => Some(kind.as_str()),
+            _ => return Err(bad()),
+        };
+        let rls = rls.as_bool().ok_or_else(bad)?;
+        let number = |v: &Value| {
+            v.as_str()
+                .and_then(super::values::parse_decimal)
+                .ok_or_else(bad)
+        };
+        let (policies, rules) = (number(policies)?, number(rules)?);
+        if kind != Some("r") || rls || policies != 0 || rules != 0 {
+            not_plain.insert(name);
+        }
+    }
+    if !expected.is_empty() {
+        return Err(bad());
+    }
+    problems.extend(
+        not_plain
+            .into_iter()
+            .map(|name| format!("{name}: not a plain table")),
+    );
+    Ok(())
 }
 
 pub fn compile_json(request: &str) -> String {
@@ -864,6 +1085,72 @@ mod tests {
         bad(&|r| {
             r["baseline"] = json!({"routines": []});
         });
+    }
+
+    #[test]
+    fn fixed_body_is_versioned_and_requires_both_exact_signatures() {
+        let mut input = input();
+        input["entries"] = json!(["person_graph_changes"]);
+        let request = crate::truss_graph::plan::harness::request(&SPEC, input.clone());
+        let v3 = |input: Value| {
+            let request = crate::truss_graph::plan::harness::request(&SPEC, input);
+            request.replacen("truss-host/0.2", "truss-host/0.3", 1)
+        };
+        let db = Db::healthy();
+        for request in [request, v3(input.clone())] {
+            let compiled: Value = serde_json::from_str(&compile_json(&request)).unwrap();
+            let program = &compiled["program"];
+            assert!(program.get("setup").is_none());
+            let results: Vec<_> = program["statements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|statement| json!({"rows":[[db.answer(statement).unwrap()]]}))
+                .collect();
+            let checked: Value = serde_json::from_str(&check_json(
+                &program.to_string(),
+                &json!({"statements": results}).to_string(),
+            ))
+            .unwrap();
+            assert_eq!(checked["value"]["problems"], json!([
+                "entry routine person_graph_changes is not in the release",
+                "person_graph_changes: fixed body not checked",
+            ]));
+        }
+        let digest = json!({"signature": FIXED_SIGNATURES[0], "sha256": DIGEST});
+        input["fixed_body"] = json!({
+            "routine": FIXED_ROUTINE, "digests": [digest, digest],
+            "relations": ["truss.table"], "functions": [], "operators": [],
+        });
+        let compiled: Value = serde_json::from_str(&compile_json(&v3(input.clone()))).unwrap();
+        assert_eq!(compiled["code"], "invalid_request");
+
+        input["entries"] = json!(["person_graph_edge_by_key"]);
+        input["fixed_body"]["digests"][1]["signature"] = json!(FIXED_SIGNATURES[1]);
+        let mut db = db;
+        db.routines.extend([
+            row("graph_changes", "a text, b text, c text", FIXED_SIGNATURES[0], json!([])),
+            row(FIXED_ROUTINE, "a text, b oid", FIXED_SIGNATURES[1], json!([])),
+        ]);
+        let response: Value = serde_json::from_str(&compile_json(&v3(input))).unwrap();
+        let program = &response["program"];
+        let check = |relations| {
+            let routines = Value::Array(db.routines.clone()).to_string();
+            let body = json!({"found": true, "relations": relations, "functions": [],
+                              "operators": [], "tables": [["truss.table", "r", false, "0", "0"]]});
+            let results = json!({"statements": [
+                {"rows": [[db.owner.clone().unwrap()]]},
+                {"rows": [[db.roles.to_string()]]},
+                {"rows": [[routines]]},
+                {"rows": [[db.privileges.to_string()]]},
+                {"rows": [[body.to_string()]]},
+            ]});
+            serde_json::from_str::<Value>(&check_json(&program.to_string(), &results.to_string())).unwrap()
+        };
+        assert_eq!(check(json!(["truss.table"]))["value"]["passed"], true);
+        assert_eq!(check(json!(["truss.table", "truss.other"]))["value"]["problems"],
+                   json!(["graph_changes_answer: uses truss.other"]));
+
     }
 
     #[test]

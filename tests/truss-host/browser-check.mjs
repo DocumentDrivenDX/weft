@@ -10,7 +10,8 @@ const root = resolve(moduleDirectory);
 const server = createServer(async (request, response) => {
   try {
     const path = resolve(root, `.${new URL(request.url, 'http://localhost').pathname}`);
-    if (path !== root && !path.startsWith(root + sep)) throw new Error('path escape');
+    if (path === root) return response.end('<!doctype html>');
+    if (!path.startsWith(root + sep)) throw new Error('path escape');
     const body = await readFile(path);
     response.setHeader('content-type', path.endsWith('.wasm') ? 'application/wasm' : 'text/javascript');
     response.end(body);
@@ -33,14 +34,21 @@ try {
       const raw = item.name === 'not_a_truss_operation'
         ? wasm.call_truss_host_json(item.name, JSON.stringify(item.input))
         : item.name.startsWith('check_')
-          ? wasm[item.name](JSON.stringify(item.input.program), JSON.stringify(item.input.results))
+          ? item.name === 'check_truss_graph_changes_row_json'
+            ? wasm[item.name](JSON.stringify(item.input.program), JSON.stringify(item.input.state), JSON.stringify(item.input.row))
+            : wasm[item.name](JSON.stringify(item.input.program), JSON.stringify(item.input.results))
           : wasm[item.name](JSON.stringify(item.input));
       const value = JSON.parse(raw);
       if (item.programProtocol && value.program?.protocol !== item.programProtocol) throw Error(`${item.id}: protocol`);
       for (const [key, field] of [['expectedOutcome', 'outcome'], ['expectedCode', 'code'], ['expectedClass', 'class']]) {
         if (item[key] && value[field] !== item[key]) throw Error(`${item.id}: ${field}`);
       }
-      if (item.programProtocol) {
+      if (item.responseSha256) {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+        const hex = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+        if (hex !== item.responseSha256) throw Error(`${item.id}: response bytes`);
+      }
+      if (item.programProtocol && item.name === 'compile_truss_installation_inspect_json') {
         const checked = JSON.parse(wasm.call_truss_host_json('check_truss_installation_inspect_json', JSON.stringify({
           program: value.program,
           results: {statements: [{rows: [['false', null, null, null, null, null, null]]}]},
