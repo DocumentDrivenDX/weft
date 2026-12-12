@@ -15,7 +15,7 @@ ddx:
       kind: informed_by
 ---
 
-# CONTRACT-020: Truss graph operations (`truss-host/0.2`)
+# CONTRACT-020: Truss graph operations (`truss-host/0.2` and `0.3`)
 
 ## Purpose
 
@@ -78,23 +78,33 @@ host slice that reduces `graph.py` to a thin host.
 
 The function stem is `truss_` + the wire operation with `.` replaced by `_` +
 `_json`, which is what Truss `host_operations._weft_pair` derives. `call_json`
-(CONTRACT-019) dispatches all sixteen names (`installation.inspect` and the seven graph pairs of `truss_graph::PAIRS`); check functions take
+(CONTRACT-019) dispatches the installation pair and the graph functions in §1 and §14 that Weft supports. Check functions take
 `{"program":…,"results":…}` through `call_json`.
 
 `group.apply` in this release accepts only the four key-addressed operations of
 CONTRACT-016 (`put_object`, `put_edge`, `delete_object`, `delete_edge`). Mixing
 them with engine operations is not supported (OQ-1).
 
-### 2. Protocol additions (`truss-host/0.2`)
+### 2. Protocol additions
 
 #### 2.1 Version
 
-The additions are a minor revision: `truss-host/0.2`. Requests and programs of
-the six graph operations carry `"protocol":"truss-host/0.2"`; any other value is
-refused `unsupported_protocol` before planning. `installation.inspect` accepts
-`truss-host/0.1` and `truss-host/0.2` and echoes the request's protocol in its
-program. `weft_truss_host_protocol()` and the Python/wasm protocol constant
-report `truss-host/0.2`.
+`truss-host/0.2` introduced the graph operations in §1. `truss-host/0.3`
+adds the release declaration (§2.9), the fixed body check (§13) and the copy
+store operations (§14).
+
+| Operation | Accepts |
+|---|---|
+| `graph.changes`, `graph.reset_positions` and the planned `graph.replace` | `truss-host/0.3` |
+| The seven graph operations of §1 | `truss-host/0.2`, `truss-host/0.3` |
+| `installation.inspect` | `truss-host/0.1`, `truss-host/0.2`, `truss-host/0.3` |
+
+A program echoes the protocol of its request. A `truss-host/0.2` request gets
+the same program as today, so existing hosts keep their execution loop. The C,
+Python and WASM exposures report `truss-host/0.3`. A host that sends an older
+protocol with a new operation receives `unsupported_protocol` before any
+statement. A host that needs a new operation refuses a Weft binding that reports
+an older protocol.
 
 #### 2.2 Request envelope and bounds
 
@@ -103,7 +113,7 @@ Per-operation byte bounds replace the single 1 MiB bound:
 
 | Item | Bound | On excess |
 |---|---|---|
-| Request (`compile`) | 8 MiB (`group.apply`), 1 MiB (others) | `refused` / `invalid_request` |
+| Request (`compile`) | 8 MiB (`graph.apply`, `graph.closure.inspect`), 1 MiB (others; §14.1 for `graph.replace`) | `refused` / `invalid_request` |
 | Program passed to `check` | 64 MiB | `error` / `execution_obligation` |
 | Results passed to `check` | 48 MiB | `error` / `execution_obligation` |
 | Program produced by `check` | 64 MiB | `refused` / `invalid`, detail message `resource` |
@@ -156,8 +166,9 @@ A program has the CONTRACT-019 members plus `state`:
   `state.schema` is `"truss-graph-state/0.1"`; the rest of `state` is
   Weft-internal and may change between Weft versions without a protocol change.
   A program is only valid with the Weft version that produced it.
-- `obligations` stays `["text_results","operation_savepoint"]`. Each round runs
-  in its own operation savepoint (Truss `host_operations._execute`): writes of a
+- For §1, `obligations` includes `text_results` and `operation_savepoint` in
+  every round, plus `transaction_setup` in the round described in §2.9. Each round
+  runs in its own operation savepoint (Truss `host_operations._execute`): writes of a
   successful round are released into the caller's transaction; a round with a
   statement error is rolled back to its savepoint.
 
@@ -172,10 +183,11 @@ A program has the CONTRACT-019 members plus `state`:
 | `history.revisions` | 8 | catalog; node read or edge row; one R14 call per entity (at most object, edge, partner entity, plus endpoint nodes in one prefetched round); OQ-2 decision |
 | `graph.closure.inspect` | 2 | owner read demanded; roles, routines and privileges prefetched in the same round |
 | `feed.read_after` | 12 | catalog; pins (prefetched together); feed page; R14 of every touched entity (one round); partner reads; partner R14 and endpoint nodes (one round each, prefetched level by level) |
+| Copy store operations (§14) | 1 | one call |
 
 #### 2.4 Statements
 
-Every statement Weft emits has exactly this form:
+An installed-routine statement has this form, with the ordered stream in §14.2 as the exception:
 
 ```
 SELECT <cast>(truss.<routine>(<arguments>)[, …])
@@ -196,7 +208,8 @@ SELECT <cast>(truss.<routine>(<arguments>)[, …])
   removes `\n` (PostgreSQL inserts one every 76 characters), then decodes strict
   standard base64 (padding required, no other whitespace). A `bigint` result is
   returned as `<call>::pg_catalog.text`. SQL NULL stays NULL.
-- Every statement returns exactly one row and `columns` = 1.
+- A scalar routine statement returns exactly one row and `columns` = 1.
+  §13 specifies the closure catalog statements and §14.2 specifies stream rows.
 
 #### 2.5 Read cache, demand rounds and effects
 
@@ -301,6 +314,43 @@ as its `expected_release` and `expected_digest` arguments, exactly as Python's
 `_release()` does (`manifest['releaseId']`, `sha256(manifest bytes).hexdigest()`).
 Verifying the package's other files against the manifest
 (`_verified_release`) stays a host packaging concern.
+
+#### 2.9 Release declaration (`truss-host/0.3`)
+
+The installed routines refuse a session in which `truss.runtime_digest` is not
+the digest of the installed release. With `truss-host/0.2` the host sets it on its
+connection, as today. With `truss-host/0.3` Weft does it: the round 1 program of
+every operation in §1 and §14, except `graph.closure.inspect`, has the obligation
+`transaction_setup` and this member:
+
+```json
+"setup": {"sql":"SELECT pg_catalog.set_config('truss.runtime_digest',$1::pg_catalog.text,true)",
+          "params":[{"family":"text","value":"<dig>"}],"columns":1}
+```
+
+`installation.inspect` and `graph.closure.inspect` call no routine that checks the
+digest and have neither. **`transaction_setup`** means:
+
+- The host runs `setup` once, inside a savepoint of its own, under the same custody
+  as the operation (connection, deadline, cancellation). It releases that savepoint
+  before it opens the first round's. The value survives the release and a rollback
+  to a later savepoint, so later rounds have no `setup`.
+- `setup` is not one of the `statements`. It is not in the results, and no count
+  of statements in this contract includes it. The host ignores its row.
+- If it fails, the host rolls back to that savepoint and releases it, runs nothing
+  else and reports the error itself by the table of Truss CONTRACT-015. The caller's
+  transaction stays usable, unless the cleanup cannot be confirmed (§14, "Cleanup").
+- The value lasts until the caller's transaction ends, or until the caller rolls
+  back to a savepoint of its own that is older. Each operation sets it again.
+
+#### 2.10 Session time zone
+
+No program in this contract needs a session time zone, and Weft neither sets nor
+checks it. Each installed routine these programs call sets `TimeZone` to `UTC`
+for its own duration, and the cells are text or base64 that PostgreSQL does not
+convert. Truss CONTRACT-015 still asks for `UTC` on a Go host's session; the
+owner of the connection sets it. A later operation that does depend on it
+(installing, accepting a catalog) must say so in its own section.
 
 ### 3. Values and shared JSON shapes
 
@@ -1182,9 +1232,398 @@ Output (`ok`):
 ```json
 {"entries":[…],"routines":["name(arguments)"…],"problems":[…],"passed":true}
 ```
+
+**Fixed body (`truss-host/0.3`).** Truss CONTRACT-016 "Admission" also fixes
+what `graph_changes_answer` may use. The input gets one optional member; without it,
+the operation is as above:
+
+```json
+"fixed_body":{"routine":"graph_changes_answer",
+  "digests":[{"signature":"graph_changes(text, text, text)","sha256":"<64 hex>"},
+             {"signature":"graph_changes_answer(text, oid)","sha256":"<64 hex>"}],
+  "relations":["truss.graph_copy_item","pg_catalog.pg_roles"…],
+  "functions":["pg_catalog.pg_current_snapshot()"…],
+  "operators":["pg_catalog.=(text, text)"…]}
+```
+
+Truss passes the lists and digests, written by hand; Weft compares and has no list
+of its own. All five members are required, and `digests` has exactly these two
+routines, each once. Relations, functions and operators are schema-qualified.
+
+A `signature` has the form of `baseline.acl`: the name and the argument types only,
+as `format_type` prints them, joined with `, `. It is not the `arguments` of
+`baseline.routines`, which are identity arguments and include argument names, and
+Weft never compares one with the other. Functions and operators use the same form
+for their types; a missing left operand is `NONE`.
+
+A copy store qualifies only when both fixed definitions are installed with their
+digests. If `entries` names `person_graph_changes` and there is no `fixed_body`, the
+report has the problem `person_graph_changes: fixed body not checked`.
+
+- The routine names in `digests` join the names that `["routines"]` reads. That statement
+  then computes every definition with `search_path` `pg_catalog, pg_temp`. It does
+  so itself: materialized steps, each reading the one before, save the old value,
+  set the new one for the transaction, read the definitions and set the old value
+  back. An error is undone by the savepoint.
+- One more prefetched statement, `["body"]`, takes `routine` and `relations` as
+  parameters. It finds every number but 0 after `:relid`, `:funcid`, `:opfuncid`,
+  `:aggfnoid`, `:winfnoid`, `:opno`, `:opnos`, `:eqop` and `:sortop` in the text of
+  `pg_proc.prosqlbody`, and returns the name of each such relation, function and
+  operator, or its number when it has no row. For each `truss` relation in
+  `relations` the catalog join requires the recorded installation owner and
+  no parent or child in `pg_inherits`, including partitions. A failed match
+  keeps the declared name with a null kind. A match returns `relkind`, whether
+  row security is on, and the numbers of policies and rules. Other places in
+  the tree are covered by the digest.
+
+This check covers reads. Truss installs write triggers on copy tables, and
+PostgreSQL does not fire them on `SELECT`. The check does not audit those
+triggers or prevent later DDL by an owner or superuser.
+
+These problems are added at the end, in this order and sorted by name:
+
+| Problem | Text |
+|---|---|
+| A routine of `digests` is missing or has another digest | `<signature>: fixed definition differs` |
+| `routine` has no body of this kind, or is not exactly one routine | `<routine>: no fixed body` |
+| The body uses something that is not in its list | `<routine>: uses <name>` |
+| A `truss` relation of `relations` is missing, has another owner, has a parent or child, is not `relkind` `r`, or has row security, a policy or a rule | `<relation>: not a plain table` |
+
+`entries` keeps its default, because an older Truss release does not have the new
+wrappers; Truss passes its own list.
+
 A native error on any statement is the usual `error`/`native` outcome (for
 example `42501` when the connection cannot read the installation table). A
 payload that is not the expected shape is `execution_obligation`.
+
+### 14. Copy store operations (`truss-host/0.3`)
+
+Truss ADR-013 D1 and Truss CONTRACT-016 "Copy stores" define the meaning,
+the routines, the item shapes, the refusals and the duties of the program that
+owns the transaction. This section adds only the Weft side.
+
+| Wire `operation` | Weft functions | Routine |
+|---|---|---|
+| `graph.replace` | `compile_truss_graph_replace_json`, `check_truss_graph_replace_json` | `truss.person_graph_replace` |
+| `graph.changes` | `compile_truss_graph_changes_json`, `check_truss_graph_changes_row_json`, `check_truss_graph_changes_json` | `truss.person_graph_changes` |
+| `graph.reset_positions` | `compile_truss_graph_reset_positions_json`, `check_truss_graph_reset_positions_json` | `truss.person_graph_reset_positions` |
+
+Common rules:
+
+- `max_rounds` is 1. A program has `setup` (§2.9) and one statement, the call.
+  There is no catalog read and no prefetch.
+- `obligations` are `text_results`, `transaction_setup` and `checked_savepoint`,
+  and for `graph.changes` also `stream_rows` (§14.2). A host refuses a program with
+  an obligation that it does not know before it runs anything (Truss CONTRACT-015).
+- Types, keys, cells and items have the shape of Truss CONTRACT-016 "One item",
+  in both directions, not the shapes of §3.2. Cells are closed as in §3.1.
+- Native errors of the call, for all three: `P1403` → `refused` /
+  `authorization_denied`; `55P03` → `refused` / `busy`, both with
+  `detail.message` = the SQLSTATE; any other → `error` / `native` with its
+  SQLSTATE and the message `Truss graph replace failed`,
+  `Truss graph changes failed` or `Truss graph reset failed`.
+- A refusal that Truss returns as JSON becomes `refused` with its `reason` as
+  `code` and its other members, unchanged, as `detail`. So `start_over` has
+  `"detail":{"detail":"epoch"}`. An unknown reason, or a shape that Truss does
+  not define, is `error` / `execution_obligation`.
+- **`checked_savepoint`** replaces `operation_savepoint` in these three operations
+  only. The host opens the savepoint after `setup` and keeps it open through the
+  last check. When the outcome is `ok`, it releases the savepoint and then reports
+  `ok`. In every other case it rolls back to it and then releases it: any `refused`,
+  also one that was a native error, any `error`, and a stop by the caller. A refusal has written
+  nothing, so nothing is lost.
+- **Cleanup.** The first cause is always what the host reports: the `refused` or
+  `error` outcome, the failed release after `ok`, or the error of the caller's own
+  function. If the host cannot confirm that the rollback and the release both
+  succeeded, it keeps that cause and adds the signal `transaction_unusable`: in an
+  outcome the member `"transaction_unusable":true`, next to the caller's own error in
+  the form of the platform. The caller must then roll back its transaction.
+
+#### 14.1 `graph.replace` (planned)
+
+Input: `{"release":…,"scopes":[…],"options":{"remove":["gamma"],"allowEmpty":false}}`.
+`scopes` is the member of that name of Truss's `original_set`. All members are
+required.
+
+Weft refuses `invalid_request` for a wrong JSON shape, a repeated or unknown
+member (`version` in an item is one), a cell that is not closed, U+0000 in any
+string, and options over 1 MiB. It checks nothing that needs the catalog or the
+other items; Truss does that.
+
+Weft writes both documents as canonical JSON (§3.4), with lists in the order given:
+
+| Document | Content | Limit | Over it |
+|---|---|---|---|
+| `original_set` | `{"interfaceVersion":"truss-graph-replace/0.1.0","scopes":[…]}` | 16,777,216 bytes | `refused` / `too_large` |
+| `original_options` | `{"allowEmpty":…,"remove":[…]}` | 1,048,576 bytes | `refused` / `invalid_request` |
+| The request, before it is parsed (instead of §2.2) | | 37,115,224 bytes | `refused` / `too_large` |
+
+`too_large` has three empty lists, as from Truss, and nothing runs. The request limit
+is the doubled set, the doubled options, a manifest of 1 MiB in base64, and 64 KiB for
+the envelope:
+
+33,554,432 + 2,097,152 + 1,398,104 + 65,536 = 37,115,224 bytes.
+
+Set and options are doubled because a host's JSON can be longer than the canonical
+text: Go writes U+2028 and U+2029 in six bytes instead of three, always. A
+host writes no whitespace and turns off other optional escapes (Go:
+`SetEscapeHTML(false)`).
+
+**From Go.** The same mapping is used backwards for items and refusals. An empty list
+is `[]`, never `null`.
+
+| Go (Truss CONTRACT-015) | JSON |
+|---|---|
+| `Scope` | `name`, `nodes`, `links` |
+| `NodeType`, `LinkType` | `[DocumentID, ModuleID, RecordID]`, `[DocumentID, ModuleID, RelationshipID]` |
+| `Ref.Key`; `LinkRef.Key` | `key`, the cells in order; `key` with that one cell |
+| `Link.Source`, `Link.Target` | `source`, `target`, each with `type` and `key` |
+| `Fields` | `values`, one member per field. A repeated name is written twice, and Weft refuses it. |
+| `Version` | Not sent; read from `version` |
+| `RefusedNode.Fields`, `RefusedLink.Fields` | `fields` |
+| `String`, `Integer`, `Decimal`, `Timestamp` | `{"kind":"string","text":…}`, and so on with `integer`, `decimal`, `timestamp`. The text is passed unchanged |
+| `Bool`, `Null` | `{"kind":"boolean","value":true}`, `{"kind":"null"}` |
+| `List` | `{"kind":"sequence","items":[…]}` |
+| `Map` | `{"kind":"map","entries":[{"key":…,"value":…}]}`, in the order given |
+
+A `Value` that was never set is not `Null`; it is written `{}`, and Weft refuses it. A
+received cell of another kind of §3.1 is kept as it is. Go's encoder replaces invalid
+UTF-8 without an error, so the host refuses such a string before it encodes.
+
+Call, an effect (§2.5):
+
+```sql
+SELECT pg_catalog.encode(truss.person_graph_replace(pg_catalog.decode($1::pg_catalog.text,'base64'),pg_catalog.decode($2::pg_catalog.text,'base64'),$3::pg_catalog.text,$4::pg_catalog.text),'base64')
+```
+
+Params `[base64(original_set), base64(original_options), rel, dig]`. `state` does
+not repeat the input, so the program holds the set once.
+
+The result is decoded as in §2.4. `replaced` gives the value
+`{"kind":"replaced","created":D,"changed":D,"deleted":D,"unchanged":D}`.
+`refused` has one of the reasons `too_large`, `busy`, `second_replace`,
+`invalid`, `duplicate`, `wrong_scope`, `empty`, `unlisted_scope`, `missing_end`,
+`multiplicity`, and `detail` has `scopes`, `nodes` and `links`. `busy` from a
+native error has `detail.message` instead.
+
+A refusal lists everything Truss found and has no limit of its own. If that makes the
+results larger than the 48 MiB of §2.2, the outcome is `error` /
+`execution_obligation` with the message `Result too large`. The reason is then lost,
+but nothing is stored.
+
+#### 14.2 `graph.changes`
+
+Input: `{"release":…,"after":S|null}`. `null` asks for a full copy; a host whose API
+uses an empty string for that sends `null`. A string that has U+0000 or is longer
+than 1,024 bytes cannot be a position: compile answers `refused` / `start_over` with
+the detail `malformed`. Any other string goes to Truss as it is.
+
+Call:
+
+```sql
+SELECT c.answer FROM truss.person_graph_changes($1::pg_catalog.text,$2::pg_catalog.text,$3::pg_catalog.text) WITH ORDINALITY AS c(answer,n) ORDER BY c.n
+```
+
+`WITH ORDINALITY` numbers the rows as the routine returns them, so the order is asked
+for and not assumed. PostgreSQL knows that they arrive in that order and does not sort.
+
+Params `[after, rel, dig]`; for `null` the first argument is
+`NULL::pg_catalog.text` and the others are `$1` and `$2`. This is the one
+statement that returns any number of rows, and its cell is plain text, not
+base64. The connection's `client_encoding` must be `UTF8`, which the host's
+driver sets.
+
+**`stream_rows`** means:
+
+1. Each execution starts with the state `null` and keeps its state to itself. A retry
+   starts again at compile. It gets a program with the same digest, so Weft cannot
+   detect a state left over from an earlier execution.
+2. Run the statement once and read its rows as they arrive. Hold only the current
+   row. Check the column count as for any statement.
+3. Give each row, in order, to the row check with the state that it returned last.
+   If it returns `state` and `items`, hand on the items, then read the next row. If it
+   returns an `outcome`, that is the first cause: hand on nothing more, and close or
+   cancel the query and drain it.
+4. Read until the driver reports that the statement has completed or failed. The row
+   with the position is not the end: an error can still follow it. Only when the driver
+   has confirmed the end, and no row check has failed, call the final check. Only its
+   `ok`, followed by the release of the savepoint, makes the items valid and gives the position. Until then they are provisional, and the host says so
+   to its caller.
+
+If the caller's function fails or the caller cancels, the host also closes or cancels
+the query and drains it, and calls no further check. In each of these cases it starts
+the cleanup of §14 only after the driver has confirmed that the query has finished;
+without that confirmation the cleanup is not confirmed either.
+
+**Row check**
+
+`check_truss_graph_changes_row_json(program, state, row)`; through `call_json` the
+input is `{"program":…,"state":…,"row":[cell]}`. It is a third function of the
+operation, next to the pair that a host derives from the name: every exposure has it,
+and `call_json` accepts its name. It returns either
+`{"state":{…},"items":[…]}` or `{"outcome":"error","class":"execution_obligation","message":…}`,
+never `ok` or `refused`. Limits: 2 MiB for the cell, 16 KiB for the state, and 8 MiB
+for the whole input as JSON, where a cell can take twice its size. The largest cell that
+Truss sends is one item of 1 MiB with its envelope.
+
+| Row | Accepted when | Result |
+|---|---|---|
+| `{"part":D,"items":[…]}` | `part` is one more than the parts so far; there is at least one item; each is one of Truss's four items; no delete when `after` is `null` | The items, unchanged and in order |
+| `{"position":S,"parts":D,"items":D}` | `position` has 1 to 1,024 bytes; both totals equal what was counted | No items; the answer is complete |
+| `{"outcome":"refused","reason":…}` | It is the first row, and the reason is `authorization_denied`, `not_ready` or `start_over` with one of Truss's three details | No items; the refusal is kept for the final check |
+
+Everything else is the error above, including any row after one of the last two
+kinds. Weft does not check that a key comes only once, because that would need a
+list of all keys; Truss's one `SELECT` guarantees it.
+
+**State.** A JSON object of constant size that the host passes on unchanged. It
+has `schema` (`"truss-graph-stream/0.1"`), the digest of the program, the number
+of parts and items, the end if one was seen (position or refusal), and its own
+`digest`, computed like a program's. A changed state, or one from another
+program, is `error` / `execution_obligation`.
+
+**Final check**
+
+`check_truss_graph_changes_json(program, results)`. The results are §2.6's, except
+that the one entry has the state in place of rows:
+
+```json
+{"statements":[{"stream":{…last state, or null…}}]}
+```
+
+| Entry | Outcome |
+|---|---|
+| `stream` with a position | `ok`, value `{"kind":"changes","position":S,"parts":D,"items":D}` |
+| `stream` with a refusal | `refused` |
+| `stream` without an end, or `null` | `error` / `execution_obligation`, message `Answer ended before its last row` |
+| `error` | The common rules above, or §2.7 for a lost connection, a cancel or a deadline. It wins over any state, also when the position was already seen |
+
+#### 14.3 `graph.reset_positions`
+
+Input: `{"release":…}`. Call, an effect:
+
+```sql
+SELECT pg_catalog.encode(truss.person_graph_reset_positions($1::pg_catalog.text,$2::pg_catalog.text),'base64')
+```
+
+Params `[rel, dig]`. The result `{"outcome":"reset"}` gives the value
+`{"kind":"reset"}`. The reset counts only once the caller's transaction has
+committed.
+
+#### 14.4 Transcripts
+
+`<…>` stands for text that is left out; `REL` is the `release` object, `rel` and
+`dig` its id and digest, `SETUP` is the `setup` member of §2.9, and each program also
+has `state` and `digest`. Types and keys are those of the example catalog in Truss CONTRACT-016.
+
+**Replace.** Request and program:
+
+```json
+{"protocol":"truss-host/0.3","operation":"graph.replace","input":{"release":REL,
+ "scopes":[{"name":"alpha","links":[],"nodes":[{"type":["docs","docs","Document"],
+   "key":[{"kind":"string","text":"alpha"},{"kind":"string","text":"a.md"}],
+   "values":{"title":{"kind":"string","text":"A"}}}]}],
+ "options":{"remove":[],"allowEmpty":false}}}
+```
+```json
+{"program":{"protocol":"truss-host/0.3","operation":"graph.replace","round":1,"max_rounds":1,
+ "setup":SETUP,"statements":[
+  {"sql":"SELECT pg_catalog.encode(truss.person_graph_replace(<…>),'base64')",
+   "params":[{"family":"text","value":"<base64 set>"},{"family":"text","value":"<base64 options>"},
+             {"family":"text","value":"rel"},{"family":"text","value":"dig"}],"columns":1}],
+ "obligations":["text_results","transaction_setup","checked_savepoint"]}}
+```
+
+Results and outcome, then the same for a store that also has the scope `beta`:
+
+```json
+{"statements":[{"rows":[["<base64 of {\"outcome\":\"replaced\",\"created\":\"1\",<…>}>"]]}]}
+{"outcome":"ok","value":{"kind":"replaced","created":"1","changed":"0","deleted":"0","unchanged":"0"}}
+```
+```json
+{"statements":[{"rows":[["<base64 of {\"outcome\":\"refused\",\"reason\":\"unlisted_scope\",<…>}>"]]}]}
+{"outcome":"refused","code":"unlisted_scope","detail":{"scopes":["beta"],"nodes":[],"links":[]}}
+```
+
+**Changes, full copy.** The second item is larger than 256 KiB and is alone in
+its part. Request and program:
+
+```json
+{"protocol":"truss-host/0.3","operation":"graph.changes","input":{"release":REL,"after":null}}
+```
+```json
+{"program":{"protocol":"truss-host/0.3","operation":"graph.changes","round":1,"max_rounds":1,
+ "setup":SETUP,"statements":[
+  {"sql":"SELECT c.answer FROM truss.person_graph_changes(NULL::pg_catalog.text,$1::pg_catalog.text,$2::pg_catalog.text) WITH ORDINALITY AS c(answer,n) ORDER BY c.n",
+   "params":[{"family":"text","value":"rel"},{"family":"text","value":"dig"}],"columns":1}],
+ "obligations":["text_results","transaction_setup","checked_savepoint","stream_rows"]}}
+```
+
+Row checks, as state and row → answer:
+
+```text
+null, ["{\"part\":\"1\",\"items\":[{\"node\":<a.md>}]}"]             → {"state":S1,"items":[{"node":<a.md>}]}
+S1,   ["{\"part\":\"2\",\"items\":[{\"node\":<b.md, 300,000 bytes>}]}"] → {"state":S2,"items":[{"node":<b.md>}]}
+S2,   ["{\"position\":\"P\",\"parts\":\"2\",\"items\":\"2\"}"]         → {"state":S3,"items":[]}
+```
+
+Final check:
+
+```json
+{"statements":[{"stream":S3}]}
+{"outcome":"ok","value":{"kind":"changes","position":"P","parts":"2","items":"2"}}
+```
+
+**Changes, cut off.** The rows end after part 2 without an error from the driver.
+The host has handed on two items, and its caller must discard them:
+
+```json
+{"statements":[{"stream":S2}]}
+{"outcome":"error","class":"execution_obligation","message":"Answer ended before its last row"}
+```
+
+If the driver reports the lost connection, the entry is
+`{"error":{"class":"transport_lost"}}` and the outcome is `error` / `transport_lost`.
+
+**Changes, start over.** One row
+`{"outcome":"refused","reason":"start_over","detail":"epoch"}` gives no items, and
+the final check returns:
+
+```json
+{"outcome":"refused","code":"start_over","detail":{"detail":"epoch"}}
+```
+
+**Reset.** Request, program, results and outcome:
+
+```json
+{"protocol":"truss-host/0.3","operation":"graph.reset_positions","input":{"release":REL}}
+```
+```json
+{"program":{"protocol":"truss-host/0.3","operation":"graph.reset_positions","round":1,"max_rounds":1,
+ "setup":SETUP,"statements":[
+  {"sql":"SELECT pg_catalog.encode(truss.person_graph_reset_positions($1::pg_catalog.text,$2::pg_catalog.text),'base64')",
+   "params":[{"family":"text","value":"rel"},{"family":"text","value":"dig"}],"columns":1}],
+ "obligations":["text_results","transaction_setup","checked_savepoint"]}}
+```
+```json
+{"statements":[{"rows":[["<base64 of {\"outcome\":\"reset\"}>"]]}]}
+{"outcome":"ok","value":{"kind":"reset"}}
+```
+
+**An older host.** The request of any of the three with `truss-host/0.2`:
+
+```json
+{"outcome":"refused","code":"unsupported_protocol","detail":{"message":"Unsupported truss-host protocol"}}
+```
+
+#### 14.5 Not covered
+
+- Weft's own memory for a set near 16 MiB is not measured. The WASM instance may
+  use 256 MiB (Truss ADR-013 D2); the step that builds `graph.replace` measures it.
+- `tests/truss-host/pg18-copy.py` uses stand-in routines on PostgreSQL 18. It checks
+  pinned deparsing and restoration of `search_path` within one statement, an ordered
+  Function Scan without a Sort, release setup without assigning a transaction ID,
+  and savepoint cleanup after a rejected row in an active stream.
 
 ## Implementation slice plan (Weft 0.4.59)
 
@@ -1413,6 +1852,10 @@ produced it.
 | Transport lost, cancelled, deadline | `error` with that class |
 | Malformed native payload | `error` / `execution_obligation` |
 | Graph refusals | `refused` with the CONTRACT-016 kind, `detail.index`, `detail.message` |
+| Copy store refusals (§14) | `refused` with Truss's reason; its other members as `detail` |
+| Streamed answer without its last row (§14.2) | `error` / `execution_obligation` |
+| `setup` fails (§2.9) | The host rolls back to the savepoint of `setup` and reports the error |
+| Cleanup not confirmed (§2.9, §14) | The first cause, with `"transaction_unusable":true` |
 
 ## Examples
 

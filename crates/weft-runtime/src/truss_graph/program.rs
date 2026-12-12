@@ -9,12 +9,13 @@
 //! into the next program. The cache and the normalized input travel in the
 //! program's `state` member, which the program digest covers.
 
-use super::release::Release;
 use super::statement::Statement;
+use super::{closure, copy, release::Release};
+pub use crate::truss_host::PROTOCOL;
+use crate::truss_host::{verify_digest, PROTOCOL_V2};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
-pub const PROTOCOL: &str = crate::truss_host::PROTOCOL;
 pub const STATE_SCHEMA: &str = "truss-graph-state/0.1";
 
 const MAX_PROGRAM_BYTES: usize = 64 << 20;
@@ -194,15 +195,15 @@ pub struct Spec {
     pub plan: Planner,
 }
 
-fn outcome_error(class: &str, message: &str) -> Value {
+pub(crate) fn outcome_error(class: &str, message: &str) -> Value {
     json!({"outcome": "error", "class": class, "message": message})
 }
 
-fn refused_envelope(code: &str, message: &str) -> Value {
+pub(crate) fn refused_envelope(code: &str, message: &str) -> Value {
     json!({"outcome": "refused", "code": code, "detail": {"message": message}})
 }
 
-struct State {
+pub(crate) struct State {
     input: Value,
     release: Release,
     reads: BTreeMap<String, Entry>,
@@ -259,7 +260,12 @@ enum Advance {
     Program(Value),
 }
 
-fn advance(spec: &Spec, state: &mut State, next_round: u32) -> Advance {
+fn accepts_protocol(operation: &str, protocol: Option<&str>) -> bool {
+    protocol == Some(PROTOCOL)
+        || (protocol == Some(PROTOCOL_V2) && !matches!(operation, copy::CHANGES | copy::RESET))
+}
+
+fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> Advance {
     let mut cx = Cx {
         input: &state.input,
         release: &state.release,
@@ -298,7 +304,7 @@ fn advance(spec: &Spec, state: &mut State, next_round: u32) -> Advance {
     }
     state.pending = reads.iter().map(|read| read.key.clone()).collect();
     let mut program = Map::new();
-    program.insert("protocol".into(), json!(PROTOCOL));
+    program.insert("protocol".into(), json!(protocol));
     program.insert("operation".into(), json!(spec.operation));
     program.insert("round".into(), json!(next_round));
     program.insert("max_rounds".into(), json!(spec.max_rounds));
@@ -306,10 +312,29 @@ fn advance(spec: &Spec, state: &mut State, next_round: u32) -> Advance {
         "statements".into(),
         Value::Array(reads.iter().map(|read| read.statement.to_json()).collect()),
     );
-    program.insert(
-        "obligations".into(),
-        json!(["text_results", "operation_savepoint"]),
-    );
+    let mut obligations = vec!["text_results"];
+    if protocol == PROTOCOL && next_round == 1 && spec.operation != closure::OPERATION {
+        program.insert(
+            "setup".into(),
+            Statement {
+                sql:
+                    "SELECT pg_catalog.set_config('truss.runtime_digest',$1::pg_catalog.text,true)"
+                        .into(),
+                params: vec![state.release.sha256.clone()],
+            }
+            .to_json(),
+        );
+        obligations.push("transaction_setup");
+    }
+    if matches!(spec.operation, copy::CHANGES | copy::RESET) {
+        obligations.push("checked_savepoint");
+    } else {
+        obligations.push("operation_savepoint");
+    }
+    if spec.operation == copy::CHANGES {
+        obligations.push("stream_rows");
+    }
+    program.insert("obligations".into(), json!(obligations));
     program.insert("state".into(), state.to_json());
     let sealed = crate::truss_host::seal_program(program);
     if sealed.to_string().len() > MAX_PROGRAM_BYTES {
@@ -350,7 +375,8 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
             "Request requires exactly protocol, operation and input",
         );
     }
-    if object["protocol"].as_str() != Some(PROTOCOL) {
+    let protocol = object["protocol"].as_str();
+    if !accepts_protocol(spec.operation, protocol) {
         return refuse("unsupported_protocol", "Unsupported truss-host protocol");
     }
     if object["operation"].as_str() != Some(spec.operation) {
@@ -359,6 +385,12 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
     let Some(input) = object["input"].as_object() else {
         return refuse("invalid_request", "Operation input must be an object");
     };
+    if protocol == Some(PROTOCOL_V2)
+        && spec.operation == closure::OPERATION
+        && input.contains_key("fixed_body")
+    {
+        return refuse("invalid_request", "fixed_body requires truss-host/0.3");
+    }
     let Some(release_input) = input.get("release") else {
         return refuse("invalid_request", "Release required");
     };
@@ -378,7 +410,7 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
         reads: BTreeMap::new(),
         pending: Vec::new(),
     };
-    advance(spec, &mut state, 1)
+    advance(spec, protocol.expect("accepted protocol"), &mut state, 1)
 }
 
 /// Check a round: verify the program, record the results, and return the next
@@ -412,20 +444,50 @@ fn check_value(spec: &Spec, program: &str, results: &str) -> Advance {
     ) else {
         return obligation("Bounded JSON program and results required");
     };
-    let Some(object) = program.as_object() else {
-        return obligation("Program object required");
+    let (round, mut state) = match verify_program(spec, &program) {
+        Ok(verified) => verified,
+        Err(outcome) => return Advance::Outcome(outcome),
     };
-    if object.get("protocol").and_then(Value::as_str) != Some(PROTOCOL)
-        || object.get("operation").and_then(Value::as_str) != Some(spec.operation)
-    {
-        return obligation("Program protocol or operation mismatch");
+    if spec.operation == copy::CHANGES {
+        if let Some(stream) = results
+            .as_object()
+            .filter(|object| object.len() == 1)
+            .and_then(|object| object.get("statements"))
+            .and_then(Value::as_array)
+            .filter(|entries| entries.len() == 1)
+            .and_then(|entries| entries[0].as_object())
+            .filter(|entry| entry.len() == 1)
+            .and_then(|entry| entry.get("stream"))
+        {
+            return Advance::Outcome(copy::finish_changes(&program, stream));
+        }
     }
-    let mut unsealed = object.clone();
-    let claimed = unsealed.remove("digest");
-    if claimed.as_ref().and_then(Value::as_str)
-        != Some(crate::truss_host::digest(&Value::Object(unsealed)).as_str())
+    match record_results(&results, &mut state) {
+        Ok(()) => {}
+        Err(outcome) => return Advance::Outcome(outcome),
+    }
+    advance(
+        spec,
+        program["protocol"].as_str().expect("verified protocol"),
+        &mut state,
+        round + 1,
+    )
+}
+
+pub(crate) fn verify_program(spec: &Spec, program: &Value) -> Result<(u32, State), Value> {
+    let invalid = |message| outcome_error("execution_obligation", message);
+    let Some(object) = program.as_object() else {
+        return Err(invalid("Program object required"));
+    };
+    if !accepts_protocol(
+        spec.operation,
+        object.get("protocol").and_then(Value::as_str),
+    ) || object.get("operation").and_then(Value::as_str) != Some(spec.operation)
     {
-        return obligation("Program digest mismatch");
+        return Err(invalid("Program protocol or operation mismatch"));
+    }
+    if !verify_digest(object) {
+        return Err(invalid("Program digest mismatch"));
     }
     let number = |name: &str| {
         object
@@ -434,26 +496,22 @@ fn check_value(spec: &Spec, program: &str, results: &str) -> Advance {
             .and_then(|n| u32::try_from(n).ok())
     };
     let (Some(round), Some(max_rounds)) = (number("round"), number("max_rounds")) else {
-        return obligation("Program round and max_rounds required");
+        return Err(invalid("Program round and max_rounds required"));
     };
     if max_rounds != spec.max_rounds || round < 1 || round > max_rounds {
-        return obligation("Program round or max_rounds mismatch");
+        return Err(invalid("Program round or max_rounds mismatch"));
     }
-    let Some(mut state) = object.get("state").and_then(State::from_json) else {
-        return obligation("Program state required");
+    let Some(state) = object.get("state").and_then(State::from_json) else {
+        return Err(invalid("Program state required"));
     };
     let statements = object
         .get("statements")
         .and_then(Value::as_array)
         .map(Vec::len);
     if statements != Some(state.pending.len()) || state.pending.is_empty() {
-        return obligation("Program statements do not match its state");
+        return Err(invalid("Program statements do not match its state"));
     }
-    match record_results(&results, &mut state) {
-        Ok(()) => {}
-        Err(outcome) => return Advance::Outcome(outcome),
-    }
-    advance(spec, &mut state, round + 1)
+    Ok((round, state))
 }
 
 /// Section 2.6: one success per statement, or k successes then one error.
@@ -632,7 +690,7 @@ mod tests {
         assert_eq!(program["max_rounds"], 4);
         assert_eq!(
             program["obligations"],
-            json!(["text_results", "operation_savepoint"])
+            json!(["text_results", "transaction_setup", "operation_savepoint"])
         );
         assert_eq!(sqls(&program), ["a", "b", "c"]);
         let state = &program["state"];

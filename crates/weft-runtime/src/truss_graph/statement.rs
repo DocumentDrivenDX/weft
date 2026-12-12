@@ -93,9 +93,21 @@ impl Args {
         self
     }
 
+    fn routine(&self, name: &str) -> String {
+        debug_assert!(name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'));
+        format!("truss.{name}({})", self.parts.join(","))
+    }
+
+    pub fn ordered_rows(&self, routine: &str) -> Statement {
+        let call = self.routine(routine);
+        Statement {
+            sql: format!("SELECT c.answer FROM {call} WITH ORDINALITY AS c(answer,n) ORDER BY c.n"),
+            params: self.params.clone(),
+        }
+    }
+
     pub fn call(&self, routine: &str, cast: Cast) -> Statement {
-        debug_assert!(routine.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'));
-        let call = format!("truss.{routine}({})", self.parts.join(","));
+        let call = self.routine(routine);
         let sql = match cast {
             Cast::Base64 => format!("SELECT pg_catalog.encode({call},'base64')"),
             Cast::Text => format!("SELECT {call}::pg_catalog.text"),

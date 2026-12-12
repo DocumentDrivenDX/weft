@@ -23,7 +23,7 @@ void weft_dealloc(unsigned char *ptr, size_t size);
 /* Releases a string returned by weft_call. Accepts NULL. */
 void weft_free(char *output);
 
-/* Returns the truss-host protocol string, e.g. "truss-host/0.2".
+/* Returns the truss-host protocol string, e.g. "truss-host/0.3".
  * Static storage; do not free. */
 const char *weft_truss_host_protocol(void);
 
