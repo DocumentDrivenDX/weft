@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Truss graph operations (CONTRACT-020, `truss-host/0.3`).
 //!
-//! Every operation is a pure compile/check pair over a multi-round program:
+//! Each server operation is a pure compile/check pair over a multi-round program:
 //! a planner runs over a read cache, demands the statements it needs, and a host
 //! executes them under its own custody. Nothing here performs I/O, and nothing
 //! begins, commits, retries or rolls back a transaction.
@@ -22,6 +22,7 @@
 //! | `object_read.rs`, `edge_read.rs` | the key reads |
 //! | `neighborhood.rs`, `apply.rs`, `translate.rs`, `history.rs`, `feed.rs` | the other graph operations |
 //! | `closure.rs` | `graph.closure.inspect`, the write-path closure check |
+//! | `local.rs` | single-round browser replica operations (`weft-copy/0.1`) |
 
 pub mod apply;
 #[cfg(test)]
@@ -34,6 +35,7 @@ pub mod encodings;
 pub mod feed;
 pub mod group_result;
 pub mod history;
+pub mod local;
 pub mod native;
 pub mod neighborhood;
 pub mod object_read;

@@ -242,6 +242,10 @@ jobs:
           cargo build --locked -p weft-wasm --features truss-postgresql-pg18 --target wasm32-unknown-unknown
           wasm-bindgen --target web --out-dir "$RUNNER_TEMP/weft-web" target/wasm32-unknown-unknown/debug/weft_wasm.wasm
           bun build packages/weft-browser/src/index.ts --target browser --outdir "$RUNNER_TEMP/wrapper"
+      - name: PGlite graph copy
+        run: |
+          wasm-bindgen --target nodejs --out-dir "$RUNNER_TEMP/weft-node" target/wasm32-unknown-unknown/debug/weft_wasm.wasm
+          node tests/truss-host/pglite-copy.mjs "$RUNNER_TEMP/weft-node/weft_wasm.js"
       - run: bunx --bun playwright@1.62.1 install --with-deps chromium
       - name: Browser parity with the native reports
         run: |

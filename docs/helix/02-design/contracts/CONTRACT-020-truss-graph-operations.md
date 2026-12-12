@@ -1638,6 +1638,85 @@ the final check returns:
   Function Scan without a Sort, release setup without assigning a transaction ID,
   and savepoint cleanup after a rejected row in an active stream.
 
+### 16. Browser copy (experimental, PGlite 0.5.10)
+
+A dedicated local database holds one read-only replica. The page owns storage,
+transactions, cancellation and transport. Only sync writes. There is no Truss
+installation, release setup, grant data or local authorization decision.
+
+WASM exposes one local pair, `compile_truss_copy_json(request)` and
+`check_truss_copy_json(program, results)`. Build `weft-wasm` with
+`--features copy-only` to export just this pair. All arguments and returns
+are JSON text. An example request follows.
+
+```json
+{"protocol":"weft-copy/0.1","operation":"copy.position","input":{}}
+```
+
+Compile returns `{"program":…}` with protocol, operation, table `format`
+(`"2"`), statements and digest as in §2. One round. Execute in order, bind each
+parameter as text and check column counts (one for `copy.finish`, zero for
+other writes). Give check the unchanged program and §2.6 results as text
+rows, including empty rows arrays for zero-column statements. Stop on SQL
+failure. Only `{"outcome":"ok","value":…}` succeeds. Invalid requests are
+refused. Changed programs and bad results are execution errors.
+
+| Operation | Input | Success value |
+|---|---|---|
+| `copy.schema` | `{}` | null. Create nodes, links and singleton position with format and nullable position if absent |
+| `copy.position` | `{}` | Held position string or null. Another format gives refusal `format_mismatch` |
+| `copy.clear` | `{}` | null. Delete all links and nodes for a full answer |
+| `copy.apply` | `{"items":[…]}` | null. Replace or delete by type and key for any nonempty batch of items in the order received, at most 8 MiB as a request, each type and key once |
+| `copy.finish` | `{"position":"…"}` | null. Store the final position |
+| `copy.node` | `{"type":[…],"key":[…]}` | The inner node object or null |
+| `copy.list` | `{"type":[…],"limit":n}` with optional `"after":[key cells]` | Array of up to n inner nodes of that type, strictly after the key |
+| `copy.neighborhood` | Same address plus `"direction":"out"`, `"in"` or `"both"` | Array of incident link objects with both addresses, across scopes, self-loop once, unspecified order |
+
+`copy.list` takes an integer limit from 1 through 1,000. Omit `after` for
+the first page. Pass the last node's key unchanged for the next page.
+The key need not still exist. An empty array means there are no more nodes.
+For one consistent view, read all pages in the same transaction.
+
+The order is byte order of PostgreSQL's JSONB text for the entire key array
+under the C collation. This fixed total order may differ from the order users
+expect for display. Format 2 adds an index on the first 128 characters of type
+and 384 of key so very long addresses fit. The query checks the complete
+type and compares full keys within each prefix in both filtering and sorting.
+Recreate format 1 copies as described below.
+
+Use the first spelling supplied by the server everywhere, including lookups.
+Compare complete type and ordered key as JSON, preserving cell text. Links
+have no foreign keys. Either end may arrive later. Unknown deletes succeed.
+The server supplies each identity at most once per answer. `copy.apply`
+refuses repeated type and key pairs in one batch, including deletes.
+
+The copy's name comes from the stable workspace id. Only one PGlite instance
+may have the store open, for reads too. Use PGliteWorker, which shares one
+instance between tabs, or hold an exclusive Web Lock from open to close.
+In addition only one sync runs at a time.
+
+On open run `copy.schema` and `copy.position` before exposing reads. If opening
+the store, `copy.schema` or `copy.position` fails in any way, or gives
+`format_mismatch`, close the database in every tab, delete its storage, create
+it again and ask for a full answer. If it cannot be deleted because another
+tab has it open, say so or use a new name. The page must never drop single
+tables.
+
+In one page-owned transaction read position again and request changes after
+that position. For a full request (null), clear first, even for an empty
+graph. Apply the items exactly once in order. The server sends the position
+and the number of items as the last message, and only after `Changes` has
+returned without an error. The page counts the items that it applied. It calls
+`copy.finish` only when that message has come and the numbers are equal. A
+connection that ends without it is a failure. Commit after `copy.finish`.
+On any failure, refusal, interruption or timeout roll back the whole sync.
+On `start_over` retry with a full request.
+
+The page restarts a timer at each message. When it runs out, the page aborts
+the request and makes the transaction callback throw. PGlite then rolls back.
+Waiting reads run after that. Reads that belong together run in one PGlite
+transaction.
+
 ## Implementation slice plan (Weft 0.4.59)
 
 Module: `crates/weft-runtime/src/truss_graph/`, with `truss_host.rs` keeping
