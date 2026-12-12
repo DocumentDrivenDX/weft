@@ -221,42 +221,67 @@ mod tests {
     }
 
     #[test]
-    fn a_pin_read_error_means_no_pin_and_an_unknown_association() {
+    fn missing_pins_still_refuse_as_an_unknown_association() {
         let unknown = json!({"outcome": "refused", "code": "invalid", "detail": {"message": "unknown association relationship"}});
         for db in [
             Db {
-                type_pin: Err("P1403"),
-                ..Db::good()
-            },
-            Db {
-                type_pin: Err("XX000"),
-                ..Db::good()
-            },
-            Db {
                 type_pin: Ok(None),
-                ..Db::good()
-            },
-            Db {
-                rel_pin: Err("55P03"),
                 ..Db::good()
             },
             Db {
                 rel_pin: Ok(None),
                 ..Db::good()
             },
+        ] {
+            assert_eq!(go("Knows", e1(), db).outcome, unknown);
+        }
+        let malformed = go(
+            "Knows",
+            e1(),
             Db {
                 type_pin: Ok(Some(b64(&json!({"definitionPin": 5})))),
                 ..Db::good()
             },
-        ] {
-            assert_eq!(go("Knows", e1(), db).outcome, unknown);
-        }
+        );
+        assert_eq!(malformed.outcome["class"], "execution_obligation");
     }
 
     #[test]
-    fn an_error_mid_round_drops_later_statements_and_they_are_demanded_again() {
-        // The type pin read fails, so the relationship pin and edge reads never ran; the reference
-        // consults both pins regardless, so the relationship pin is demanded again in a third round.
+    fn type_reference_native_error_is_reported_with_its_sqlstate() {
+        let outcome = go(
+            "Knows",
+            e1(),
+            Db {
+                type_pin: Err("25006"),
+                ..Db::good()
+            },
+        )
+        .outcome;
+        assert_eq!(
+            outcome,
+            json!({"outcome": "error", "class": "native", "sqlstate": "25006", "message": "Truss type reference failed"})
+        );
+    }
+
+    #[test]
+    fn relationship_reference_native_error_is_reported_with_its_sqlstate() {
+        let outcome = go(
+            "Knows",
+            e1(),
+            Db {
+                rel_pin: Err("55P03"),
+                ..Db::good()
+            },
+        )
+        .outcome;
+        assert_eq!(
+            outcome,
+            json!({"outcome": "refused", "code": "busy", "detail": {"message": "55P03"}})
+        );
+    }
+
+    #[test]
+    fn native_pin_error_stops_after_the_failed_prefetch_round() {
         let run = go(
             "Knows",
             e1(),
@@ -265,16 +290,8 @@ mod tests {
                 ..Db::good()
             },
         );
-        assert_eq!(run.rounds.len(), 3);
-        assert_eq!(
-            run.rounds[2],
-            [
-                "person_group_relationship_reference",
-                "person_graph_edge_by_key"
-            ]
-        );
-        // Pins fine but the relationship read fails natively: the edge read was dropped; the planner
-        // maps the error to "no pin" and refuses, so no third round is needed.
+        assert_eq!(run.rounds.len(), 2);
+        assert_eq!(run.outcome["sqlstate"], "XX000");
         let run = go(
             "Knows",
             e1(),
@@ -284,10 +301,7 @@ mod tests {
             },
         );
         assert_eq!(run.rounds.len(), 2);
-        assert_eq!(
-            run.outcome["detail"]["message"],
-            "unknown association relationship"
-        );
+        assert_eq!(run.outcome["sqlstate"], "XX000");
     }
 
     #[test]
@@ -324,7 +338,8 @@ mod tests {
     #[test]
     fn catalog_failure_and_malformed_rows() {
         let run = run(&SPEC, input("Knows", e1()), |_| Err("42P01"));
-        assert_eq!(run.outcome["code"], "authorization_denied");
+        assert_eq!(run.outcome["class"], "native");
+        assert_eq!(run.outcome["sqlstate"], "42P01");
         // A row whose endpoint type is not a record type of the catalog.
         let mut row = edge_row_json("e1");
         row["source"]["typeId"] = json!("999");

@@ -151,7 +151,7 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
     {
         let applied = cx.effect_round("apply").unwrap_or(round);
         let read = reads::original_request(request_id, Some(applied), cx.release);
-        // Only a found or expired original continues; every other answer is the conflict.
+        // Found or expired originals continue; none/refusal leaves the conflict, errors propagate.
         if let Some(prior) = original_lenient(cx, read)? {
             return replay(cx, prior, &digest, &operations, request_id);
         }
@@ -161,7 +161,7 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
 
 fn group_context(cx: &mut Cx<'_>) -> Flow<GroupContext> {
     match cx.read(reads::group_context(cx.release))? {
-        Entry::Native(sqlstate) => Err(native_stop(Site::Group, &sqlstate)),
+        Entry::Native(sqlstate) => Err(native_stop(Site::Context, &sqlstate)),
         Entry::Cell(Some(cell)) => native::decode_group_context(&cell).map_err(malformed),
         Entry::Cell(None) => Err(obligation("Group context required")),
     }
@@ -175,17 +175,15 @@ fn original(cx: &mut Cx<'_>, read: super::program::Read) -> Flow<Option<Original
     }
 }
 
-/// The retry read: an error or refusal is not an outcome of its own. A demand still
-/// propagates so the read is issued.
+/// The retry read: preserve native failures so callers can decide whether to
+/// retry. A demand still propagates so the read is issued.
 fn original_lenient(
     cx: &mut Cx<'_>,
     read: super::program::Read,
 ) -> Result<Option<OriginalRequest>, Stop> {
     match cx.read(read)? {
-        Entry::Native(_) => Ok(None),
-        Entry::Cell(cell) => Ok(native::decode_original_request(cell.as_deref())
-            .ok()
-            .flatten()),
+        Entry::Native(sqlstate) => Err(native_stop(Site::Refusal, &sqlstate)),
+        Entry::Cell(cell) => native::decode_original_request(cell.as_deref()).map_err(malformed),
     }
 }
 

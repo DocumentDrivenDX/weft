@@ -259,10 +259,12 @@ non-string cell) is `error` / `execution_obligation`.
 - `class` `native` with a SQLSTATE: recorded in the cache (§2.5) and mapped at
   the consult site. CONTRACT-019's blanket rule (`P1403` →
   `refused`/`authorization_denied`, anything else → `error`/`native`) is the
-  **default site mapping**; §5 lists the sites that differ (for example a
-  type-reference read maps every native error to "no pin").
-- An `error` / `native` outcome is
-  `{"outcome":"error","class":"native","sqlstate":"<SQLSTATE>","message":"Native database error"}`.
+  **default site mapping**; §5 lists the sites that differ (for example
+  `55P03` → `busy` for ordinary reads and `catalog_changed` for the feed).
+- An `error` / `native` outcome carries its SQLSTATE and a bounded message that
+  identifies the failed operation without including row data or SQL text. R1
+  uses `Truss reader catalog failed`; R3 uses `Truss type reference failed`;
+  R4 uses `Truss relationship reference failed`.
 
 Terminal outcomes:
 
@@ -427,9 +429,10 @@ Key `["catalog"]`.
 SELECT pg_catalog.encode(truss.person_reader_catalog(65536,1048576,$1::pg_catalog.text,$2::pg_catalog.text),'base64')
 ```
 Params `[rel, dig]`. Decode: base64 → UTF-8 JSON object with `modules` array.
-Errors and decode failures: **every** failure (native error of any SQLSTATE, or a
-result without `modules`) → `refused` / `authorization_denied`, no detail
-(`_catalog` returns `None`; R-9).
+Native `P1403` → `refused` / `authorization_denied`; `55P03` → `refused` /
+`busy`; every other native SQLSTATE → `error` / `native` with that SQLSTATE
+and message `Truss reader catalog failed`. SQL NULL or malformed catalog data
+→ `error` / `execution_obligation`.
 
 **R2 key lookup** — read, prefetchable. Key
 `["lookup",doc,module,record,keyId,base64(E6)]`.
@@ -446,19 +449,26 @@ members: `documentId`, `moduleId`, `id`, `typeId`, `definitionPin`, `version`,
 Error mapping (`lookup_key_in_transaction` then `_read`): `P1403` →
 `authorization_denied`, message `unauthorized`; `22023` → `invalid`, message
 `source_or_key`; `0A000` → `invalid`, `profile`; `54000` → `invalid`,
-`resource`; `55P03` → `invalid`, `observation`; other → `error`/`native`.
+`resource`; `55P03` → `busy`; other → `error`/`native` with SQLSTATE.
 
 **R3 type reference** — read, prefetchable. Key `["typeref",doc,module,record]`.
 ```sql
 SELECT pg_catalog.encode(truss.person_group_type_reference($1::pg_catalog.text,$2::pg_catalog.text,$3::pg_catalog.text,$4::pg_catalog.text,$5::pg_catalog.text),'base64')
 ```
-Params `[doc, module, record, rel, dig]`. Pin = member `definitionPin`. NULL,
-**any** native error or a missing pin → "no pin" (`_type_pins` yields nothing).
+Params `[doc, module, record, rel, dig]`. Pin = member `definitionPin`. SQL
+NULL → no pin. `P1403` → `refused` / `authorization_denied`; `55P03` →
+`refused` / `busy`; other native errors → `error` / `native` with message
+`Truss type reference failed` and that SQLSTATE. A non-NULL payload that is
+malformed or lacks a required pin member → `error` / `execution_obligation`.
 
 **R4 relationship reference** — read, prefetchable. Key
 `["relref",doc,module,relationship]`. Routine
-`truss.person_group_relationship_reference`, same argument shape as R3. Same
-"no pin" rule (`_relationship_pin`).
+`truss.person_group_relationship_reference`, same argument shape as R3. SQL
+NULL → no pin. `P1403` → `refused` / `authorization_denied`; `55P03` →
+`refused` / `busy`; other native errors → `error` / `native` with message
+`Truss relationship reference failed` and that SQLSTATE. A non-NULL payload
+that is malformed or lacks a required pin member → `error` /
+`execution_obligation`.
 
 **R5 original request** — read, **demanded only** (it authorizes a retained
 receipt). Key `["original",request_id]`.
@@ -522,9 +532,9 @@ through a `person_` wrapper (Truss graph closure lists it). Before the call,
 Python validates the entity (`_read_history`): `kind` object/edge, `id` 1 to
 2^63−1, document/module/definition 1 to 4,096 UTF-8 bytes without NUL; else the
 page is unavailable `context`. Error mapping to `history_unavailable` reason:
-`P1403` → `authorization`, `54000` → `resource`, `55P03` → `observation`,
-`0A000` → `profile`, `55000` → `integrity`, `22023` → `context`, `P1010` →
-`history`; other → `error`/`native`.
+`P1403` → `authorization`, `54000` → `resource`, `0A000` → `profile`,
+`55000` → `integrity`, `22023` → `context`, `P1010` → `history`. `55P03` →
+`refused` / `busy`; other SQLSTATEs → `error` / `native`.
 
 **R14 entity events** — read, prefetchable (Truss `e0450efe`, the OQ-2 decision). Key
 `["events",kind,doc,module,definition,id]`. One call returns every retained event
@@ -536,16 +546,17 @@ SELECT pg_catalog.encode(truss.person_graph_entity_events($1::pg_catalog.jsonb,$
 Params `[E8, "65536", "16777216", rel, dig]`. Result
 `{"outcome":"events","safeWatermarkXid","events":[{contentBase64,sha256,writerXid,seq,version}…]}`;
 the events decode exactly as R10 page events (strict base64, sha256 check). An
-unknown entity gives `"events":[]`. Error table is R10's `history_unavailable`
-table; `54000` (over the count or byte bound) never truncates and is reason
-`resource`. R10 is no longer used by Weft.
+unknown entity gives `"events":[]`. Error table follows R10's
+`history_unavailable` reasons, except `55P03` → `refused` / `busy`; `54000`
+(over the count or byte bound) never truncates and is reason `resource`. R10 is
+no longer used by Weft.
 
 **R11 group context** — read, **demanded only** (it takes `schema_head FOR SHARE
 NOWAIT`). Key `["context"]`. Routine `truss.person_group_context($1,$2)`, base64
 result: `{layoutProfile, mutationProfile, valueProfile, requestFingerprintProfile,
 authorizedScopeIdentity, sourceEpoch, historyProfile, …}` (profiles are
-`{identity,version,sha256}`). Errors: `P1403` → `authorization_denied`; other →
-`error`/`native`.
+`{identity,version,sha256}`). Errors: `P1403` → `authorization_denied`; `55P03` → `busy`; other →
+`error`/`native` with SQLSTATE.
 
 **R12 apply group** — effect. Key `["apply",round]`.
 ```sql
@@ -607,7 +618,7 @@ node type document/module}`; `edgeVersion`, `objectVersion`,
 Input: `{"release":…, "type": NodeType, "key": [cell…]}`.
 
 Planner (`read_object_by_key` → `_read`):
-1. R1. Failure → `authorization_denied`.
+1. R1. Use the SQLSTATE and decode mapping in §5.
 2. `record(type)` none → `invalid` `unknown node type`; no primary →
    `unsupported` `node type has no primary key`; `len(key) != len(primary.propertyIds)`
    → `invalid` `key arity`.
@@ -631,7 +642,7 @@ Rounds: 2.
 
 Input: `{"release":…, "type": EdgeType, "key": [cell…]}`.
 
-1. R1 (failure → `authorization_denied`).
+1. R1. Use the SQLSTATE and decode mapping in §5.
 2. `association(type)` (R3 record pin, R4 relationship pin; prefetch both with
    R6 in round 2) none → `invalid` `unknown association relationship`.
 3. Key must be exactly one string cell, else `invalid` `edge key is one string`.
@@ -669,7 +680,7 @@ Checks in Python order (`apply`):
 3. Compute E1 and E2.
 4. If `request_id` is not null: it must be 1 to 1,024 UTF-8 bytes without NUL,
    else `invalid` `request id`. Then R5 (§8.6).
-5. R1 → failure `authorization_denied`.
+5. R1. Use the SQLSTATE and decode mapping in §5.
 6. Translation (§8.3), R11, apply (§8.4), outcome (§8.5).
 
 #### 8.2 E1 wire per operation (`_operation_wire`)
@@ -863,9 +874,12 @@ From the decoded group result (§8.7) and `plan`:
   per edge operation, keys from the input.
 - **RequestConflict retry**: when R12 returns failed `request_conflict` and
   `request_id` is given, demand R5 again (a new key, `["original",request_id,
-  round]`, so it is a fresh read). If it returns found, replay; on any other
-  result (none, a refusal or an error) return `request_conflict`; an `expired`
-  original follows Python's `_replay` and returns `request_expired`.
+  round]`, so it is a fresh read). If it returns found, replay; none or a
+  refusal returns `request_conflict`; native errors use the refusal table
+  (`P1403` → `authorization_denied`, `55P03` → `busy`, `22023`/`54000` →
+  `invalid`, `0A000` → `unsupported`, other → `error`/`native` with SQLSTATE).
+  A malformed result → `error`/`execution_obligation`; an `expired` original
+  follows Python's `_replay` and returns `request_expired`.
 
 #### 8.7 Native group result decoding (`_result`)
 
@@ -934,7 +948,7 @@ Input:
 2. Continuation: base64url decode (padding required) to a JSON object with
    exactly `documentId`, `moduleId`, `relationshipId`, `key`, all non-empty
    strings; else `invalid` `continuation`.
-3. R1 → `authorization_denied`.
+3. R1. Use the SQLSTATE and decode mapping in §5.
 4. If `relationship` is given: `association` none → `invalid`
    `unknown association relationship`; `relTypeId` = its `relationTypeId`.
 5. `_read` of the node (§7.1 steps 2–4). Not found → `{"kind":"not_found"}`;
@@ -961,7 +975,7 @@ Input:
 1. `limit` not 1..1000 or `continuation` < 1 → `invalid`
    `limit or continuation`. Both `key` and `identity` null → `invalid`
    `key or identity required`. `record_identity` only with an EdgeType.
-2. R1 → `authorization_denied`.
+2. R1. Use the SQLSTATE and decode mapping in §5.
 3. **Node.** `record` none → `invalid` `unknown node type`. Without identity:
    `_read`; not found → `{"kind":"not_found"}`; refusals/errors as is. Events =
    all retained events of `("object", doc, module, record, id)` (below).
@@ -1054,7 +1068,7 @@ Input:
 ```
 
 1. `limit` not 1..1000 → `invalid` `limit or position`.
-2. R1 → `authorization_denied`.
+2. R1. Use the SQLSTATE and decode mapping in §5.
 3. Documents = `document_ids` if non-empty, else the sorted distinct
    `documentId`s of the catalog modules.
 4. For every module of a selected document, every relationship with
@@ -1185,11 +1199,11 @@ the public dispatch (`OPERATIONS`, `call_json`). Add `base64 = "=0.22.1"` to
 | **S1 protocol driver** | `truss_graph/program.rs` | `truss-host/0.2` envelope, per-operation bounds, seal/verify with `state`, round/`max_rounds`, results prefix-plus-error validation, read cache, demand/prefetch assembly, effects, native error recording, statement builder (`$n`, NULL inlining, base64 in/out) | tampered `state` → `execution_obligation`; round increments and budget exceeded; partial results; error not last; extra results; rows ≠ 1; non-text cell; effect never re-issued; native error recorded and not terminal; transport classes terminal; 0.1 envelope refused for graph ops; `installation.inspect` unchanged under 0.1 and 0.2 |
 | **S2 values and encodings** | `values.rs`, `encodings.rs` | §3.1 admission, §3.3 decoders, E1–E8, coercion, `_value_problem` | golden vectors produced by the Python implementation (non-ASCII and astral names, booleans, null, sequence, map, localTimestamp; E1, E3, E4, E5, E7); coercion table; value-problem table; strict base64/base64url negatives |
 | **S3 native decoders** | `native.rs`, `catalog.rs`, `group_result.rs` | R1–R13 payload decoders, `record`/`types`/`association`, §8.7 with receipt position and observation, history page sha256 check, numeric-free strict JSON | one fixture per routine captured from a native run; every rejection branch of §8.7; position canonicality; observation correspondence |
-| **S4 key reads** | `object_read.rs`, `edge_read.rs` | §7 | scripted round transcripts: found, not found, each error-mapping row, R1 failure → `authorization_denied`, association none, R3 error → `invalid` association |
+| **S4 key reads** | `object_read.rs`, `edge_read.rs` | §7 | scripted round transcripts: found, not found, each error-mapping row, R1 P1403 → `authorization_denied`, R1 55P03 → `busy`, other R1 native SQLSTATE preserved, association none, R3/R4 native error mapping, malformed pin payload → `execution_obligation`; NULL pin → no association |
 | **S5 neighborhood** | `neighborhood.rs` | §9 | validation order, continuation round trip and refusal, not-found node, page with `more`, missing pin → `execution_obligation` |
 | **S6 apply** | `apply/translate.rs`, `apply/outcome.rs`, `apply/replay.rs` | §8 | table-driven: every refusal and its index/message, precedence when several apply; key injection and mismatch; versioned vs absent expectations after a touch; edge version arithmetic; unchanged put; 1,024 engine operations; 128 for a non-owned profile; `has_edges` counting same-group adds and deletes and paging R7; endpoint admission; E3 bytes for a mixed group; replay digest match/mismatch; expired; frame integrity; RequestConflict retry found/none; `round + 2` guard; outcome mapping incl. revision and record identity |
-| **S7 history** | `history.rs` | §10 | node revisions; edge merge cases (create pair, merged updates, same-transaction create/update/delete = 4/2/1, values-then-endpoints and endpoints-then-values), partner both directions, empty history, `association pair`, node-key resolution and cache, unreadable endpoint type, pagination and continuation |
-| **S8 feed** | `feed.rs` | §11 | node change shape incl. `null` key members; touch pairing incl. delete-and-recreate of one key in one transaction; association not registered when a pin is missing; `edge_of` fallback; history refusal mapping; R8 mapping incl. `55P03` → `catalog_changed` |
+| **S7 history** | `history.rs` | §10 | node revisions; edge merge cases (create pair, merged updates, same-transaction create/update/delete = 4/2/1, values-then-endpoints and endpoints-then-values), partner both directions, empty history, `association pair`, node-key resolution and cache, unreadable endpoint type, pagination and continuation; 55P03 → `busy` |
+| **S8 feed** | `feed.rs` | §11 | node change shape incl. `null` key members; touch pairing incl. delete-and-recreate of one key in one transaction; association not registered when a pin is SQL NULL; native/malformed pin failure fails the feed page; `edge_of` fallback; history refusal mapping; R8 mapping incl. `55P03` → `catalog_changed` |
 | **S10 closure** | `closure.rs` | §13 | closure over references, overloads and implicit names; every problem text and order; missing entries and roles; defaults; native error; malformed payloads; statements syntax-checked against PostgreSQL 18 |
 | **S9 bindings and release** | `weft-python/src/lib.rs`, `weft-wasm/src/lib.rs`, `weft-ffi/src/lib.rs`, `include/weft.h` | one compile and one check function per pair (sixteen with `installation.inspect`) in Python and wasm; `call_json` names; protocol `truss-host/0.2`; version 0.4.59 | one transcript per operation run through `call_json`, the pyo3 function and the wasm function with identical output; FFI round trip; unknown name |
 
@@ -1357,13 +1371,14 @@ other assertion changed.
   timestamp arithmetic is needed: coercion relabels the kind, and version
   arithmetic is integer (use checked `i128` and treat overflow as
   `execution_obligation`).
-- **R-9 Faithful quirks.** Any R1 failure, including resource and profile, is
-  `authorization_denied`; unavailable `profile` becomes `catalog_changed`;
-  `55P03` is `busy` for reads but `catalog_changed` for the feed; a native error
-  on a pin read becomes `invalid` `unknown association relationship` or
-  `authorization_denied`; a missing association pin silently drops the
-  relationship from feed pairing; feed node keys may contain `null`; history
-  names fall back to the property id.
+- **R-9 Faithful quirks.** R1 `P1403` is `authorization_denied`, `55P03` is
+  `busy`, and other native SQLSTATEs are preserved; unavailable `profile`
+  becomes `catalog_changed`; `55P03` is `busy` for reads but
+  `catalog_changed` for the feed; R3/R4 map
+  `P1403` to `authorization_denied`, `55P03` to `busy`, and preserve other
+  native SQLSTATEs; a missing association pin silently omits that relationship
+  from a feed page, while a native or malformed pin failure fails the page;
+  feed node keys may contain `null`; history names fall back to the property id.
 - **R-10** Protocol bump to `truss-host/0.2` must land in Weft and the Python
   host together; other hosts still send 0.1 for `installation.inspect`, which
   stays accepted.

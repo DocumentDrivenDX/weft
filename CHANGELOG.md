@@ -10,6 +10,7 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
   the module or change the existing release workflow.
 
 - Weft reads large, nested JSON inputs faster while preserving results, limits and refusal codes.
+- Graph reads preserve native database errors and report pin refusals consistently.
 
 ## 0.4.59 - 2026-12-08
 

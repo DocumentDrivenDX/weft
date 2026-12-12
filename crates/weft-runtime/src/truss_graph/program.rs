@@ -97,8 +97,12 @@ pub fn refusal(code: &str, index: Option<usize>, message: &str) -> Stop {
 }
 
 pub fn native_error(sqlstate: &str) -> Stop {
+    native_error_with_message(sqlstate, "Native database error")
+}
+
+pub fn native_error_with_message(sqlstate: &str, message: &str) -> Stop {
     Stop::Done(
-        json!({"outcome": "error", "class": "native", "sqlstate": sqlstate, "message": "Native database error"}),
+        json!({"outcome": "error", "class": "native", "sqlstate": sqlstate, "message": message}),
     )
 }
 

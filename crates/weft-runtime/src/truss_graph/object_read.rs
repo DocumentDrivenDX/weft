@@ -270,7 +270,7 @@ mod tests {
             ),
             (
                 "55P03",
-                json!({"outcome": "refused", "code": "invalid", "detail": {"message": "observation"}}),
+                json!({"outcome": "refused", "code": "busy", "detail": {"message": "55P03"}}),
             ),
             (
                 "XX000",
@@ -287,18 +287,31 @@ mod tests {
     }
 
     #[test]
-    fn catalog_failure_is_authorization_denied_whatever_the_cause() {
-        let denied = json!({"outcome": "refused", "code": "authorization_denied", "detail": {"message": ""}});
+    fn reader_catalog_errors_follow_truss_sqlstate_rules() {
+        for (state, expected) in [
+            (
+                "P1403",
+                json!({"outcome": "refused", "code": "authorization_denied", "detail": {"message": ""}}),
+            ),
+            (
+                "55P03",
+                json!({"outcome": "refused", "code": "busy", "detail": {"message": "55P03"}}),
+            ),
+            (
+                "42P01",
+                json!({"outcome": "error", "class": "native", "sqlstate": "42P01", "message": "Truss reader catalog failed"}),
+            ),
+        ] {
+            let outcome = run(&SPEC, input("Person", alice()), |_| Err(state)).outcome;
+            assert_eq!(outcome, expected, "{state}");
+        }
         for answer in [
-            Err("P1403"),
-            Err("55P03"),
-            Err("XX000"),
             Ok(None),
             Ok(Some(b64(&json!({"catalogRevision": 1})))),
             Ok(Some("!!".to_string())),
         ] {
             let outcome = run(&SPEC, input("Person", alice()), |_| answer.clone()).outcome;
-            assert_eq!(outcome, denied, "{answer:?}");
+            assert_eq!(outcome["class"], "execution_obligation", "{answer:?}");
         }
     }
 
