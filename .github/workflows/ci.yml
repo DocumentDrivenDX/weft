@@ -280,9 +280,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked -p weft-postgresql --test table_operation --test table_lifecycle
       - name: Native table operations
-        # TODO(follow-up): publish umf-access>=0.10.11 to PyPI (umf 0.10.11 release; PyPI has only
-        # 0.1.0.dev8), then delete continue-on-error. Until then this step cannot install and is not a gate.
-        continue-on-error: true
         run: |
           pip install maturin==1.9.6 'umf-access>=0.10.11,<0.11' 'umf-codegen>=0.10.11,<0.11' 'psycopg[binary]==3.2.13' 'pydantic==2.13.5'
           maturin build --locked --profile dev --manifest-path crates/weft-python/Cargo.toml --out dist
