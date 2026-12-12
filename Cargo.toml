@@ -22,12 +22,15 @@ sha2 = "=0.10.9"
 sqlparser = { version = "=0.63.0", default-features = false, features = ["std", "visitor"] }
 
 [patch.crates-io]
-hashbrown-012 = { package = "hashbrown", version = "=0.12.3", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.11" }
-hashbrown-013 = { package = "hashbrown", version = "=0.13.2", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.11" }
-json-ld-core = { package = "json-ld-core", version = "=0.21.4", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.11" }
-json-ld-syntax = { package = "json-ld-syntax", version = "=0.21.4", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.11" }
-json-syntax = { package = "json-syntax", version = "=0.12.5", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.11" }
-xsd-types = { package = "xsd-types", version = "=0.9.6", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.11" }
+# Keep the portable JSON-LD stack in step with the selected UMF release.
+hashbrown-012 = { package = "hashbrown", version = "=0.12.3", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.18" }
+hashbrown-013 = { package = "hashbrown", version = "=0.13.2", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.18" }
+json-ld-compaction = { package = "json-ld-compaction", version = "=0.21.4", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.18" }
+json-ld-context-processing = { package = "json-ld-context-processing", version = "=0.21.4", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.18" }
+json-ld-expansion = { package = "json-ld-expansion", version = "=0.21.4", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.18" }
+json-ld-core = { package = "json-ld-core", version = "=0.21.4", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.18" }
+json-ld-syntax = { package = "json-ld-syntax", version = "=0.21.4", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.18" }
+json-syntax = { package = "json-syntax", version = "=0.12.5", git = "https://github.com/DocumentDrivenDX/umf.git", tag = "umf-v0.10.18" }
 ahash = { path = "vendor/ahash" }
 
 # Preserve native extension loadability on macOS27 with the pinned Rust toolchain.
