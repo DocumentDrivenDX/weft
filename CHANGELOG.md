@@ -9,6 +9,8 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
   The release artifact is generated in a tag-only commit; this does not publish
   the module or change the existing release workflow.
 
+- Weft reads large, nested JSON inputs faster while preserving results, limits and refusal codes.
+
 ## 0.4.59 - 2026-12-08
 
 - Truss graph operations (`truss-host/0.2`, CONTRACT-020): compile/check pairs
