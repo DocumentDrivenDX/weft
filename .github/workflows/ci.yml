@@ -89,6 +89,7 @@ jobs:
           py="$RUNNER_TEMP/venv/bin/python"
           "$py" -I tests/truss-facts/check.py --reports "$RUNNER_TEMP/truss-facts.json"
           "$py" -I tests/truss-entity-selection/check.py --reports "$RUNNER_TEMP/entity-selection.json"
+          "$py" -I tests/truss-host/python-transcript.py
           "$py" -I tests/mutation/python-check.py
           "$py" -I examples/quickstart.py
           # More installed-wheel checks. They import helpers from their own directory, so no -I.
@@ -249,6 +250,10 @@ jobs:
             WEFT_BROWSER_RECEIPTS="$RUNNER_TEMP/$dir-browser-receipts.json" \
               node tests/compile/browser-check.mjs
           done
+          node tests/truss-host/browser-check.mjs \
+            "$RUNNER_TEMP/weft-web" \
+            tests/truss-host/protocol-transcript.json \
+            "$RUNNER_TEMP/truss-host-browser.json"
 
   postgres:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

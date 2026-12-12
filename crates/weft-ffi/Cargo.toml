@@ -11,4 +11,6 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
 weft-runtime = { path = "../weft-runtime" }
+
+[dev-dependencies]
 serde_json.workspace = true

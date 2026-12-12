@@ -535,6 +535,16 @@ mod tests {
         .unwrap();
         assert_eq!(PROTOCOL, transcript["protocol"]);
         for case in transcript["cases"].as_array().unwrap() {
+            let id = case["id"].as_str().unwrap();
+            // The embedding suites retain these cases to prove their advertised
+            // boundary matches the runtime; runtime-specific tests cover them.
+            if id == "installation-v1"
+                || id == "installation-v2"
+                || id == "unknown-name"
+                || id.ends_with("-v01-compile")
+            {
+                continue;
+            }
             let result: Value = serde_json::from_str(&call_json(
                 case["name"].as_str().unwrap(),
                 &case["input"].to_string(),

@@ -6291,6 +6291,8 @@
             "fn:check_engine_temporal_read_json",
             "fn:check_engine_temporal_page_json",
             "fn:compile_truss_installation_inspect_json",
+            "fn:truss_host_protocol",
+            "fn:call_truss_host_json",
             "fn:check_truss_installation_inspect_json",
             "fn:compile_truss_object_read_by_key_json",
             "fn:check_truss_object_read_by_key_json",
@@ -6371,6 +6373,21 @@
           "features": [],
           "defaultFeatures": true,
           "path": "crates/weft-runtime"
+        },
+        {
+          "name": "serde_json",
+          "kind": "dev",
+          "optional": false,
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "req": "=1.0.145",
+          "rename": null,
+          "target": null,
+          "features": [
+            "arbitrary_precision",
+            "raw_value"
+          ],
+          "defaultFeatures": true,
+          "path": null
         }
       ],
       "sources": [
