@@ -20,6 +20,18 @@ const MAX_INPUT_BYTES: usize = 1 << 20;
 
 /// Operation names accepted by [`call_json`].
 pub const OPERATIONS: &[&str] = &[
+    #[cfg(feature = "truss-admin")]
+    "compile_truss_module_access_grant_json",
+    #[cfg(feature = "truss-admin")]
+    "check_truss_module_access_grant_json",
+    #[cfg(feature = "truss-admin")]
+    "compile_truss_catalog_accept_json",
+    #[cfg(feature = "truss-admin")]
+    "check_truss_catalog_accept_json",
+    #[cfg(feature = "truss-admin")]
+    "compile_truss_installation_install_json",
+    #[cfg(feature = "truss-admin")]
+    "check_truss_installation_install_json",
     "compile_truss_installation_inspect_json",
     "check_truss_installation_inspect_json",
     "compile_truss_object_read_by_key_json",
@@ -585,6 +597,14 @@ mod tests {
         assert_eq!(PROTOCOL, transcript["protocol"]);
         for case in transcript["cases"].as_array().unwrap() {
             let raw = call_json(case["name"].as_str().unwrap(), &case["input"].to_string());
+            #[cfg(not(feature = "truss-admin"))]
+            if matches!(
+                case["input"]["operation"].as_str(),
+                Some("installation.install" | "catalog.accept" | "module_access.grant")
+            ) {
+                assert_eq!(serde_json::from_str::<Value>(&raw).unwrap()["code"], "unknown_operation");
+                continue;
+            }
             if let Some(hash) = case["responseSha256"].as_str() {
                 // Captured from 4225fc8a, including every graph compile and a check
                 // that advances to another round.

@@ -66,6 +66,9 @@ macro_rules! graph_pairs {
     };
 }
 graph_pairs!(
+    (compile_truss_module_access_grant_json, check_truss_module_access_grant_json, grant),
+    (compile_truss_catalog_accept_json, check_truss_catalog_accept_json, accept),
+    (compile_truss_installation_install_json, check_truss_installation_install_json, install),
     (compile_truss_object_read_by_key_json, check_truss_object_read_by_key_json, object_read),
     (compile_truss_edge_read_by_key_json, check_truss_edge_read_by_key_json, edge_read),
     (compile_truss_graph_apply_json, check_truss_graph_apply_json, apply),

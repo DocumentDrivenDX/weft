@@ -7,6 +7,7 @@ publish.workspace=true
 [lib]
 crate-type=["cdylib"]
 [features]
+truss-admin=["weft-runtime/truss-admin"]
 # Export just the local graph replica pair for PGlite pages.
 copy-only=[]
 truss-postgresql-pg18=["weft-runtime/truss-postgresql-pg18"]
@@ -32,5 +33,5 @@ truss-postgresql-candidate=["weft-runtime/truss-postgresql-candidate"]
 test-third=["weft-runtime/test-third"]
 [dependencies]
 js-sys="=0.3.82"
-weft-runtime={path="../weft-runtime"}
+weft-runtime={path="../weft-runtime",default-features=false}
 wasm-bindgen="=0.2.105"

@@ -658,6 +658,39 @@
       },
       "expectedOutcome": "refused",
       "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "installation.install-v02-refusal",
+      "name": "compile_truss_installation_install_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "installation.install",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "catalog.accept-v02-refusal",
+      "name": "compile_truss_catalog_accept_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "catalog.accept",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
+    },
+    {
+      "id": "module_access.grant-v02-refusal",
+      "name": "compile_truss_module_access_grant_json",
+      "input": {
+        "protocol": "truss-host/0.2",
+        "operation": "module_access.grant",
+        "input": {}
+      },
+      "expectedOutcome": "refused",
+      "expectedCode": "unsupported_protocol"
     }
   ]
 }

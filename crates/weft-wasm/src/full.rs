@@ -396,3 +396,39 @@ pub fn compile_truss_graph_replace_json(request: &str) -> String {
 pub fn check_truss_graph_replace_json(program: &str, results: &str) -> String {
     weft_runtime::truss_graph::replace::check_json(program, results)
 }
+
+#[cfg(feature = "truss-admin")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_installation_install_json(request: &str) -> String {
+    weft_runtime::truss_graph::install::compile_json(request)
+}
+
+#[cfg(feature = "truss-admin")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_installation_install_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::install::check_json(program, results)
+}
+
+#[cfg(feature = "truss-admin")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_catalog_accept_json(request: &str) -> String {
+    weft_runtime::truss_graph::accept::compile_json(request)
+}
+
+#[cfg(feature = "truss-admin")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_catalog_accept_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::accept::check_json(program, results)
+}
+
+#[cfg(feature = "truss-admin")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_module_access_grant_json(request: &str) -> String {
+    weft_runtime::truss_graph::grant::compile_json(request)
+}
+
+#[cfg(feature = "truss-admin")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_module_access_grant_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::grant::check_json(program, results)
+}
