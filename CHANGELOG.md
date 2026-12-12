@@ -2,19 +2,31 @@
 
 Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/releases).
 
-## 0.4.60 - Unreleased
+## 0.4.60 - 2026-12-12
 
-- Experimental nested Go module `github.com/DocumentDrivenDX/weft/bindings/go`:
-  embeds the no-import `weft-ffi` WebAssembly module for wazero without cgo.
-  The release artifact is generated in a tag-only commit; this does not publish
-  the module or change the existing release workflow.
-
-- Weft reads large, nested JSON inputs faster while preserving results, limits and refusal codes.
-- Graph reads preserve native database errors and report pin refusals consistently.
-- Truss hosts can stream graph changes and reset copy positions with truss-host/0.3.
-- Graph replacement validates the complete set of nodes and links and returns checked change counts.
-- Browser pages can sync a PGlite graph copy and list nodes by type and key with the copy-only WebAssembly build.
-- Hosts can install Truss, accept a prepared catalog and grant module access through checked SQL programs.
+- Python and WebAssembly expose the Truss host protocol version and a common
+  JSON dispatcher. Shared tests check requests and responses across Rust,
+  Python, WebAssembly and the C ABI.
+- The experimental Go module `github.com/DocumentDrivenDX/weft/bindings/go`
+  embeds Weft as WebAssembly for wazero without cgo. It has a separate
+  release tag, `bindings/go/v0.4.60`.
+- Weft reads large, nested JSON inputs faster while preserving results,
+  limits and refusal codes.
+- Graph reads preserve native database errors and pin refusals. Hosts can
+  retry a busy history lock.
+- With `truss-host/0.3`, hosts can stream graph changes and reset copy
+  positions. The closure check flags inherited or partitioned reader tables
+  and tables with an unexpected owner.
+- Graph replacement validates the complete set of nodes and links and
+  returns checked change counts.
+- Browser pages can sync a PGlite graph copy and list nodes by type and key
+  with the copy-only WebAssembly build. Recreate older copies for format 2.
+- Hosts can install Truss in a fresh private database as a superuser,
+  accept a prepared catalog and grant module access through checked SQL.
+  Browser builds require the `truss-admin` feature for these operations.
+- Weft now uses UMF 0.10.18 and its portable JSON-LD patches. Nightly checks
+  require the native PostgreSQL table tests and exercise temporal reads
+  against the latest UMF release.
 
 ## 0.4.59 - 2026-12-08
 

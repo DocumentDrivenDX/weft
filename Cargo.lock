@@ -2297,7 +2297,7 @@ dependencies = [
 
 [[package]]
 name = "weft-backend"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "serde",
  "serde_json",
@@ -2315,7 +2315,7 @@ dependencies = [
 
 [[package]]
 name = "weft-core"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "base64",
  "jsonschema",
@@ -2334,7 +2334,7 @@ dependencies = [
 
 [[package]]
 name = "weft-databricks"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "serde",
  "serde_json",
@@ -2344,7 +2344,7 @@ dependencies = [
 
 [[package]]
 name = "weft-expr"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "serde",
  "serde_json",
@@ -2353,7 +2353,7 @@ dependencies = [
 
 [[package]]
 name = "weft-ffi"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "serde_json",
  "weft-runtime",
@@ -2369,7 +2369,7 @@ dependencies = [
 
 [[package]]
 name = "weft-model"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "base64",
  "jsonschema",
@@ -2381,7 +2381,7 @@ dependencies = [
 
 [[package]]
 name = "weft-postgresql"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "base64",
  "jsonschema",
@@ -2395,7 +2395,7 @@ dependencies = [
 
 [[package]]
 name = "weft-postgresql-emit"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "base64",
  "serde_json",
@@ -2405,7 +2405,7 @@ dependencies = [
 
 [[package]]
 name = "weft-python"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "pyo3",
  "weft-runtime",
@@ -2413,7 +2413,7 @@ dependencies = [
 
 [[package]]
 name = "weft-runtime"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "base64",
  "serde",
@@ -2426,7 +2426,7 @@ dependencies = [
 
 [[package]]
 name = "weft-wasm"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
