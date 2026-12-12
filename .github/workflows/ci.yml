@@ -334,5 +334,8 @@ jobs:
           echo "UMF tag: $tag"
           sed -i -E "/umf\.git/ s/(rev|tag) = \"[^\"]*\"/tag = \"$tag\"/" Cargo.toml crates/weft-core/Cargo.toml
           cargo update -p umf-core -p umf-codegen
-      # Red here means upstream moved; it tells the maintainer to bump the tag.
-      - run: cargo test -p weft-model -p weft-core -p weft-postgresql
+      # The tag step above going red means upstream moved; it tells the maintainer to bump
+      # the tag. This step compiles the production raw-postgresql-reads path (weft-core
+      # engine-temporal over the rewritten umf-core/umf-codegen) and runs the temporal
+      # inspector/oracle tests, so a red test step after a successful update is API drift.
+      - run: cargo test -p weft-model -p weft-core -p weft-postgresql -p weft-runtime --features weft-runtime/raw-postgresql-reads
