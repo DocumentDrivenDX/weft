@@ -5870,6 +5870,7 @@
             "fn:obligation",
             "fn:refusal",
             "fn:native_error",
+            "fn:native_error_with_message",
             "fn:with_index",
             "struct:Cx",
             "field:input",
@@ -6364,18 +6365,6 @@
       "constructionAndIntegration": "calls runtime; no compiler semantics",
       "dependencies": [
         {
-          "name": "weft-runtime",
-          "kind": "normal",
-          "optional": false,
-          "source": null,
-          "req": null,
-          "rename": null,
-          "target": null,
-          "features": [],
-          "defaultFeatures": true,
-          "path": "crates/weft-runtime"
-        },
-        {
           "name": "serde_json",
           "kind": "dev",
           "optional": false,
@@ -6389,6 +6378,18 @@
           ],
           "defaultFeatures": true,
           "path": null
+        },
+        {
+          "name": "weft-runtime",
+          "kind": "normal",
+          "optional": false,
+          "source": null,
+          "req": null,
+          "rename": null,
+          "target": null,
+          "features": [],
+          "defaultFeatures": true,
+          "path": "crates/weft-runtime"
         }
       ],
       "sources": [

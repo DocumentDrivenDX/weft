@@ -40,20 +40,26 @@ fn decimal<'a>(object: &'a Value, name: &str) -> Result<&'a str, Malformed> {
     Ok(value)
 }
 
-/// R3 and R4: the definition pin, or `None` when the payload lacks what the
-/// reference reads (which makes the call fail, hence "no pin").
-pub fn decode_pin(cell: &str, relationship: bool) -> Option<String> {
-    let value = payload_json(cell, 1 << 20).ok()?;
-    let owner = value.get("owner")?;
-    owner.get("documentId")?.as_str()?;
-    owner.get("moduleId")?.as_str()?;
-    value.get("authoredIdentity")?;
-    value.get(if relationship {
-        "relationshipId"
-    } else {
-        "typeId"
-    })?;
-    value.get("definitionPin")?.as_str().map(str::to_string)
+/// R3 and R4: the definition pin. A successful non-NULL payload that is
+/// malformed or lacks a required member is an execution obligation.
+pub fn decode_pin(cell: &str, relationship: bool) -> Result<String, Malformed> {
+    let value = payload_json(cell, 1 << 20)?;
+    let owner = value.get("owner").ok_or(BAD)?;
+    owner.get("documentId").and_then(Value::as_str).ok_or(BAD)?;
+    owner.get("moduleId").and_then(Value::as_str).ok_or(BAD)?;
+    value.get("authoredIdentity").ok_or(BAD)?;
+    value
+        .get(if relationship {
+            "relationshipId"
+        } else {
+            "typeId"
+        })
+        .ok_or(BAD)?;
+    value
+        .get("definitionPin")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .ok_or(BAD)
 }
 
 /// A typed identity (`TypedIdentity`), with the owner as `{document_id, module_id}`.
@@ -578,26 +584,24 @@ pub(crate) mod tests {
     fn pins_and_context() {
         let pin = json!({"kind": "type", "definitionPin": "pin-x", "typeId": "4", "authoredIdentity": "Person",
                          "owner": {"documentId": "adoc", "moduleId": "m"}});
-        assert_eq!(decode_pin(&b64(&pin), false).as_deref(), Some("pin-x"));
+        assert_eq!(decode_pin(&b64(&pin), false).as_deref(), Ok("pin-x"));
         let rel = json!({"kind": "relationship", "definitionPin": "pin-r", "relationshipId": "8", "authoredIdentity": "Knows",
                          "owner": {"documentId": "adoc", "moduleId": "m"}});
-        assert_eq!(decode_pin(&b64(&rel), true).as_deref(), Some("pin-r"));
-        assert_eq!(decode_pin(&b64(&rel), false), None);
-        assert_eq!(
-            decode_pin(&b64(&json!({"definitionPin": "p"})), false),
-            None
-        );
-        assert_eq!(
-            decode_pin(
-                &b64(
-                    &json!({"kind": "type", "definitionPin": 5, "typeId": "4", "authoredIdentity": "x",
-            "owner": {"documentId": "a", "moduleId": "m"}})
-                ),
-                false
-            ),
-            None
-        );
-        assert_eq!(decode_pin("###", false), None);
+        assert_eq!(decode_pin(&b64(&rel), true).as_deref(), Ok("pin-r"));
+        assert!(decode_pin(&b64(&rel), false).is_err());
+        assert!(decode_pin(&b64(&json!({"definitionPin": "p"})), false).is_err());
+        assert!(decode_pin(
+            &b64(&json!({
+                "kind": "type",
+                "definitionPin": 5,
+                "typeId": "4",
+                "authoredIdentity": "x",
+                "owner": {"documentId": "a", "moduleId": "m"}
+            })),
+            false
+        )
+        .is_err());
+        assert!(decode_pin("###", false).is_err());
 
         let prof = |n: &str| json!({"identity": n, "version": "0.1", "sha256": "f".repeat(64)});
         let context = json!({"layoutProfile": prof("l"), "mutationProfile": prof("m"), "valueProfile": prof("v"),

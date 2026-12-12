@@ -4,7 +4,7 @@
 
 use super::catalog::{AssociationShape, Catalog};
 use super::native::{self, EdgeRow};
-use super::program::{obligation, refusal, Cx, Entry, Flow, Read, Stop};
+use super::program::{obligation, Cx, Entry, Flow, Read, Stop};
 use super::reads::{self, native_stop, Site};
 use super::values::{decode_stored_cell, EdgeType, Malformed, NodeType};
 use serde_json::{json, Value};
@@ -13,26 +13,31 @@ pub fn malformed(error: Malformed) -> Stop {
     obligation(error.0)
 }
 
-/// R1. Any failure, including a native error of any SQLSTATE or an unreadable
-/// payload, is `authorization_denied` (the reference returns `None`; R-9).
+/// R1. Native P1403 is `authorization_denied`, 55P03 is `busy`, and other
+/// native failures retain SQLSTATE. Missing or malformed catalog data is an
+/// execution obligation.
 pub fn catalog(cx: &mut Cx<'_>) -> Flow<Catalog> {
-    let denied = || refusal("authorization_denied", None, "");
     match cx.read(reads::reader_catalog(cx.release))? {
+        Entry::Native(sqlstate) => Err(native_stop(Site::Catalog, &sqlstate)),
         Entry::Cell(Some(cell)) => native::payload_json(&cell, 1 << 20)
             .and_then(|payload| Catalog::from_payload(&payload))
-            .map_err(|_| denied()),
-        _ => Err(denied()),
+            .map_err(malformed),
+        Entry::Cell(None) => Err(obligation("Reader catalog required")),
     }
 }
 
-fn pin(entry: Entry, relationship: bool) -> Option<String> {
+fn pin(entry: Entry, relationship: bool, site: Site) -> Flow<Option<String>> {
     match entry {
-        Entry::Cell(Some(cell)) => native::decode_pin(&cell, relationship),
-        _ => None,
+        Entry::Cell(Some(cell)) => native::decode_pin(&cell, relationship)
+            .map(Some)
+            .map_err(malformed),
+        Entry::Cell(None) => Ok(None),
+        Entry::Native(sqlstate) => Err(native_stop(site, &sqlstate)),
     }
 }
 
-/// R3: the type definition pin, or `None` ("no pin").
+/// R3: the type definition pin, or `None` ("no pin"). A native read failure
+/// is returned with its SQLSTATE instead of being treated as a missing pin.
 pub fn type_pin(cx: &mut Cx<'_>, node_type: &NodeType) -> Flow<Option<String>> {
     let read = reads::type_reference(
         &node_type.document_id,
@@ -40,10 +45,13 @@ pub fn type_pin(cx: &mut Cx<'_>, node_type: &NodeType) -> Flow<Option<String>> {
         &node_type.record_id,
         cx.release,
     );
-    Ok(pin(cx.read(read)?, false))
+    match cx.read(read)? {
+        entry => pin(entry, false, Site::TypePin),
+    }
 }
 
-/// R4: the relationship definition pin, or `None`.
+/// R4: the relationship definition pin, or `None`. A native read failure is
+/// returned with its SQLSTATE instead of being treated as a missing pin.
 pub fn relationship_pin(cx: &mut Cx<'_>, edge_type: &EdgeType) -> Flow<Option<String>> {
     let read = reads::relationship_reference(
         &edge_type.document_id,
@@ -51,7 +59,9 @@ pub fn relationship_pin(cx: &mut Cx<'_>, edge_type: &EdgeType) -> Flow<Option<St
         &edge_type.relationship_id,
         cx.release,
     );
-    Ok(pin(cx.read(read)?, true))
+    match cx.read(read)? {
+        entry => pin(entry, true, Site::RelationshipPin),
+    }
 }
 
 /// `association(EdgeType)`: the catalog shape with both pins.

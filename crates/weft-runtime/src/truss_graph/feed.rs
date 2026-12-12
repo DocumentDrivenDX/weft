@@ -692,6 +692,24 @@ mod tests {
     }
 
     #[test]
+    fn truss_native_pin_failure_fails_the_feed_page() {
+        let mut db = edge_db();
+        let facts = vec![fact("6", "e", "8", "12", "2", &knows_edge())];
+        let feed = page(vec![transaction("8110", facts)], "p");
+        let run = run(&SPEC, json!({}), |s| {
+            match routine(s["sql"].as_str().unwrap()).as_str() {
+                "person_graph_read_after" => feed.clone(),
+                "person_group_relationship_reference" => Err("XX000"),
+                _ => db.answer(s),
+            }
+        });
+        assert_eq!(
+            run.outcome,
+            json!({"outcome": "error", "class": "native", "sqlstate": "XX000", "message": "Truss relationship reference failed"})
+        );
+    }
+
+    #[test]
     fn feed_and_history_errors() {
         for (state, code, message) in [
             ("P1403", "authorization_denied", "P1403"),

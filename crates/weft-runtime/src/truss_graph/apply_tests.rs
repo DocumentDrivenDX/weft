@@ -450,7 +450,7 @@ fn replay_mismatches_and_frame_failures() {
 }
 
 #[test]
-fn a_request_conflict_rereads_the_original_with_a_fresh_key() {
+fn truss_request_conflict_reread_preserves_native_error() {
     let digest = digest_of(&put_zed());
     let conflict = json!({"outcome": "failed", "code": "request_conflict", "nativeState": "P1001"});
     // None found on the retry: the conflict stands.
@@ -485,13 +485,19 @@ fn a_request_conflict_rereads_the_original_with_a_fresh_key() {
         go(&SPEC, with_request("r-1"), &mut db).outcome,
         refused("request_expired", "")
     );
-    // An error on the retry leaves the conflict.
+    // A native error on the retry is returned so the caller can decide whether to retry.
     let mut db = Db::new(&base_fixture());
     db.apply = Ok(Some(b64(&conflict)));
-    db.original = vec![Ok(None), Err("55P03")];
+    db.original = vec![Ok(None), Err("XX001")];
+    let outcome = go(&SPEC, with_request("r-1"), &mut db).outcome;
+    assert_eq!(outcome["class"], "native");
+    assert_eq!(outcome["sqlstate"], "XX001");
+    let mut db = Db::new(&base_fixture());
+    db.apply = Ok(Some(b64(&conflict)));
+    db.original = vec![Ok(None), Ok(Some("malformed".to_string()))];
     assert_eq!(
-        go(&SPEC, with_request("r-1"), &mut db).outcome,
-        refused("request_conflict", "")
+        go(&SPEC, with_request("r-1"), &mut db).outcome["class"],
+        "execution_obligation"
     );
 }
 

@@ -101,6 +101,7 @@ pub fn entity_events(
     match cx.read(read)? {
         Entry::Native(sqlstate) => match map_native(Site::History, &sqlstate) {
             Mapped::HistoryUnavailable(reason) => Ok(Err(reason.into())),
+            Mapped::Refused { .. } => Err(reads::native_stop(Site::History, &sqlstate)),
             _ => Err(native_error(&sqlstate)),
         },
         Entry::Cell(Some(cell)) => {
@@ -1250,7 +1251,6 @@ pub(crate) mod tests {
         for (state, reason) in [
             ("P1403", "authorization"),
             ("54000", "resource"),
-            ("55P03", "observation"),
             ("0A000", "profile"),
             ("55000", "integrity"),
             ("22023", "context"),
@@ -1268,6 +1268,12 @@ pub(crate) mod tests {
                 "{state}"
             );
         }
+        let mut db = Db::new();
+        db.events
+            .insert(("object".into(), "13".into()), Err("55P03"));
+        let outcome = go(node_input(json!({})), &mut db).outcome;
+        assert_eq!(outcome["code"], "busy");
+        assert_eq!(outcome["detail"]["message"], "55P03");
         let mut db = Db::new();
         db.events
             .insert(("object".into(), "13".into()), Err("XX000"));

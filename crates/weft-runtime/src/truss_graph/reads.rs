@@ -326,19 +326,23 @@ pub fn recover_group(
 /// The call site whose table maps a native error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Site {
-    /// R1: every failure is `authorization_denied` (R-9).
+    /// R1: P1403 → `authorization_denied`, 55P03 → `busy`, otherwise native.
     Catalog,
     /// R2: `lookup_key_in_transaction` then `_read`.
     Lookup,
-    /// R3 and R4: every native error is "no pin".
-    Pin,
+    /// R3 and R4: P1403 → authorization_denied, 55P03 → busy, other native
+    /// errors retain SQLSTATE; only SQL NULL is "no pin".
+    TypePin,
+    RelationshipPin,
     /// R5, R6, R7, R9: the `_refusal` table.
     Refusal,
     /// R8: the feed table (`55P03` is `catalog_changed`).
     Feed,
     /// R14 (and the superseded R10): the history table.
     History,
-    /// R11, R12, R13: `P1403` only.
+    /// R11: `P1403` and `55P03` mappings.
+    Context,
+    /// R12 and R13: `P1403` only.
     Group,
 }
 
@@ -351,8 +355,6 @@ pub enum Mapped {
     },
     /// A history page that is unavailable, with its reason.
     HistoryUnavailable(&'static str),
-    /// The read has no usable value (no pin).
-    NoValue,
     /// `error` / `native` with this SQLSTATE.
     Error,
 }
@@ -366,14 +368,22 @@ fn refused(code: &'static str, message: &str) -> Mapped {
 
 pub fn map_native(site: Site, sqlstate: &str) -> Mapped {
     match site {
-        Site::Catalog => refused("authorization_denied", ""),
-        Site::Pin => Mapped::NoValue,
+        Site::Catalog => match sqlstate {
+            "P1403" => refused("authorization_denied", ""),
+            "55P03" => refused("busy", "55P03"),
+            _ => Mapped::Error,
+        },
+        Site::TypePin | Site::RelationshipPin => match sqlstate {
+            "P1403" => refused("authorization_denied", "P1403"),
+            "55P03" => refused("busy", "55P03"),
+            _ => Mapped::Error,
+        },
         Site::Lookup => match sqlstate {
             "P1403" => refused("authorization_denied", "unauthorized"),
             "22023" => refused("invalid", "source_or_key"),
             "0A000" => refused("invalid", "profile"),
             "54000" => refused("invalid", "resource"),
-            "55P03" => refused("invalid", "observation"),
+            "55P03" => refused("busy", "55P03"),
             _ => Mapped::Error,
         },
         Site::Refusal => match sqlstate {
@@ -392,11 +402,16 @@ pub fn map_native(site: Site, sqlstate: &str) -> Mapped {
         Site::History => match sqlstate {
             "P1403" => Mapped::HistoryUnavailable("authorization"),
             "54000" => Mapped::HistoryUnavailable("resource"),
-            "55P03" => Mapped::HistoryUnavailable("observation"),
+            "55P03" => refused("busy", "55P03"),
             "0A000" => Mapped::HistoryUnavailable("profile"),
             "55000" => Mapped::HistoryUnavailable("integrity"),
             "22023" => Mapped::HistoryUnavailable("context"),
             "P1010" => Mapped::HistoryUnavailable("history"),
+            _ => Mapped::Error,
+        },
+        Site::Context => match sqlstate {
+            "P1403" => refused("authorization_denied", ""),
+            "55P03" => refused("busy", "55P03"),
             _ => Mapped::Error,
         },
         Site::Group => match sqlstate {
@@ -406,16 +421,27 @@ pub fn map_native(site: Site, sqlstate: &str) -> Mapped {
     }
 }
 
-/// The terminal stop for a native error at a site. `Pin` never stops (callers
-/// handle `NoValue`); a history reason becomes the `history_unavailable` value.
+/// The terminal stop for a native error at a site; a history reason becomes
+/// the `history_unavailable` value.
 pub fn native_stop(site: Site, sqlstate: &str) -> Stop {
     match map_native(site, sqlstate) {
         Mapped::Refused { code, message } => super::program::refusal(code, None, &message),
         Mapped::HistoryUnavailable(reason) => Stop::Done(
             json!({"outcome": "ok", "value": {"kind": "history_unavailable", "reason": reason}}),
         ),
-        Mapped::NoValue => super::program::refusal("authorization_denied", None, ""),
-        Mapped::Error => super::program::native_error(sqlstate),
+        Mapped::Error => match site {
+            Site::Catalog => {
+                super::program::native_error_with_message(sqlstate, "Truss reader catalog failed")
+            }
+            Site::TypePin => {
+                super::program::native_error_with_message(sqlstate, "Truss type reference failed")
+            }
+            Site::RelationshipPin => super::program::native_error_with_message(
+                sqlstate,
+                "Truss relationship reference failed",
+            ),
+            _ => super::program::native_error(sqlstate),
+        },
     }
 }
 
@@ -591,19 +617,28 @@ mod tests {
             code,
             message: message.to_string(),
         };
-        // R1: everything is authorization_denied with no detail.
-        for state in [
-            "P1403", "22023", "54000", "55P03", "0A000", "XX000", "42P01",
-        ] {
+        assert_eq!(
+            map_native(Site::Catalog, "P1403"),
+            r("authorization_denied", "")
+        );
+        assert_eq!(map_native(Site::Catalog, "55P03"), r("busy", "55P03"));
+        assert_eq!(map_native(Site::Catalog, "42P01"), Error);
+        assert_eq!(
+            map_native(Site::Context, "P1403"),
+            r("authorization_denied", "")
+        );
+        assert_eq!(map_native(Site::Context, "55P03"), r("busy", "55P03"));
+        assert_eq!(map_native(Site::Context, "42P01"), Error);
+        // R3/R4: P1403 is denied, 55P03 is busy, all other native errors retain SQLSTATE.
+        for site in [Site::TypePin, Site::RelationshipPin] {
             assert_eq!(
-                map_native(Site::Catalog, state),
-                r("authorization_denied", ""),
-                "{state}"
+                map_native(site, "P1403"),
+                r("authorization_denied", "P1403")
             );
-        }
-        // R3/R4: every native error is "no pin".
-        for state in ["P1403", "22023", "XX000"] {
-            assert_eq!(map_native(Site::Pin, state), NoValue);
+            assert_eq!(map_native(site, "55P03"), r("busy", "55P03"));
+            for state in ["22023", "XX000"] {
+                assert_eq!(map_native(site, state), Error);
+            }
         }
         // R2.
         for (state, expected) in [
@@ -611,7 +646,7 @@ mod tests {
             ("22023", r("invalid", "source_or_key")),
             ("0A000", r("invalid", "profile")),
             ("54000", r("invalid", "resource")),
-            ("55P03", r("invalid", "observation")),
+            ("55P03", r("busy", "55P03")),
             ("XX000", Error),
             ("55000", Error),
         ] {
@@ -642,7 +677,6 @@ mod tests {
         for (state, reason) in [
             ("P1403", "authorization"),
             ("54000", "resource"),
-            ("55P03", "observation"),
             ("0A000", "profile"),
             ("55000", "integrity"),
             ("22023", "context"),
@@ -654,6 +688,7 @@ mod tests {
                 "{state}"
             );
         }
+        assert_eq!(map_native(Site::History, "55P03"), r("busy", "55P03"));
         assert_eq!(map_native(Site::History, "XX000"), Error);
         // Group context and effects.
         assert_eq!(
