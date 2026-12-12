@@ -15,7 +15,7 @@ char *weft_call(const char *name, const char *input);
 /* Releases a string returned by weft_call. Accepts NULL. */
 void weft_free(char *output);
 
-/* Returns the truss-host protocol string, e.g. "truss-host/0.1".
+/* Returns the truss-host protocol string, e.g. "truss-host/0.2".
  * Static storage; do not free. */
 const char *weft_truss_host_protocol(void);
 

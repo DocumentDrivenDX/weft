@@ -14,7 +14,7 @@ use super::statement::Statement;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
-pub const PROTOCOL: &str = "truss-host/0.2";
+pub const PROTOCOL: &str = crate::truss_host::PROTOCOL;
 pub const STATE_SCHEMA: &str = "truss-graph-state/0.1";
 
 const MAX_PROGRAM_BYTES: usize = 64 << 20;

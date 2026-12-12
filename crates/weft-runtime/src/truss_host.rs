@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Truss host operations (Truss CONTRACT-015, `truss-host/0.1`).
+//! Truss host operations (Truss CONTRACT-019/020, `truss-host/0.2`).
 //!
 //! Each Truss operation is a pure compile/check pair. A host passes a request
 //! envelope to `compile_*`, executes the returned program's statements on its
@@ -525,6 +525,44 @@ mod tests {
         let refused: Value =
             serde_json::from_str(&compile_truss_installation_inspect_json(&bad)).unwrap();
         assert_eq!(refused["code"], "unsupported_protocol");
+    }
+
+    #[test]
+    fn shared_embedding_transcript() {
+        let transcript: Value = serde_json::from_str(include_str!(
+            "../../../tests/truss-host/protocol-transcript.json"
+        ))
+        .unwrap();
+        assert_eq!(PROTOCOL, transcript["protocol"]);
+        for case in transcript["cases"].as_array().unwrap() {
+            let id = case["id"].as_str().unwrap();
+            // The embedding suites retain these cases to prove their advertised
+            // boundary matches the runtime; runtime-specific tests cover them.
+            if id == "installation-v1"
+                || id == "installation-v2"
+                || id == "unknown-name"
+                || id.ends_with("-v01-compile")
+            {
+                continue;
+            }
+            let result: Value = serde_json::from_str(&call_json(
+                case["name"].as_str().unwrap(),
+                &case["input"].to_string(),
+            ))
+            .unwrap();
+            if let Some(protocol) = case.get("programProtocol").and_then(Value::as_str) {
+                assert_eq!(result["program"]["protocol"], protocol, "{}", case["id"]);
+            }
+            if let Some(expected) = case.get("expectedOutcome").and_then(Value::as_str) {
+                assert_eq!(result["outcome"], expected, "{}", case["id"]);
+            }
+            if let Some(expected) = case.get("expectedCode").and_then(Value::as_str) {
+                assert_eq!(result["code"], expected, "{}", case["id"]);
+            }
+            if let Some(expected) = case.get("expectedClass").and_then(Value::as_str) {
+                assert_eq!(result["class"], expected, "{}", case["id"]);
+            }
+        }
     }
 
     #[test]
