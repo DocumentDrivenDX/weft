@@ -327,7 +327,7 @@ fn call_graph_check(input: &str, check: fn(&str, &str) -> String) -> String {
         if raw.len() <= bound {
             return Ok(std::borrow::Cow::Borrowed(raw));
         }
-        weft_core::json::checked_json_bounded(raw, BOUND, 132, BOUND)
+        weft_core::json::checked_json_bounded(raw, BOUND + 1024, 132, BOUND)
             .map(|value| std::borrow::Cow::Owned(value.to_string()))
             .map_err(|_| ())
     }

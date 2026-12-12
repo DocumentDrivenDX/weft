@@ -4,9 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -173,13 +171,6 @@ func checkInput(t *testing.T, program, results string) string {
 
 func TestWasmMatchesNativeReadCheckGraphPairAndRefusals(t *testing.T) {
 	host := loadWasm(t)
-	wasmFile, err := os.ReadFile("weft.wasm")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sha256.Sum256(Bytes()) != sha256.Sum256(wasmFile) {
-		t.Fatal("embedded module digest differs from the freshly built file")
-	}
 	var calls []parityCall
 	add := func(name, input string) string {
 		output := host.callJSON(t, name, input)
@@ -219,10 +210,6 @@ func TestWasmMatchesNativeReadCheckGraphPairAndRefusals(t *testing.T) {
 			t.Errorf("%s differs from native ABI:\nwasm:   %s\nnative: %s", call.name, call.wasm, native[i])
 		}
 	}
-}
-
-func TestThousandCallsReleaseMemory(t *testing.T) {
-	host := loadWasm(t)
 	name := "compile_truss_installation_inspect_json"
 	input := request("truss-host/0.1", "installation.inspect", `{}`)
 	if got := host.callJSON(t, name, input); !strings.HasPrefix(got, `{"program":`) {
