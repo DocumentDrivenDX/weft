@@ -673,12 +673,16 @@ impl<'a> Lower<'a> {
     }
 }
 pub(crate) fn lower(admitted: &AdmittedRead) -> Result<Json> { lower_profile(admitted,true) }
+/// `lower` without the binding echo (`binding` is null) and without
+/// `structuralDigest`. The generated-read issuer compiles many statements and
+/// reads neither; both only serialize the whole binding, and neither can refuse.
+pub(crate) fn lower_unsealed(admitted: &AdmittedRead) -> Result<Json> {lower_profile_inner(admitted,true,false,false,&[],None,source_core_version(admitted),false)}
 fn source_core_version(_admitted:&AdmittedRead)->&'static str{"0.10.0"}
-pub(crate) fn lower_search_input(admitted:&AdmittedRead)->Result<Json>{lower_profile_inner(admitted,false,false,false,&[],None,source_core_version(admitted))}
-pub(crate) fn lower_action_selection(admitted:&AdmittedRead)->Result<Json>{lower_profile_inner(admitted,true,false,false,&[],None,source_core_version(admitted))}
-fn lower_profile(admitted: &AdmittedRead, bounded:bool) -> Result<Json> {lower_profile_inner(admitted,bounded,false,false,&[],None,source_core_version(admitted))}
-pub(crate) fn lower_related_fragment(admitted:&AdmittedRead,bounded:bool,prefix:&[String],predicate:Option<&str>)->Result<Json>{lower_profile_inner(admitted,bounded,true,true,prefix,predicate,source_core_version(admitted))}
-fn lower_profile_inner(admitted: &AdmittedRead, bounded:bool,preserve_source_limit:bool,allow_unused:bool,prefix:&[String],additional_predicate:Option<&str>,expected_core_version:&str) -> Result<Json> {
+pub(crate) fn lower_search_input(admitted:&AdmittedRead)->Result<Json>{lower_profile_inner(admitted,false,false,false,&[],None,source_core_version(admitted),true)}
+pub(crate) fn lower_action_selection(admitted:&AdmittedRead)->Result<Json>{lower_profile_inner(admitted,true,false,false,&[],None,source_core_version(admitted),true)}
+fn lower_profile(admitted: &AdmittedRead, bounded:bool) -> Result<Json> {lower_profile_inner(admitted,bounded,false,false,&[],None,source_core_version(admitted),true)}
+pub(crate) fn lower_related_fragment(admitted:&AdmittedRead,bounded:bool,prefix:&[String],predicate:Option<&str>)->Result<Json>{lower_profile_inner(admitted,bounded,true,true,prefix,predicate,source_core_version(admitted),true)}
+fn lower_profile_inner(admitted: &AdmittedRead, bounded:bool,preserve_source_limit:bool,allow_unused:bool,prefix:&[String],additional_predicate:Option<&str>,expected_core_version:&str,sealed:bool) -> Result<Json> {
     let r = admitted.request();
     let q = admitted.query();
     if r.snapshots.is_some() || r.version != "weft.raw-read/0.1"
@@ -1170,15 +1174,17 @@ fn lower_profile_inner(admitted: &AdmittedRead, bounded:bool,preserve_source_lim
     for(table,_)in l.scans.values(){selected_columns.entry(table.native.clone()).or_default();}
     let semantic_fields=l.semantic_columns.borrow().iter().map(|(alias,field)|json!({"logicalTable":l.scans[alias].0.logical,"field":field,"use":"constant-folded-original-membership"})).collect::<Vec<_>>();
     let privilege_inventory=json!({"version":"weft.native-privileges/0.1","complete":false,"unresolved":["native-function-and-operator-overload-closure"],"semanticFields":semantic_fields,"functions":l.used_functions.borrow().iter().collect::<Vec<_>>(),"operators":l.used_operators.borrow().iter().collect::<Vec<_>>(),"tables":selected_columns.iter().map(|(table,columns)|json!({"schema":r.binding.schema,"native":table,"privilege":"SELECT","columns":columns,"tablePrivilegeRequired":true,"columnPrivilegesSufficient":false,"reason":"LOCK TABLE ACCESS SHARE"})).collect::<Vec<_>>(),"indexObjects":l.term_indexes.values().map(|i|json!({"native":i["nativeBinding"]["native"],"usage":"native-term-admission"})).collect::<Vec<_>>()});
-    let mut result = json!({"version":if bounded{"weft.raw-read/0.1"}else{"weft.search-input/0.1"},"status":"compiled","target":r.target,"sql":sql,"parameters":r.parameters,"parameterOrder":l.slots,"outputs":outputs,"obligations":obligations,"binding":r.binding,"sourceSql":r.sql,"lockSql":lock_sql,"cursorParameters":cursor_parameters,"cursorOutputs":cursor_outputs,"cursorOrdering":cursor_ordering,"referencedTables":referenced_tables});
+    let mut result = json!({"version":if bounded{"weft.raw-read/0.1"}else{"weft.search-input/0.1"},"status":"compiled","target":r.target,"sql":sql,"parameters":r.parameters,"parameterOrder":l.slots,"outputs":outputs,"obligations":obligations,"binding":sealed.then_some(&r.binding),"sourceSql":r.sql,"lockSql":lock_sql,"cursorParameters":cursor_parameters,"cursorOutputs":cursor_outputs,"cursorOrdering":cursor_ordering,"referencedTables":referenced_tables});
     result["privilegeInventory"]=privilege_inventory;
     if admitted.native_lifecycle().is_some(){result["version"]=json!("weft.table-read/0.1");}
     // Related target fragments may contain source slots not merged until the
     // final composition. Only seal DBAPI transport once that inventory is final.
     if additional_predicate.is_none() { crate::dbapi::attach(&mut result)?; }
     crate::native_catalog_fence::seal_version(&mut result)?;
-    let digest = weft_core::json::sha256(result.to_string().as_bytes());
-    result["structuralDigest"] = json!(digest);
+    if sealed {
+        let digest = weft_core::json::sha256(result.to_string().as_bytes());
+        result["structuralDigest"] = json!(digest);
+    }
     Ok(result)
 }
 pub fn compile_json(raw: &str) -> String {

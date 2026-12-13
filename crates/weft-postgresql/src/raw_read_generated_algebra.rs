@@ -8,7 +8,7 @@ use sqlparser::{
     parser::Parser,
 };
 use std::collections::BTreeMap;
-use weft_core::raw_read::{Binding, Parameter};
+use weft_core::raw_read::{Binding, GeneratedReadSource, Parameter};
 type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Clone, Deserialize)]
@@ -63,18 +63,12 @@ fn parse_compiled(sql: &str) -> Result<(Vec<String>, String, Vec<String>)> {
 }
 fn compile_sql(
     target: &str,
-    binding: &Binding,
+    source: &GeneratedReadSource,
     sql: String,
     parameters: Vec<Parameter>,
 ) -> Result<Value> {
-    let admitted = weft_core::raw_read::admit_generated_read(
-        target.to_owned(),
-        binding.clone(),
-        sql,
-        parameters,
-        1000,
-    )?;
-    super::lower(&admitted)
+    let admitted = source.admit(target.to_owned(), sql, parameters, 1000)?;
+    super::lower_unsealed(&admitted)
 }
 fn dbapi_sql_with_order(sql: &str, parameter_order: &[&str]) -> Result<(String, Vec<String>)> {
     let mut transport = json!({"sql":sql,"parameterOrder":parameter_order});
@@ -197,16 +191,11 @@ fn build(request: Request, binding_digest: String) -> Result<Value> {
     {
         return Err("generated read algebra requires exact native lifecycle module binding");
     }
-    let binding = request.binding;
+    let source = GeneratedReadSource::new(request.binding);
+    let binding = source.binding();
     let model_sha = binding.model_sha256.clone();
     let source_sql = "SELECT 1".to_owned();
-    let admitted = weft_core::raw_read::admit_generated_read(
-        request.target.clone(),
-        binding.clone(),
-        source_sql,
-        vec![],
-        1000,
-    )?;
+    let admitted = source.admit(request.target.clone(), source_sql, vec![], 1000)?;
     let document = admitted.original_document();
     let modules = document["modules"]
         .as_array()
@@ -277,7 +266,7 @@ fn build(request: Request, binding_digest: String) -> Result<Value> {
             .collect::<Vec<_>>()
             .join(", ");
         let sql = format!("SELECT {projection_sql} FROM {relation} AS \"r\"");
-        let compiled = compile_sql(&request.target, &binding, sql, vec![])?;
+        let compiled = compile_sql(&request.target, &source, sql, vec![])?;
         if compiled["status"] != "compiled" {
             return Err("generated root field admission blocked");
         }
@@ -307,7 +296,7 @@ fn build(request: Request, binding_digest: String) -> Result<Value> {
             by_logical.insert(column.logical.clone(), field_id.clone());
             for direction in ["asc", "desc"] {
                 let ordering = format!("SELECT \"r\".\"{}\" AS \"__weft_order\" FROM {relation} AS \"r\" ORDER BY \"r\".\"{}\" {} NULLS LAST", column.logical.replace('"', "\"\""), column.logical.replace('"', "\"\""), direction.to_ascii_uppercase());
-                let order_compiled = compile_sql(&request.target, &binding, ordering, vec![])?;
+                let order_compiled = compile_sql(&request.target, &source, ordering, vec![])?;
                 if order_compiled["status"] != "compiled" {
                     continue;
                 }
@@ -346,7 +335,7 @@ fn build(request: Request, binding_digest: String) -> Result<Value> {
                     };
                     let predicate_sql = format!("SELECT \"r\".\"{}\" AS \"__weft_predicate\" FROM {relation} AS \"r\" WHERE \"r\".\"{}\" {token} :__weft_generated_value", column.logical.replace('"', "\"\""), column.logical.replace('"', "\"\""));
                     let predicate_compiled =
-                        compile_sql(&request.target, &binding, predicate_sql, vec![parameter])?;
+                        compile_sql(&request.target, &source, predicate_sql, vec![parameter])?;
                     if predicate_compiled["status"] != "compiled" {
                         continue;
                     }
@@ -382,7 +371,7 @@ fn build(request: Request, binding_digest: String) -> Result<Value> {
                     "IS NOT NULL"
                 };
                 let null_sql = format!("SELECT \"r\".\"{}\" AS \"__weft_null\" FROM {relation} AS \"r\" WHERE \"r\".\"{}\" {suffix}", column.logical.replace('"', "\"\""), column.logical.replace('"', "\"\""));
-                let null_compiled = compile_sql(&request.target, &binding, null_sql, vec![])?;
+                let null_compiled = compile_sql(&request.target, &source, null_sql, vec![])?;
                 if null_compiled["status"] != "compiled" {
                     continue;
                 }
@@ -457,7 +446,7 @@ fn build(request: Request, binding_digest: String) -> Result<Value> {
 
 fn scalar_terminal(
     target: &str,
-    binding: &Binding,
+    source: &GeneratedReadSource,
     relation: &str,
     expression: &str,
     alias: &str,
@@ -470,7 +459,7 @@ fn scalar_terminal(
     let sql = format!(
         "SELECT {expression} AS \"{alias}\" FROM {relation} AS \"r\""
     );
-    let compiled = compile_sql(target, binding, sql, vec![])?;
+    let compiled = compile_sql(target, source, sql, vec![])?;
     if compiled["status"] != "compiled" {
         return Err("generated scalar terminal admission blocked");
     }
@@ -517,13 +506,8 @@ fn build_v2(request: Request, binding_digest: String) -> Result<Value> {
     let mut internal = request.clone();
     internal.version = "weft.generated-read-algebra-request/1".into();
     let mut output = build(internal, binding_digest)?;
-    let admitted = weft_core::raw_read::admit_generated_read(
-        request.target.clone(),
-        request.binding.clone(),
-        "SELECT 1".to_owned(),
-        vec![],
-        1000,
-    )?;
+    let source = GeneratedReadSource::new(request.binding.clone());
+    let admitted = source.admit(request.target.clone(), "SELECT 1".to_owned(), vec![], 1000)?;
     let document = admitted.original_document();
     let roots = output["roots"]
         .as_object_mut()
@@ -616,7 +600,7 @@ fn build_v2(request: Request, binding_digest: String) -> Result<Value> {
             .ok_or("generated read v2 original primary Key ID absent")?;
         let count = scalar_terminal(
             &request.target,
-            &request.binding,
+            &source,
             &relation,
             "COUNT(*)",
             "__weft_count",
@@ -628,7 +612,7 @@ fn build_v2(request: Request, binding_digest: String) -> Result<Value> {
         )?;
         let exists = scalar_terminal(
             &request.target,
-            &request.binding,
+            &source,
             &relation,
             "TRUE",
             "__weft_exists",
