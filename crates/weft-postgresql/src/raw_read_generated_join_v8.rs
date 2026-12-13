@@ -195,6 +195,11 @@ fn verify_source3(request: &RequestV8) -> Result<()> {
         }
     }
     for table in &request.binding.tables {
+        if table.logical.len() != 2 {
+            return Err(
+                "generated read v8 binding table logical path must name a module and a record",
+            );
+        }
         let matches = catalog["tables"]
             .as_array()
             .unwrap()
@@ -1371,6 +1376,18 @@ mod tests {
         assert!(issue(&changed).is_err());
         let mut changed = original;
         changed["binding"]["relationships"][0]["pairs"][0][0] = json!("taskOwner");
+        assert!(issue(&changed).is_err());
+    }
+
+    #[test]
+    fn v8_refuses_binding_table_with_incomplete_logical_path() {
+        let mut changed = request();
+        let logical = changed["binding"]["tables"][0]["logical"]
+            .as_array_mut()
+            .unwrap();
+        assert_eq!(logical.len(), 2);
+        logical.pop();
+        assert_eq!(logical.len(), 1);
         assert!(issue(&changed).is_err());
     }
 }
