@@ -2109,7 +2109,11 @@
             "fn:admit_finite_current_sum_json",
             "fn:admit_finite_current_avg_json",
             "fn:authored_temporal_meaning",
-            "fn:admit_generated_read"
+            "fn:admit_generated_read",
+            "struct:GeneratedReadSource",
+            "fn:new",
+            "fn:binding",
+            "fn:admit"
           ],
           "pathReferences": []
         },

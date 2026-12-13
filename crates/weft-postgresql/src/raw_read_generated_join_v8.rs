@@ -15,6 +15,15 @@ struct RequestV8 {
     binding: Binding,
     module: String,
     native_source3: Value,
+    #[serde(skip)]
+    document: std::cell::OnceCell<Option<Value>>,
+}
+impl RequestV8 {
+    /// The request's model, parsed on first use. Each caller keeps its own
+    /// refusal; the request is not changed after it is deserialized.
+    fn original_model(&self, error: &'static str) -> Result<&Value> {
+        self.document.get_or_init(|| serde_json::from_str(&self.binding.model_json).ok()).as_ref().ok_or(error)
+    }
 }
 
 fn obj<'a>(
@@ -219,8 +228,7 @@ fn verify_source3(request: &RequestV8) -> Result<()> {
 }
 
 fn source_field_for(request: &RequestV8, table: &Table, logical: &str) -> Result<Value> {
-    let document: Value = serde_json::from_str(&request.binding.model_json)
-        .map_err(|_| "generated read v8 original UMF JSON invalid")?;
+    let document = request.original_model("generated read v8 original UMF JSON invalid")?;
     let module = document["modules"]
         .as_array()
         .and_then(|items| items.iter().find(|item| item["id"] == table.logical[0]))
@@ -266,9 +274,8 @@ fn issue_output_value_codec(
     source_ref: &Value,
     output: &Value,
 ) -> Result<Value> {
-    let model: Value = serde_json::from_str(&request.binding.model_json)
-        .map_err(|_| "generated join original model JSON invalid")?;
-    if let Ok(mut codec) = weft_core::table_query::generated_codec_for_member(&model, source_ref) {
+    let model = request.original_model("generated join original model JSON invalid")?;
+    if let Ok(mut codec) = weft_core::table_query::generated_codec_for_member(model, source_ref) {
         let steps = codec["steps"]
             .as_array_mut()
             .ok_or("generated join output codec steps absent")?;
@@ -675,8 +682,7 @@ fn eligible_descriptor(
     {
         return Err("generated join verified native Key/Foreign Key witness differs");
     }
-    let model: Value = serde_json::from_str(&request.binding.model_json)
-        .map_err(|_| "generated join original model JSON invalid")?;
+    let model = request.original_model("generated join original model JSON invalid")?;
     let source_module = model["modules"]
         .as_array()
         .and_then(|items| items.iter().find(|item| item["id"] == source.0))
@@ -952,8 +958,7 @@ fn build_v8(request: RequestV8, binding_digest: String) -> Result<Value> {
         module: request.module.clone(),
     };
     let mut output = super::build_v7_query_names(base_request, binding_digest)?;
-    let source_document: Value = serde_json::from_str(&request.binding.model_json)
-        .map_err(|_| "generated read v8 source model JSON invalid")?;
+    let source_document = request.original_model("generated read v8 source model JSON invalid")?;
     let module = source_document["modules"]
         .as_array()
         .and_then(|items| items.iter().find(|item| item["id"] == request.module))

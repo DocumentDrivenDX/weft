@@ -574,7 +574,7 @@ fn prepare_native_document_with_module020(
 pub struct AdmittedRead {
     request: Request,
     query: Query,
-    model: AdmittedModel,
+    model: std::sync::Arc<AdmittedModel>,
 }
 impl AdmittedRead {
     pub fn native_lifecycle(&self) -> Option<&crate::table_lifecycle::AdmittedLifecycle> {
@@ -881,7 +881,7 @@ fn admit_json_mode(raw: &str, admission: FiniteCurrentAdmission) -> Result<Admit
     Ok(AdmittedRead {
         request,
         query: *query,
-        model,
+        model: std::sync::Arc::new(model),
     })
 }
 
@@ -1248,9 +1248,7 @@ fn exact_object_keys(value: &Json, required: &[&str], optional: &[&str]) -> bool
     })
 }
 
-/// Build-only admission for SQL fragments produced by the PostgreSQL
-/// generated-read issuer. It validates the full original table-operation
-/// source in seed mode and accepts no caller-supplied SQL at the public seam.
+/// Admit a binding for a single generated-read statement.
 pub fn admit_generated_read(
     target: String,
     binding: Binding,
@@ -1258,31 +1256,65 @@ pub fn admit_generated_read(
     parameters: Vec<Parameter>,
     row_cap: u16,
 ) -> Result<AdmittedRead> {
-    if !matches!(target.as_str(), "postgresql18" | "lakebase18")
-        || !(1..=1000).contains(&row_cap)
-        || sql.len() > 65536
-        || parameters.len() > 1
-    { return Err("generated read request outside issuer profile"); }
-    let model = prepare_seed_model(&binding)?;
-    let mut statements = Parser::parse_sql(&PostgreSqlDialect {}, &sql)
-        .map_err(|_| "generated read SQL parse refused")?;
-    if statements.len() != 1 { return Err("generated read needs one SELECT"); }
-    let Statement::Query(query) = statements.remove(0) else { return Err("generated read needs one SELECT"); };
-    let request = Request {
-        version: "weft.raw-read/0.1".into(),
-        temporal_profile: None,
-        target,
-        sql,
-        binding,
-        parameters,
-        row_cap,
-        verification_profile: Some("table-lifecycle/0.1".into()),
-        snapshots: None,
-        keyset: false,
-        stream_page_size: false,
-        snapshot: false,
-    };
-    Ok(AdmittedRead { request, query: *query, model })
+    GeneratedReadSource::new(binding).admit(target, sql, parameters, row_cap)
+}
+
+/// One binding for the generated-read issuer, admitted on first use and lent to
+/// every statement compiled against it. It owns the binding, so the admitted
+/// model cannot differ from the bytes it came from.
+pub struct GeneratedReadSource {
+    binding: Binding,
+    model: std::cell::OnceCell<std::sync::Arc<AdmittedModel>>,
+}
+impl GeneratedReadSource {
+    pub fn new(binding: Binding) -> Self {
+        Self { binding, model: std::cell::OnceCell::new() }
+    }
+    pub fn binding(&self) -> &Binding {
+        &self.binding
+    }
+    /// Build-only admission for SQL fragments produced by the PostgreSQL
+    /// generated-read issuer. It validates the full original table-operation
+    /// source in seed mode and accepts no caller-supplied SQL at the public seam.
+    pub fn admit(
+        &self,
+        target: String,
+        sql: String,
+        parameters: Vec<Parameter>,
+        row_cap: u16,
+    ) -> Result<AdmittedRead> {
+        if !matches!(target.as_str(), "postgresql18" | "lakebase18")
+            || !(1..=1000).contains(&row_cap)
+            || sql.len() > 65536
+            || parameters.len() > 1
+        { return Err("generated read request outside issuer profile"); }
+        let model = match self.model.get() {
+            Some(model) => std::sync::Arc::clone(model),
+            None => {
+                let model = std::sync::Arc::new(prepare_seed_model(&self.binding)?);
+                std::sync::Arc::clone(self.model.get_or_init(|| model))
+            }
+        };
+        let mut statements = Parser::parse_sql(&PostgreSqlDialect {}, &sql)
+            .map_err(|_| "generated read SQL parse refused")?;
+        if statements.len() != 1 { return Err("generated read needs one SELECT"); }
+        let Statement::Query(query) = statements.remove(0) else { return Err("generated read needs one SELECT"); };
+        let request = Request {
+            version: "weft.raw-read/0.1".into(),
+            temporal_profile: None,
+            target,
+            sql,
+            binding: self.binding.clone(),
+            parameters,
+            row_cap,
+            verification_profile: Some("table-lifecycle/0.1".into()),
+            snapshots: None,
+            keyset: false,
+            stream_page_size: false,
+            snapshot: false,
+        };
+        Ok(AdmittedRead { request, query: *query, model })
+    }
 }
 
 #[cfg(test)]
