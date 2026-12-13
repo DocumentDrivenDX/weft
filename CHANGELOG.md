@@ -7,6 +7,10 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 - The browser wrapper exports `createMutationCompiler`, so pages can compile
   bulk UPDATE plans with the shared Rust compiler. A scheduled Chromium check
   compares its responses with the Python wheel's.
+- Compiling large generated reads takes much less processor time: Weft reads
+  the model once per request instead of once per statement. Output is the same.
+- A generated read `/8` request whose table has an incomplete logical path is
+  refused. Before, it crashed the compiler.
 
 ## 0.4.60 - 2026-12-12
 
