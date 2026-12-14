@@ -95,7 +95,7 @@ store operations (§14).
 
 | Operation | Accepts |
 |---|---|
-| `graph.changes`, `graph.reset_positions` and `graph.replace` | `truss-host/0.3` |
+| `graph.changes`, `graph.reset_positions`, `graph.replace` and `graph.apply_batch` | `truss-host/0.3` |
 | The seven graph operations of §1 | `truss-host/0.2`, `truss-host/0.3` |
 | `installation.inspect` | `truss-host/0.1`, `truss-host/0.2`, `truss-host/0.3` |
 
@@ -113,9 +113,9 @@ Per-operation byte bounds replace the single 1 MiB bound:
 
 | Item | Bound | On excess |
 |---|---|---|
-| Request (`compile`) | 8 MiB (`graph.apply`, `graph.closure.inspect`), 1 MiB (others; §14.1 for `graph.replace`) | `refused` / `invalid_request` |
+| Request (`compile`) | 8 MiB (`graph.apply`, `graph.closure.inspect`), 1 MiB (others, with copy writer bounds in §14.1 and §14.4) | `refused` / `invalid_request` (copy writer exceptions in §14.1 and §14.4) |
 | Program passed to `check` | 64 MiB | `error` / `execution_obligation` |
-| Results passed to `check` | 48 MiB | `error` / `execution_obligation` |
+| Results passed to `check` | 48 MiB (96 KiB for `graph.apply_batch`) | `error` / `execution_obligation` |
 | Program produced by `check` | 64 MiB | `refused` / `invalid`, detail message `resource` |
 | Statements per round | 256 | (planner never exceeds it) |
 
@@ -1303,6 +1303,7 @@ owns the transaction. This section adds only the Weft side.
 | Wire `operation` | Weft functions | Routine |
 |---|---|---|
 | `graph.replace` | `compile_truss_graph_replace_json`, `check_truss_graph_replace_json` | `truss.person_graph_replace` |
+| `graph.apply_batch` | `compile_truss_graph_apply_batch_json`, `check_truss_graph_apply_batch_json` | `truss.person_graph_apply_batch` |
 | `graph.changes` | `compile_truss_graph_changes_json`, `check_truss_graph_changes_row_json`, `check_truss_graph_changes_json` | `truss.person_graph_changes` |
 | `graph.reset_positions` | `compile_truss_graph_reset_positions_json`, `check_truss_graph_reset_positions_json` | `truss.person_graph_reset_positions` |
 
@@ -1315,16 +1316,17 @@ Common rules:
   an obligation that it does not know before it runs anything (Truss CONTRACT-015).
 - Types, keys, cells and items have the shape of Truss CONTRACT-016 "One item",
   in both directions, not the shapes of §3.2. Cells are closed as in §3.1.
-- Native errors of the call, for all three: `P1403` → `refused` /
+- Native errors of the call: `P1403` → `refused` /
   `authorization_denied`; `55P03` → `refused` / `busy`, both with
   `detail.message` = the SQLSTATE; any other → `error` / `native` with its
   SQLSTATE and the message `Truss graph replace failed`,
-  `Truss graph changes failed` or `Truss graph reset failed`.
+  `Truss graph changes failed`, `Truss graph reset failed` or
+  `Truss graph apply batch failed`.
 - A refusal that Truss returns as JSON becomes `refused` with its `reason` as
   `code` and its other members, unchanged, as `detail`. So `start_over` has
   `"detail":{"detail":"epoch"}`. An unknown reason, or a shape that Truss does
   not define, is `error` / `execution_obligation`.
-- **`checked_savepoint`** replaces `operation_savepoint` in these three operations
+- **`checked_savepoint`** replaces `operation_savepoint` in these copy operations
   and in §15. The host opens the savepoint after `setup` and keeps it open through the
   last check. When the outcome is `ok`, it releases the savepoint and then reports
   `ok`. In every other case it rolls back to it and then releases it: any `refused`,
@@ -1516,7 +1518,45 @@ Params `[rel, dig]`. The result `{"outcome":"reset"}` gives the value
 `{"kind":"reset"}`. The reset counts only once the caller's transaction has
 committed.
 
-#### 14.4 Transcripts
+#### 14.4 `graph.apply_batch`
+
+Input has exactly `release`, `putNodes`, `putLinks`, `deleteNodes` and
+`deleteLinks`. All four arrays are required and at least one contains an entry.
+Puts use the node and link shapes in §14.1. Deletes use only `type` and `key`.
+Weft checks the closed shapes and exact cells, rejects duplicate JSON members,
+bare numbers and U+0000, and preserves list order and authored cell text.
+Truss checks catalog validity and the final graph.
+
+Weft constructs canonical JSON from the four arrays and
+`"interfaceVersion":"truss-graph-apply-batch/0.1.0"`. It returns `too_large`
+above 2,048 entries or 2,097,152 UTF-8 bytes of canonical batch JSON. The
+request envelope also returns `too_large` before parsing above 5,657,944 bytes
+(twice the batch limit, a base64-encoded 1 MiB manifest and 64 KiB for the
+envelope, as in §14.1). For these compile refusals the detail is
+`{"diagnostics":[],"truncated":false}`. Invalid input shape is `invalid_request`.
+
+The program holds the batch once, in the call's parameters
+`[base64(original_batch), rel, dig]`.
+
+```sql
+SELECT pg_catalog.encode(truss.person_graph_apply_batch(pg_catalog.decode($1::pg_catalog.text,'base64'),$2::pg_catalog.text,$3::pg_catalog.text),'base64')
+```
+
+The decoded result is at most 64 KiB. An `applied` result gives
+`{"kind":"applied","created":D,"changed":D,"deleted":D,"unchanged":D}` with
+canonical nonnegative decimal counts. The caller owns commit.
+
+Truss's JSON refusal reasons are `too_large`, `busy`, `second_write`,
+`invalid`, `duplicate`, `missing_end`, `has_edges`, `multiplicity` and
+`work_limit`. Weft preserves `diagnostics` and the boolean `truncated` in
+`detail`. Diagnostics list at most 100 entries in request array and index
+order. Each entry names its `array` and numeric zero-based `index`.
+`invalid` and `missing_end` carry up to five field names in byte order.
+`multiplicity` carries `side` (`source` or `target`) and the qualified
+`relationship` triple. Truss can omit field lists or relationship names
+when truncating the response.
+
+#### 14.5 Transcripts
 
 `<…>` stands for text that is left out; `REL` is the `release` object, `rel` and
 `dig` its id and digest, `SETUP` is the `setup` member of §2.9, and each program also
@@ -1616,13 +1656,13 @@ the final check returns:
 {"outcome":"ok","value":{"kind":"reset"}}
 ```
 
-**An older host.** The request of any of the three with `truss-host/0.2`:
+**An older host.** Any copy-store operation requested with `truss-host/0.2`:
 
 ```json
 {"outcome":"refused","code":"unsupported_protocol","detail":{"message":"Unsupported truss-host protocol"}}
 ```
 
-#### 14.5 Not covered
+#### 14.6 Not covered
 
 - For 16 MiB sets, measured WebAssembly linear memory ranged from about
   180 to 422 MiB at compile. The large-value fixture used about 216 MiB at

@@ -30,6 +30,7 @@ pub mod install;
 pub mod accept;
 pub mod grant;
 pub mod apply;
+pub mod apply_batch;
 #[cfg(test)]
 mod apply_tests;
 pub mod catalog;
@@ -159,5 +160,12 @@ pub const PAIRS: &[Pair] = &[
         check_name: "check_truss_graph_replace_json",
         compile: replace::compile_json,
         check: replace::check_json,
+    },
+    Pair {
+        operation: apply_batch::OPERATION,
+        compile_name: "compile_truss_graph_apply_batch_json",
+        check_name: "check_truss_graph_apply_batch_json",
+        compile: apply_batch::compile_json,
+        check: apply_batch::check_json,
     },
 ];

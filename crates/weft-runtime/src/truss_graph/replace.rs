@@ -29,7 +29,7 @@ pub(super) fn too_large() -> Value {
            "detail":{"total":"0","scopes":[],"nodes":[],"links":[]}})
 }
 
-fn has_nul(value: &Value) -> bool {
+pub(super) fn has_nul(value: &Value) -> bool {
     match value {
         Value::String(text) => text.contains('\0'),
         Value::Array(items) => items.iter().any(has_nul),
@@ -46,11 +46,11 @@ fn strings(value: &Value) -> bool {
         .is_some_and(|items| items.iter().all(Value::is_string))
 }
 
-fn reference(object: &Map<String, Value>, link: bool) -> bool {
+pub(super) fn reference(object: &Map<String, Value>, link: bool) -> bool {
     type_and_key(object) && (!link || object["key"].as_array().is_some_and(|key| key.len() == 1))
 }
 
-fn item(value: &Value, link: bool) -> bool {
+pub(super) fn item(value: &Value, link: bool) -> bool {
     let members = if link {
         &["type", "key", "values", "source", "target"][..]
     } else {

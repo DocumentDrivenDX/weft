@@ -11,7 +11,7 @@
 
 use super::admin;
 use super::statement::Statement;
-use super::{closure, copy, replace, release::Release};
+use super::{apply_batch, closure, copy, release::Release, replace};
 pub use crate::truss_host::PROTOCOL;
 use crate::truss_host::{verify_digest, PROTOCOL_V2};
 use serde_json::{json, Map, Value};
@@ -263,7 +263,14 @@ enum Advance {
 
 fn accepts_protocol(operation: &str, protocol: Option<&str>) -> bool {
     protocol == Some(PROTOCOL)
-        || (protocol == Some(PROTOCOL_V2) && !admin::operation(operation) && !matches!(operation, copy::CHANGES | copy::RESET | replace::OPERATION))
+        || (protocol == Some(PROTOCOL_V2) && !admin::operation(operation) && !copy_operation(operation))
+}
+
+fn copy_operation(operation: &str) -> bool {
+    matches!(
+        operation,
+        copy::CHANGES | copy::RESET | replace::OPERATION | apply_batch::OPERATION
+    )
 }
 
 fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> Advance {
@@ -303,7 +310,7 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
             }
         }
     }
-    if spec.operation == replace::OPERATION {
+    if matches!(spec.operation, replace::OPERATION | apply_batch::OPERATION) {
         state.input = json!({});
     }
     state.pending = reads.iter().map(|read| read.key.clone()).collect();
@@ -339,7 +346,7 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
         );
         obligations.push("transaction_setup");
     }
-    if admin::operation(spec.operation) || matches!(spec.operation, copy::CHANGES | copy::RESET | replace::OPERATION) {
+    if admin::operation(spec.operation) || copy_operation(spec.operation) {
         obligations.push("checked_savepoint");
     } else {
         obligations.push("operation_savepoint");
@@ -369,8 +376,12 @@ pub fn compile(spec: &Spec, request: &str) -> String {
 
 fn compile_value(spec: &Spec, request: &str) -> Advance {
     let refuse = |code: &str, message: &str| Advance::Outcome(refused_envelope(code, message));
-    if spec.operation == replace::OPERATION && request.len() > spec.max_request_bytes {
-        return Advance::Outcome(replace::too_large());
+    if request.len() > spec.max_request_bytes {
+        match spec.operation {
+            replace::OPERATION => return Advance::Outcome(replace::too_large()),
+            apply_batch::OPERATION => return Advance::Outcome(apply_batch::too_large()),
+            _ => {}
+        }
     }
     let Ok(parsed) = weft_core::json::checked_json_bounded(
         request,

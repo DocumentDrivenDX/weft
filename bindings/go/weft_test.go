@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"os/exec"
 	"path/filepath"
@@ -193,6 +194,15 @@ func TestWasmMatchesNativeReadCheckGraphPairAndRefusals(t *testing.T) {
 	graphProgram := programFrom(t, graphCompile)
 	graphCheck := checkInput(t, string(graphProgram), `{}`)
 	add("check_truss_object_read_by_key_json", graphCheck)
+
+	batch := request("truss-host/0.3", "graph.apply_batch",
+		`{"release":`+release+`,"putNodes":[],"putLinks":[],"deleteNodes":[{"type":["doc","mod","record"],"key":[{"kind":"string","text":"clé"}]}],"deleteLinks":[]}`)
+	batchProgram := programFrom(t, add("compile_truss_graph_apply_batch_json", batch))
+	applied := base64.StdEncoding.EncodeToString([]byte(`{"outcome":"applied","created":"0","changed":"0","deleted":"1","unchanged":"0"}`))
+	batchCheck := checkInput(t, string(batchProgram), `{"statements":[{"rows":[["`+applied+`"]]}]}`)
+	if out := add("check_truss_graph_apply_batch_json", batchCheck); !strings.Contains(out, `"outcome":"ok"`) {
+		t.Fatalf("expected applied batch, got %s", out)
+	}
 
 	refused := request("truss-host/0.1", "object.read_by_key",
 		`{"release":`+release+`,"type":{"document_id":"doc","module_id":"mod","record_id":"record"},"key":[{"kind":"string","text":"k"}]}`)

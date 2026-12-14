@@ -5518,6 +5518,16 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-runtime/src/truss_graph/apply_batch.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "fn:compile_json",
+            "fn:check_json"
+          ],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-runtime/src/truss_graph/apply_tests.rs",
           "publicDeclarations": [],
           "pathReferences": []
@@ -5763,6 +5773,7 @@
             "mod:accept",
             "mod:grant",
             "mod:apply",
+            "mod:apply_batch",
             "mod:catalog",
             "mod:closure",
             "mod:copy",
@@ -6395,6 +6406,8 @@
             "fn:check_truss_graph_reset_positions_json",
             "fn:compile_truss_graph_replace_json",
             "fn:check_truss_graph_replace_json",
+            "fn:compile_truss_graph_apply_batch_json",
+            "fn:check_truss_graph_apply_batch_json",
             "fn:compile_truss_installation_install_json",
             "fn:check_truss_installation_install_json",
             "fn:compile_truss_catalog_accept_json",
