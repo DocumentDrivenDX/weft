@@ -55,6 +55,8 @@ pub const OPERATIONS: &[&str] = &[
     "check_truss_graph_reset_positions_json",
     "compile_truss_graph_replace_json",
     "check_truss_graph_replace_json",
+    "compile_truss_graph_apply_batch_json",
+    "check_truss_graph_apply_batch_json",
 ];
 
 /// All protocol revisions are accepted for `installation.inspect`.

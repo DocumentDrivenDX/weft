@@ -397,6 +397,16 @@ pub fn check_truss_graph_replace_json(program: &str, results: &str) -> String {
     weft_runtime::truss_graph::replace::check_json(program, results)
 }
 
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_graph_apply_batch_json(request: &str) -> String {
+    weft_runtime::truss_graph::apply_batch::compile_json(request)
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_graph_apply_batch_json(program: &str, results: &str) -> String {
+    weft_runtime::truss_graph::apply_batch::check_json(program, results)
+}
+
 #[cfg(feature = "truss-admin")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_truss_installation_install_json(request: &str) -> String {

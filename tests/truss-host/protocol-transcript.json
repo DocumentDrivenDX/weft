@@ -660,6 +660,40 @@
       "expectedCode": "unsupported_protocol"
     },
     {
+      "id": "graph.apply_batch-v03-program",
+      "name": "compile_truss_graph_apply_batch_json",
+      "input": {
+        "protocol": "truss-host/0.3",
+        "operation": "graph.apply_batch",
+        "input": {
+          "release": {"manifest_base64": "eyJyZWxlYXNlSWQiOiJleGFtcGxlIn0="},
+          "putNodes": [],
+          "putLinks": [],
+          "deleteNodes": [{
+            "type": ["docs", "docs", "Document"],
+            "key": [{"kind": "string", "text": "a.md"}]
+          }],
+          "deleteLinks": []
+        }
+      },
+      "programProtocol": "truss-host/0.3",
+      "expectedObligations": [
+        "text_results",
+        "transaction_setup",
+        "checked_savepoint"
+      ]
+    },
+    {
+      "id": "graph.apply_batch-check-program-required",
+      "name": "check_truss_graph_apply_batch_json",
+      "input": {
+        "program": null,
+        "results": {"statements": []}
+      },
+      "expectedOutcome": "error",
+      "expectedClass": "execution_obligation"
+    },
+    {
       "id": "installation.install-v02-refusal",
       "name": "compile_truss_installation_install_json",
       "input": {

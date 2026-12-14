@@ -107,4 +107,17 @@ assert json.loads(weft.check_truss_graph_replace_json(
 )) == {"outcome": "refused", "code": "empty",
        "detail": {"total": "0", "scopes": [], "nodes": [], "links": []}}
 
+batch = compile_copy(
+    "graph.apply_batch",
+    putNodes=[],
+    putLinks=[],
+    deleteNodes=[{"type": node["type"], "key": [{"kind": "string", "text": "a.md"}]}],
+    deleteLinks=[],
+)
+counts = {"created": "0", "changed": "0", "deleted": "1", "unchanged": "0"}
+encoded = base64.b64encode(wire({"outcome": "applied", **counts}).encode()).decode()
+assert json.loads(weft.check_truss_graph_apply_batch_json(
+    wire(batch), wire({"statements": [{"rows": [[encoded]]}]}),
+)) == {"outcome": "ok", "value": {"kind": "applied", **counts}}
+
 print(json.dumps({"protocol": weft.TRUSS_HOST_PROTOCOL, "cases": len(transcript["cases"])}))
