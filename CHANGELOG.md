@@ -4,6 +4,11 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+## 0.4.62 - 2026-12-14
+
+- Remove the macOS release smoke test; keep building the macOS wheel.
+- Version 0.4.61 was never published.
+
 ## 0.4.61 - 2026-12-14
 
 - The browser wrapper exports `createMutationCompiler`, so pages can compile
