@@ -4,6 +4,8 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+## 0.4.61 - 2026-12-14
+
 - The browser wrapper exports `createMutationCompiler`, so pages can compile
   bulk UPDATE plans with the shared Rust compiler. A scheduled Chromium check
   compares its responses with the Python wheel's.
