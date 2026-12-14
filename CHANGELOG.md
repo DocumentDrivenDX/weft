@@ -11,6 +11,9 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
   the model once per request instead of once per statement. Output is the same.
 - A generated read `/8` request whose table has an incomplete logical path is
   refused. Before, it crashed the compiler.
+- Truss hosts can compile and check `graph.apply_batch` to put or delete a
+  bounded set of nodes and links in a copy store and receive checked change
+  counts.
 
 ## 0.4.60 - 2026-12-12
 
