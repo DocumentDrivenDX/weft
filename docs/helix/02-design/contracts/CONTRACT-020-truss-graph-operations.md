@@ -1676,6 +1676,36 @@ the final check returns:
   Function Scan without a Sort, release setup without assigning a transaction ID,
   and savepoint cleanup after a rejected row in an active stream.
 
+#### 14.7 `records.read` (experimental, PostgreSQL 18)
+
+Read one page of whole stored records for the copy-store bulk-load audit. Use
+`compile_truss_records_read_json` and `check_truss_records_read_json` with
+`truss-host/0.3` and the standard release input. The optional `limit` is a
+canonical decimal string from `"1"` through `"1024"` and defaults to `"128"`.
+Omit `continuation` or pass null to begin. On success, the value contains
+`records` and a `continuation`. Pass the returned token unchanged to continue.
+A null response token marks the last page. The byte budget can shorten a page
+before the row limit is reached.
+
+The host holds a single read-only REPEATABLE READ or SERIALIZABLE transaction
+for the entire scan and supplies a role with access to the underlying copy-store
+tables and full row visibility. A continuation is bound to its originating
+transaction and release. Start over on `snapshot_changed`.
+`unsupported_profile` means the transaction or row visibility does not meet
+the requirements, and `record_too_large` means one record exceeds the page
+budget. The SQL cell is bounded to 8 MiB including its envelope.
+
+Records advance in copy-item primary-key order: kind under the C collation,
+integer type ID and binary key SHA-256. A record contains `kind`, decimal-string
+`typeId`, lowercase-hex `itemKey` and `bucketKey`, stored `props` and `item`
+as text, and lowercase-hex `sourceKey` and `targetKey` for links (empty strings
+for nodes). Each record must have one matching object and one bucket for that
+object's type. Links also require one edge and one live node item per typed
+endpoint. Missing or ambiguous companions terminate the page with an execution
+obligation error. Run Truss's structural audit for rows without a copy item and
+other storage invariants. UMF value and key verification belongs to the audit
+check step.
+
 ### 16. Browser copy (experimental, PGlite 0.5.10)
 
 A dedicated local database holds one read-only replica. The page owns storage,

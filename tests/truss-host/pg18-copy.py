@@ -303,6 +303,100 @@ def setup_without_transaction_id(connection):
         assert one(connection, "SELECT pg_current_xact_id_if_assigned() IS NULL")
 
 
+
+def records_read_checks(connection):
+    def read(**fields):
+        program = json.loads(truss_host.weft.compile_truss_records_read_json(
+            json.dumps(request("records.read", **fields)),
+        ))["program"]
+        execute_statement(connection, program["setup"])
+        rows = [[execute_statement(connection, program["statements"][0])]]
+        return json.loads(truss_host.weft.check_truss_records_read_json(
+            json.dumps(program), json.dumps({"statements": [{"rows": rows}]}),
+        ))
+
+    def snapshot():
+        connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+
+    with connection.transaction():
+        connection.execute("""
+            CREATE SCHEMA truss;
+            CREATE TABLE truss.graph_copy_item (
+                kind text, type_id integer, key_bytes bytea,
+                key_sha256 bytea GENERATED ALWAYS AS (sha256(key_bytes)) STORED,
+                live boolean NOT NULL DEFAULT true, object_id bigint, edge_id bigint, item text,
+                PRIMARY KEY (kind, type_id, key_sha256)
+            );
+            CREATE TABLE truss.object (
+                id bigint, type_id integer, props jsonb, PRIMARY KEY (id, type_id)
+            );
+            CREATE TABLE truss.object_key_bucket (
+                object_id bigint, type_id integer, key_num integer, key_bytes bytea,
+                UNIQUE (object_id, type_id, key_num)
+            );
+            CREATE TABLE truss.edge (
+                id bigint PRIMARY KEY, rel_type_id integer,
+                source_id bigint, source_type integer, target_id bigint, target_type integer
+            );
+        """)
+    try:
+        assert read()["code"] == "unsupported_profile"
+        with connection.transaction():
+            snapshot()
+            assert read()["value"] == {"records": [], "continuation": None}
+
+        connection.execute("""
+            INSERT INTO truss.object VALUES (1, 7, '{}'), (2, 7, '{}'), (3, 8, '{}');
+            INSERT INTO truss.object_key_bucket VALUES
+                (1, 7, 1, decode('61', 'hex')), (2, 7, 1, decode('62', 'hex')), (3, 8, 1, decode('63', 'hex'));
+            INSERT INTO truss.edge VALUES (10, 9, 1, 7, 2, 7);
+            INSERT INTO truss.graph_copy_item (kind, type_id, key_bytes, object_id, edge_id, item) VALUES
+                ('node', 7, decode('61', 'hex'), 1, NULL, '{}'),
+                ('node', 7, decode('62', 'hex'), 2, NULL, '{}'),
+                ('link', 9, decode('63', 'hex'), 3, 10, '{}');
+        """)
+        with connection.transaction():
+            snapshot()
+            first = read(limit="1")["value"]
+            assert first["records"] == [{
+                "kind": "link", "typeId": "9", "itemKey": "63", "props": "{}", "item": "{}",
+                "bucketKey": "63", "sourceKey": "61", "targetKey": "62",
+            }]
+            second = read(limit="1", continuation=first["continuation"])["value"]
+            third = read(limit="1", continuation=second["continuation"])["value"]
+            assert [page["records"][0]["itemKey"] for page in [second, third]] == ["62", "61"]
+            assert third["continuation"] is None
+
+        with connection.transaction():
+            snapshot()
+            assert read(continuation=first["continuation"])["code"] == "snapshot_changed"
+
+        connection.execute("INSERT INTO truss.object_key_bucket VALUES (3, 8, 2, decode('64', 'hex'))")
+        with connection.transaction():
+            snapshot()
+            assert read()["class"] == "execution_obligation"
+        connection.execute("DELETE FROM truss.object_key_bucket WHERE object_id = 3")
+        with connection.transaction():
+            snapshot()
+            assert read()["class"] == "execution_obligation"
+        connection.execute("""
+            INSERT INTO truss.object_key_bucket VALUES (3, 8, 1, decode('63', 'hex'));
+            UPDATE truss.graph_copy_item SET item = repeat('x', 5 * 1024 * 1024)
+            WHERE object_id IN (2, 3);
+        """)
+        with connection.transaction():
+            snapshot()
+            bounded = read(limit="3")["value"]
+            assert len(bounded["records"]) == 1 and bounded["continuation"]
+            tail = read(limit="3", continuation=bounded["continuation"])["value"]
+            assert len(tail["records"]) == 2 and tail["continuation"] is None
+        connection.execute("UPDATE truss.graph_copy_item SET item = repeat('x', 9 * 1024 * 1024) WHERE kind = 'link'")
+        with connection.transaction():
+            snapshot()
+            assert read()["code"] == "record_too_large"
+    finally:
+        connection.execute("DROP SCHEMA truss CASCADE")
+
 dsn = os.environ.get("WEFT_NATIVE_DSN", "")
 with psycopg.connect(dsn, autocommit=True) as connection:
     assert connection.info.server_version // 10_000 == 18
@@ -357,4 +451,5 @@ with psycopg.connect(dsn, autocommit=True) as connection:
         savepoint_checks(connection)
         stream_checks(connection)
         legacy_cleanup_failure(connection)
-print("PostgreSQL 18 verified pinned definitions and restored search_path, setup and checked savepoints, and a Function Scan with no Sort")
+    records_read_checks(connection)
+print("PostgreSQL 18 verified pinned definitions and restored search_path, setup and checked savepoints, a Function Scan with no Sort, and bounded stored-record pages")
