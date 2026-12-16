@@ -21,6 +21,7 @@
 //! | `plan.rs` | planner helpers shared by operations |
 //! | `object_read.rs`, `edge_read.rs` | the key reads |
 //! | `record_read.rs` | `records.read`, the stored-record scan behind bulk-load audits |
+//! | `record_check.rs` | stored-record audit behind `records.read`; UMF-qualified re-proof, feature `truss-record-audit` |
 //! | `neighborhood.rs`, `apply.rs`, `translate.rs`, `history.rs`, `feed.rs` | the other graph operations |
 //! | `admin.rs`, `install.rs`, `accept.rs`, `grant.rs` | fresh installation and catalog administration |
 //! | `closure.rs` | `graph.closure.inspect`, the write-path closure check |
@@ -50,6 +51,8 @@ pub mod plan;
 pub mod program;
 pub mod reads;
 pub mod record_read;
+#[cfg(feature = "truss-record-audit")]
+pub mod record_check;
 pub mod release;
 pub mod replace;
 pub mod statement;

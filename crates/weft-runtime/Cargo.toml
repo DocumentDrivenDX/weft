@@ -8,6 +8,7 @@ publish.workspace=true
 [features]
 default=["truss-admin"]
 truss-admin=[]
+truss-record-audit=["dep:umf-core","dep:sha2"]
 ashlar-sdk-ordered-page-candidate=["raw-postgresql-reads","dep:weft-databricks","weft-databricks/sdk-ordered-page-candidate","weft-core/engine-ordered-page-candidate"]
 managed-delta-mutation-candidate=["dep:weft-databricks"]
 current-presence-graph-requirements-candidate=["current-presence-model-requirements-candidate","weft-core/current-presence-graph-requirements-candidate"]
@@ -47,6 +48,8 @@ weft-databricks={path="../weft-databricks",optional=true}
 weft-core={path="../weft-core"}
 weft-backend-probe={path="../../tests/register-backend/probe",optional=true}
 weft-postgresql={path="../weft-postgresql",optional=true}
+umf-core={git="https://github.com/DocumentDrivenDX/umf.git",rev="4577ea6ddf84be9c8649d428ed38216925009342",default-features=false,features=["full-core"],optional=true}
+sha2={workspace=true,optional=true}
 
 [dev-dependencies]
 serde_json.workspace=true

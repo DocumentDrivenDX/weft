@@ -5236,6 +5236,32 @@
           "path": null
         },
         {
+          "name": "sha2",
+          "kind": "normal",
+          "optional": true,
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "req": "=0.10.9",
+          "rename": null,
+          "target": null,
+          "features": [],
+          "defaultFeatures": true,
+          "path": null
+        },
+        {
+          "name": "umf-core",
+          "kind": "normal",
+          "optional": true,
+          "source": "git+https://github.com/DocumentDrivenDX/umf.git?rev=4577ea6ddf84be9c8649d428ed38216925009342",
+          "req": "*",
+          "rename": null,
+          "target": null,
+          "features": [
+            "full-core"
+          ],
+          "defaultFeatures": false,
+          "path": null
+        },
+        {
           "name": "weft-backend-probe",
           "kind": "normal",
           "optional": true,
@@ -5790,6 +5816,7 @@
             "mod:program",
             "mod:reads",
             "mod:record_read",
+            "mod:record_check",
             "mod:release",
             "mod:replace",
             "mod:statement",
@@ -5992,6 +6019,28 @@
             "enum:Mapped",
             "fn:map_native",
             "fn:native_stop"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/record_check.rs",
+          "publicDeclarations": [
+            "const:PINNED_UMF_REV",
+            "const:ENGINE_RESOURCES",
+            "const:MAX_PAGE_RECORDS",
+            "const:DIAGNOSTIC_LIMIT",
+            "struct:RecordAuditError",
+            "field:code",
+            "field:detail",
+            "struct:PageReport",
+            "field:records",
+            "field:nodes",
+            "field:links",
+            "struct:RecordAudit",
+            "fn:prepare",
+            "fn:check_page",
+            "fn:check_page_text",
+            "fn:canary_key_hex"
           ],
           "pathReferences": []
         },
