@@ -20,6 +20,7 @@
 //! | `group_result.rs` | native group result, receipt position, replay observation |
 //! | `plan.rs` | planner helpers shared by operations |
 //! | `object_read.rs`, `edge_read.rs` | the key reads |
+//! | `record_read.rs` | `records.read`, the stored-record scan behind bulk-load audits |
 //! | `neighborhood.rs`, `apply.rs`, `translate.rs`, `history.rs`, `feed.rs` | the other graph operations |
 //! | `admin.rs`, `install.rs`, `accept.rs`, `grant.rs` | fresh installation and catalog administration |
 //! | `closure.rs` | `graph.closure.inspect`, the write-path closure check |
@@ -48,6 +49,7 @@ pub mod object_read;
 pub mod plan;
 pub mod program;
 pub mod reads;
+pub mod record_read;
 pub mod release;
 pub mod replace;
 pub mod statement;
@@ -104,6 +106,13 @@ pub const PAIRS: &[Pair] = &[
         check_name: "check_truss_edge_read_by_key_json",
         compile: edge_read::compile_json,
         check: edge_read::check_json,
+    },
+    Pair {
+        operation: record_read::OPERATION,
+        compile_name: "compile_truss_records_read_json",
+        check_name: "check_truss_records_read_json",
+        compile: record_read::compile_json,
+        check: record_read::check_json,
     },
     Pair {
         operation: apply::OPERATION,

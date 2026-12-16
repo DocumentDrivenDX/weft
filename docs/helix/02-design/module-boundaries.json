@@ -5789,6 +5789,7 @@
             "mod:plan",
             "mod:program",
             "mod:reads",
+            "mod:record_read",
             "mod:release",
             "mod:replace",
             "mod:statement",
@@ -5991,6 +5992,16 @@
             "enum:Mapped",
             "fn:map_native",
             "fn:native_stop"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-runtime/src/truss_graph/record_read.rs",
+          "publicDeclarations": [
+            "const:OPERATION",
+            "const:SPEC",
+            "fn:compile_json",
+            "fn:check_json"
           ],
           "pathReferences": []
         },

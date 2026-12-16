@@ -71,6 +71,7 @@ graph_pairs!(
     (compile_truss_installation_install_json, check_truss_installation_install_json, install),
     (compile_truss_object_read_by_key_json, check_truss_object_read_by_key_json, object_read),
     (compile_truss_edge_read_by_key_json, check_truss_edge_read_by_key_json, edge_read),
+    (compile_truss_records_read_json, check_truss_records_read_json, record_read),
     (compile_truss_graph_apply_json, check_truss_graph_apply_json, apply),
     (compile_truss_feed_read_after_json, check_truss_feed_read_after_json, feed),
     (compile_truss_history_revisions_json, check_truss_history_revisions_json, history),
