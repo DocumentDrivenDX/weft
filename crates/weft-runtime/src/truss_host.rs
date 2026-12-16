@@ -38,6 +38,8 @@ pub const OPERATIONS: &[&str] = &[
     "check_truss_object_read_by_key_json",
     "compile_truss_edge_read_by_key_json",
     "check_truss_edge_read_by_key_json",
+    "compile_truss_records_read_json",
+    "check_truss_records_read_json",
     "compile_truss_edges_neighborhood_json",
     "check_truss_edges_neighborhood_json",
     "compile_truss_graph_apply_json",
