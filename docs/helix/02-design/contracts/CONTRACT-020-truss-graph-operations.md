@@ -95,7 +95,7 @@ store operations (§14).
 
 | Operation | Accepts |
 |---|---|
-| `graph.changes`, `graph.reset_positions`, `graph.replace` and `graph.apply_batch` | `truss-host/0.3` |
+| `graph.changes`, `graph.reset_positions`, `graph.replace`, `graph.apply_batch` and `records.read` | `truss-host/0.3` |
 | The seven graph operations of §1 | `truss-host/0.2`, `truss-host/0.3` |
 | `installation.inspect` | `truss-host/0.1`, `truss-host/0.2`, `truss-host/0.3` |
 
@@ -166,7 +166,7 @@ A program has the CONTRACT-019 members plus `state`:
   `state.schema` is `"truss-graph-state/0.1"`; the rest of `state` is
   Weft-internal and may change between Weft versions without a protocol change.
   A program is only valid with the Weft version that produced it.
-- For §1, `obligations` includes `text_results` and `operation_savepoint` in
+- For §1 and `records.read` (§14.7), `obligations` includes `text_results` and `operation_savepoint` in
   every round, plus `transaction_setup` in the round described in §2.9. Each round
   runs in its own operation savepoint (Truss `host_operations._execute`): writes of a
   successful round are released into the caller's transaction; a round with a
@@ -183,11 +183,13 @@ A program has the CONTRACT-019 members plus `state`:
 | `history.revisions` | 8 | catalog; node read or edge row; one R14 call per entity (at most object, edge, partner entity, plus endpoint nodes in one prefetched round); OQ-2 decision |
 | `graph.closure.inspect` | 2 | owner read demanded; roles, routines and privileges prefetched in the same round |
 | `feed.read_after` | 12 | catalog; pins (prefetched together); feed page; R14 of every touched entity (one round); partner reads; partner R14 and endpoint nodes (one round each, prefetched level by level) |
-| Copy store operations (§14) | 1 | one call |
+| Copy store routine calls (§14.1–§14.4) | 1 | one call |
+| `records.read` (§14.7) | 2 | one demanded statement, followed by the terminal check |
 
 #### 2.4 Statements
 
-An installed-routine statement has this form, with the ordered stream in §14.2 as the exception:
+An installed-routine statement has this form. §13 and §14.7 specify
+fixed SQL reads, and §14.2 specifies an ordered stream.
 
 ```
 SELECT <cast>(truss.<routine>(<arguments>)[, …])
@@ -209,7 +211,8 @@ SELECT <cast>(truss.<routine>(<arguments>)[, …])
   standard base64 (padding required, no other whitespace). A `bigint` result is
   returned as `<call>::pg_catalog.text`. SQL NULL stays NULL.
 - A scalar routine statement returns exactly one row and `columns` = 1.
-  §13 specifies the closure catalog statements and §14.2 specifies stream rows.
+  The fixed SQL for `records.read` also returns one row with one text cell.
+  Its bound parameters follow the same text transport and numeric cast rules.
 
 #### 2.5 Read cache, demand rounds and effects
 
@@ -1300,14 +1303,15 @@ Truss ADR-013 D1 and Truss CONTRACT-016 "Copy stores" define the meaning,
 the routines, the item shapes, the refusals and the duties of the program that
 owns the transaction. This section adds only the Weft side.
 
-| Wire `operation` | Weft functions | Routine |
+| Wire `operation` | Weft functions | Statement |
 |---|---|---|
 | `graph.replace` | `compile_truss_graph_replace_json`, `check_truss_graph_replace_json` | `truss.person_graph_replace` |
 | `graph.apply_batch` | `compile_truss_graph_apply_batch_json`, `check_truss_graph_apply_batch_json` | `truss.person_graph_apply_batch` |
 | `graph.changes` | `compile_truss_graph_changes_json`, `check_truss_graph_changes_row_json`, `check_truss_graph_changes_json` | `truss.person_graph_changes` |
 | `graph.reset_positions` | `compile_truss_graph_reset_positions_json`, `check_truss_graph_reset_positions_json` | `truss.person_graph_reset_positions` |
+| `records.read` | `compile_truss_records_read_json`, `check_truss_records_read_json` | Fixed SQL over the copy-store tables (§14.7) |
 
-Common rules:
+The following rules apply to the routine calls in §14.1–§14.4.
 
 - `max_rounds` is 1. A program has `setup` (§2.9) and one statement, the call.
   There is no catalog read and no prefetch.
@@ -1678,13 +1682,17 @@ the final check returns:
 
 #### 14.7 `records.read` (experimental, PostgreSQL 18)
 
-Read one page of whole stored records for the copy-store bulk-load audit. Use
+Read one page of live stored records for the copy-store bulk-load audit. The
+SQL filters out delete tombstones before paging. Use
 `compile_truss_records_read_json` and `check_truss_records_read_json` with
 `truss-host/0.3` and the standard release input. The optional `limit` is a
 canonical decimal string from `"1"` through `"1024"` and defaults to `"128"`.
 Omit `continuation` or pass null to begin. On success, the value contains
 `records` and a `continuation`. Pass the returned token unchanged to continue.
-A null response token marks the last page. The byte budget can shorten a page
+A null response token marks the last page. Each program has `max_rounds` 2,
+release setup and one demanded SQL statement. The terminal check consumes one
+text cell. The obligations are `text_results`, `transaction_setup` and
+`operation_savepoint`. The byte budget can shorten a page
 before the row limit is reached.
 
 The host holds a single read-only REPEATABLE READ or SERIALIZABLE transaction
@@ -1695,7 +1703,7 @@ transaction and release. Start over on `snapshot_changed`.
 the requirements, and `record_too_large` means one record exceeds the page
 budget. The SQL cell is bounded to 8 MiB including its envelope.
 
-Records advance in copy-item primary-key order: kind under the C collation,
+Records advance in copy-item primary-key order by kind under the C collation,
 integer type ID and binary key SHA-256. A record contains `kind`, decimal-string
 `typeId`, lowercase-hex `itemKey` and `bucketKey`, stored `props` and `item`
 as text, and lowercase-hex `sourceKey` and `targetKey` for links (empty strings

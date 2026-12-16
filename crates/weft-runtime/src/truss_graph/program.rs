@@ -11,7 +11,7 @@
 
 use super::admin;
 use super::statement::Statement;
-use super::{apply_batch, closure, copy, release::Release, replace};
+use super::{apply_batch, closure, copy, record_read, release::Release, replace};
 pub use crate::truss_host::PROTOCOL;
 use crate::truss_host::{verify_digest, PROTOCOL_V2};
 use serde_json::{json, Map, Value};
@@ -263,7 +263,10 @@ enum Advance {
 
 fn accepts_protocol(operation: &str, protocol: Option<&str>) -> bool {
     protocol == Some(PROTOCOL)
-        || (protocol == Some(PROTOCOL_V2) && !admin::operation(operation) && !copy_operation(operation))
+        || (protocol == Some(PROTOCOL_V2)
+            && !admin::operation(operation)
+            && !copy_operation(operation)
+            && operation != record_read::OPERATION)
 }
 
 fn copy_operation(operation: &str) -> bool {

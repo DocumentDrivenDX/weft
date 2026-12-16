@@ -13,6 +13,7 @@ import sys
 from unittest.mock import patch
 
 import psycopg
+from psycopg import sql
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples"))
 import truss_host
@@ -305,14 +306,23 @@ def setup_without_transaction_id(connection):
 
 
 def records_read_checks(connection):
-    def read(**fields):
-        program = json.loads(truss_host.weft.compile_truss_records_read_json(
+    def compile_read(**fields):
+        return json.loads(truss_host.weft.compile_truss_records_read_json(
             json.dumps(request("records.read", **fields)),
         ))["program"]
+
+    def read(**fields):
+        program = compile_read(**fields)
+        statement = program["statements"][0]
+        assert statement["sql"] == prepared_sql
+        assert all(param["family"] == "text" for param in statement["params"])
         execute_statement(connection, program["setup"])
-        rows = [[execute_statement(connection, program["statements"][0])]]
+        cell = one(connection, sql.SQL("EXECUTE weft_records_read ({})").format(
+            sql.SQL(", ").join(sql.Literal(param["value"]) for param in statement["params"]),
+        ))
+        assert len(cell.encode("utf-8")) <= 8 * 1024 * 1024
         return json.loads(truss_host.weft.check_truss_records_read_json(
-            json.dumps(program), json.dumps({"statements": [{"rows": rows}]}),
+            json.dumps(program), json.dumps({"statements": [{"rows": [[cell]]}]}),
         ))
 
     def snapshot():
@@ -340,6 +350,13 @@ def records_read_checks(connection):
             );
         """)
     try:
+        program = compile_read()
+        assert program["max_rounds"] == 2
+        assert program["obligations"] == ["text_results", "transaction_setup", "operation_savepoint"]
+        [statement] = program["statements"]
+        prepared_sql = statement["sql"]
+        types = ", ".join("text" for _ in statement["params"])
+        connection.execute(f"PREPARE weft_records_read ({types}) AS {prepared_sql}")
         assert read()["code"] == "unsupported_profile"
         with connection.transaction():
             snapshot()
@@ -354,6 +371,9 @@ def records_read_checks(connection):
                 ('node', 7, decode('61', 'hex'), 1, NULL, '{}'),
                 ('node', 7, decode('62', 'hex'), 2, NULL, '{}'),
                 ('link', 9, decode('63', 'hex'), 3, 10, '{}');
+            -- This tombstone sorts between the two live node keys.
+            INSERT INTO truss.graph_copy_item (kind, type_id, key_bytes, live, item)
+            VALUES ('node', 7, decode('65', 'hex'), false, '{}');
         """)
         with connection.transaction():
             snapshot()
@@ -387,9 +407,12 @@ def records_read_checks(connection):
         with connection.transaction():
             snapshot()
             bounded = read(limit="3")["value"]
-            assert len(bounded["records"]) == 1 and bounded["continuation"]
+            assert [record["itemKey"] for record in bounded["records"]] == ["63"]
+            assert len(bounded["records"][0]["item"]) == 5 * 1024 * 1024
+            assert bounded["continuation"]
             tail = read(limit="3", continuation=bounded["continuation"])["value"]
-            assert len(tail["records"]) == 2 and tail["continuation"] is None
+            assert [record["itemKey"] for record in tail["records"]] == ["62", "61"]
+            assert tail["continuation"] is None
         connection.execute("UPDATE truss.graph_copy_item SET item = repeat('x', 9 * 1024 * 1024) WHERE kind = 'link'")
         with connection.transaction():
             snapshot()

@@ -25,9 +25,8 @@ const DEFAULT_LIMIT: &str = "128";
 // results envelope and its JSON escapes under the shared 48 MiB limit.
 const MAX_CELL_BYTES: usize = 8 << 20;
 
-// Page by the copy-item primary key. Each lateral lookup yields one row,
-// with NULL for a missing or ambiguous companion. Keep those candidates in
-// the page so the checker detects them rather than auditing an incomplete store.
+// Page over live copy items in primary-key order. A missing or ambiguous
+// companion yields NULL so the checker can report the broken record.
 const RECORDS_SQL: &str = r#"
 WITH snapshot AS MATERIALIZED (
     SELECT pg_catalog.current_setting('transaction_isolation') IN ('repeatable read', 'serializable')
@@ -48,7 +47,7 @@ candidates AS MATERIALIZED (
     FROM (VALUES ('link'), ('node')) AS kinds(kind)
     CROSS JOIN LATERAL (
         SELECT i.* FROM ONLY truss.graph_copy_item i
-        WHERE i.kind = kinds.kind
+        WHERE i.live AND i.kind = kinds.kind
           AND (SELECT supported AND ($1 = '' OR stamp = $1) FROM snapshot)
           AND kinds.kind COLLATE pg_catalog."C" >= $2::pg_catalog.text
           AND (i.type_id, i.key_sha256) > (
@@ -86,7 +85,7 @@ projected AS (
                'record', pg_catalog.jsonb_build_object(
                    'kind', i.kind, 'typeId', i.type_id::pg_catalog.text,
                    'itemKey', pg_catalog.encode(i.key_bytes, 'hex'), 'item', i.item,
-                   'props', CASE WHEN i.live THEN obj.props END, 'bucketKey', pg_catalog.encode(bucket.key_bytes, 'hex'),
+                   'props', obj.props, 'bucketKey', pg_catalog.encode(bucket.key_bytes, 'hex'),
                    'sourceKey', CASE WHEN i.kind = 'node' THEN '' ELSE src.key_hex END,
                    'targetKey', CASE WHEN i.kind = 'node' THEN '' ELSE dst.key_hex END
                )
@@ -124,10 +123,10 @@ sized AS (
 ),
 page AS (
     SELECT coalesce(pg_catalog.jsonb_agg(payload ORDER BY position)
-                    FILTER (WHERE position <= $5 AND bytes <= $6::pg_catalog.int8 - 256),
+                    FILTER (WHERE position <= $5::pg_catalog.int4 AND bytes <= $6::pg_catalog.int8 - 256),
                     '[]'::pg_catalog.jsonb) AS rows,
-           coalesce(pg_catalog.bool_or(position > $5 OR bytes > $6 - 256), false) AS more,
-           coalesce(pg_catalog.bool_or(position = 1 AND bytes > $6 - 256), false) AS oversized
+           coalesce(pg_catalog.bool_or(position > $5::pg_catalog.int4 OR bytes > $6::pg_catalog.int8 - 256), false) AS more,
+           coalesce(pg_catalog.bool_or(position = 1 AND bytes > $6::pg_catalog.int8 - 256), false) AS oversized
     FROM sized
 )
 SELECT CASE
@@ -364,7 +363,7 @@ pub fn check_json(program: &str, results: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::truss_graph::plan::harness::run;
+    use crate::truss_graph::plan::harness::run_with_protocol;
 
     fn row(kind: &str, number: i32, digest: &str) -> Value {
         json!({
@@ -380,22 +379,47 @@ mod tests {
 
     #[test]
     fn continuation_advances_and_terminates() {
-        let result = run(&SPEC, json!({"limit": "1"}), |_| {
-            Ok(Some(page(&[row("link", 2, "bb")], true)))
-        })
+        let result = run_with_protocol(
+            &SPEC,
+            json!({"limit": "1"}),
+            super::super::program::PROTOCOL,
+            |_| Ok(Some(page(&[row("link", 2, "bb")], true))),
+        )
         .outcome;
         let token = result["value"]["continuation"].as_str().unwrap();
         let cursor = Cursor::decode(token).unwrap();
         assert_eq!(cursor.key, RecordKey("link".into(), 2, "bb".repeat(32)));
-        let result = run(&SPEC, json!({"limit": "1", "continuation": token}), |_| {
-            Ok(Some(page(&[row("node", 1, "aa")], false)))
-        })
+        let result = run_with_protocol(
+            &SPEC,
+            json!({"limit": "1", "continuation": token}),
+            super::super::program::PROTOCOL,
+            |_| Ok(Some(page(&[row("node", 1, "aa")], false))),
+        )
         .outcome;
         assert_eq!(result["value"]["records"][0]["kind"], "node");
         assert_eq!(result["value"]["continuation"], Value::Null);
 
-        let empty = run(&SPEC, json!({}), |_| Ok(Some(page(&[], false)))).outcome;
+        let empty = run_with_protocol(&SPEC, json!({}), super::super::program::PROTOCOL, |_| {
+            Ok(Some(page(&[], false)))
+        })
+        .outcome;
         assert_eq!(empty["value"], json!({"records": [], "continuation": null}));
+    }
+
+    #[test]
+    fn refuses_legacy_protocol_before_sql() {
+        let result: Value = serde_json::from_str(&compile_json(
+            &json!({
+                "protocol": "truss-host/0.2",
+                "operation": OPERATION,
+                "input": {},
+            })
+            .to_string(),
+        ))
+        .unwrap();
+        assert_eq!(result["outcome"], "refused");
+        assert_eq!(result["code"], "unsupported_protocol");
+        assert!(result.get("program").is_none());
     }
 
     #[test]
@@ -453,7 +477,10 @@ mod tests {
             key: RecordKey("link".into(), 1, "bb".repeat(32)),
         };
         assert!(decode(&page(&[stored], false), Some(&cursor), 2).is_err());
-        let native = run(&SPEC, json!({}), |_| Err("P1403")).outcome;
+        let native = run_with_protocol(&SPEC, json!({}), super::super::program::PROTOCOL, |_| {
+            Err("P1403")
+        })
+        .outcome;
         assert_eq!(native["code"], "authorization_denied");
     }
 }

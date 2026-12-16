@@ -222,16 +222,27 @@ pub(crate) mod harness {
     }
 
     pub fn request(spec: &Spec, input: Value) -> String {
-        let mut input = input;
+        request_with_protocol(spec, input, "truss-host/0.2")
+    }
+
+    fn request_with_protocol(spec: &Spec, mut input: Value, protocol: &str) -> String {
         input["release"] = test_release_input();
-        json!({"protocol": "truss-host/0.2", "operation": spec.operation, "input": input})
-            .to_string()
+        json!({"protocol": protocol, "operation": spec.operation, "input": input}).to_string()
     }
 
     /// Drive to a terminal outcome. `answer` sees each statement's JSON.
-    pub fn run(spec: &Spec, input: Value, mut answer: impl FnMut(&Value) -> Answer) -> Run {
-        let mut response: Value =
-            serde_json::from_str(&compile(spec, &request(spec, input))).unwrap();
+    pub fn run(spec: &Spec, input: Value, answer: impl FnMut(&Value) -> Answer) -> Run {
+        run_with_protocol(spec, input, "truss-host/0.2", answer)
+    }
+
+    pub(crate) fn run_with_protocol(
+        spec: &Spec,
+        input: Value,
+        protocol: &str,
+        mut answer: impl FnMut(&Value) -> Answer,
+    ) -> Run {
+        let request = request_with_protocol(spec, input, protocol);
+        let mut response: Value = serde_json::from_str(&compile(spec, &request)).unwrap();
         let mut rounds = Vec::new();
         for _ in 0..20 {
             let Some(program) = response.get("program").cloned() else {
