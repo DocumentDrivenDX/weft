@@ -278,6 +278,14 @@ fn ensure_no_nul(value: &J, at: &str, code: &'static str) -> Result<(), RecordAu
     Ok(())
 }
 
+/// Read one named member of an evaluation result as UTF-8 text when it is a string.
+fn umf_text(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) => s.to_utf8().ok(),
+        _ => None,
+    }
+}
+
 /// Read one named member of an evaluation result object.
 fn umf_member<'a>(v: &'a Value, name: &str) -> Option<&'a Value> {
     match v {
@@ -644,8 +652,10 @@ struct BodyProof {
     endpoints: Option<((String, String), (String, String))>,
 }
 
-/// The transport spelling `truss.object_key_bucket.key_bytes` carries: the key hex
-/// prefixed by the tuple profile name. Its SHA-256 is what the bucket guard pins.
+/// The transport spelling `truss.object_key_bucket.key_bytes` carries as its UTF-8
+/// bytes: the key hex prefixed by the tuple profile name. `bucketKey` is the hex of
+/// those very bytes; the SHA-256 of them is a different thing entirely — it only ever
+/// reaches the guard column (`key_bucket_guard` / `key_sha256`), never `bucketKey`.
 fn transport_spelling(item_key_hex: &str) -> String {
     format!("umf-key-tuple-v1:hex:{item_key_hex}")
 }
@@ -911,7 +921,19 @@ impl RecordAudit {
         })?;
         let valid = umf_member(&result, "validation").and_then(|v| umf_member(v, "valid")) == Some(&Value::Bool(true));
         if !valid {
-            return Err(refuse(CODE_EVALUATION_REFUSED, "the UMF evaluator rejected the reconstructed field states"));
+            // The evaluator's own error diagnostics are what tell a required field
+            // left absent apart from one carrying an explicit null, so the first
+            // error diagnostic names the failure inside the bounded detail.
+            let mut detail = "the UMF evaluator rejected the reconstructed field states".to_string();
+            if let Some(Value::Array(diags)) = umf_member(&result, "validation").and_then(|v| umf_member(v, "diagnostics")) {
+                if let Some(first) = diags.iter().find(|d| umf_member(d, "severity").and_then(umf_text).as_deref() == Some("error")) {
+                    let code = umf_member(first, "code").and_then(umf_text).unwrap_or_default();
+                    let path = umf_member(first, "path").and_then(umf_text).unwrap_or_default();
+                    let message = umf_member(first, "message").and_then(umf_text).unwrap_or_default();
+                    detail = format!("the UMF evaluator rejected the reconstructed field states: {code} at {path}: {message}");
+                }
+            }
+            return Err(refuse(CODE_EVALUATION_REFUSED, detail));
         }
         Ok(())
     }
@@ -923,7 +945,7 @@ impl RecordAudit {
         if derived != item_key {
             return Err(refuse(code, format!("{at}: re-derived key {derived}, stored {item_key} (catalog key {}#{})", ty.key.key_id, ty.key.key_num)));
         }
-        let expected_bucket = canonical_hex(&Sha256::digest(transport_spelling(&derived).as_bytes()));
+        let expected_bucket = canonical_hex(transport_spelling(&derived).as_bytes());
         if expected_bucket != bucket_key {
             return Err(refuse(code, format!("{at}: bucket bytes disagree with the transport spelling of the stored key")));
         }
@@ -1125,10 +1147,11 @@ mod tests {
         json!({"kind": "string", "text": text})
     }
 
-    /// The bucket key the storage layer pins: the SHA-256 of the transport spelling's
-    /// UTF-8 bytes, hex-encoded lowercase.
+    /// The bucket key the storage layer stores: the hex encoding of the transport
+    /// spelling's UTF-8 bytes. Deliberately not a hash — the SHA-256 of those bytes
+    /// belongs to the guard column, which must never be offered as `bucketKey`.
     fn bucket_hex(item_key_hex: &str) -> String {
-        canonical_hex(&Sha256::digest(transport_spelling(item_key_hex).as_bytes()))
+        canonical_hex(transport_spelling(item_key_hex).as_bytes())
     }
 
     fn page_of(records: Vec<J>) -> J {
@@ -1274,13 +1297,20 @@ mod tests {
     #[test]
     fn record_check_absent_vs_null() {
         let audit = prepare_default();
-        // A required non-key field left absent refuses at evaluation.
+        // A required non-key field left absent refuses at evaluation, and the refusal
+        // names it as such through the evaluator's own error diagnostic.
         let missing_required = page_of(vec![mark_record(&audit, "m-1", true, false)]);
-        assert_eq!(code_of(audit.check_page(&missing_required)), CODE_EVALUATION_REFUSED);
-        // A required non-key field carrying an explicit null also refuses; collapsing
-        // null into absent would make this claim indistinguishable from the one above.
+        let e1 = audit.check_page(&missing_required).expect_err("a required field left absent refuses");
+        assert_eq!(e1.code, CODE_EVALUATION_REFUSED);
+        assert!(e1.detail.contains("REQUIRED_RECORD_VALUE"), "absent refusal should name the missing-value diagnostic: {}", e1.detail);
+        // A required non-key field carrying an explicit null also refuses, with a
+        // different diagnostic: the checker distinguishes absent from explicit null
+        // rather than collapsing one into the other.
         let null_required = page_of(vec![mark_record(&audit, "m-1", false, true)]);
-        assert_eq!(code_of(audit.check_page(&null_required)), CODE_EVALUATION_REFUSED);
+        let e2 = audit.check_page(&null_required).expect_err("a required field carrying null refuses");
+        assert_eq!(e2.code, CODE_EVALUATION_REFUSED);
+        assert!(e2.detail.contains("CORE_SCHEMA_PROPERTIES"), "null refusal should name the schema diagnostic: {}", e2.detail);
+        assert_ne!(e1.detail, e2.detail, "absent and explicit null must refuse with distinct details");
         // An absent-allowed field proves clean both absent and explicitly null.
         let absent = page_of(vec![note_record(&audit, "n-1", &[])]);
         assert_eq!(audit.check_page(&absent).expect("an absent-allowed field may stay absent").nodes, 1);
@@ -1291,19 +1321,27 @@ mod tests {
     #[test]
     fn record_check_known_answer_key() {
         let audit = prepare_default();
-        // Invented known answer: Note keyed by the string "hello". These literals were
-        // produced once outside the checker; nothing here re-derives them first.
+        // Invented known answer: Note keyed by the string "hello". Key tuple UMFK1
+        // 0x01 0x04 0x05 'hello'; these literals were cross-checked with a one-off
+        // snippet outside the checker — nothing here re-derives them first.
         const KNOWN_KEY_HEX: &str = "554d464b3101040568656c6c6f";
-        const KNOWN_BUCKET_HEX: &str = "01e1dcefcf9dfb1e7320406573e46ae0a0b77b9717003b55aaf5b44a109fef50";
+        const KNOWN_BUCKET_HEX: &str = "756d662d6b65792d7475706c652d76313a6865783a3535346434363462333130313034303536383635366336633666";
+        // The SHA-256 of the transport spelling belongs to the guard column only;
+        // offering it as bucketKey must refuse even though it hashes the right bytes.
+        const GUARD_SHA256_HEX: &str = "01e1dcefcf9dfb1e7320406573e46ae0a0b77b9717003b55aaf5b44a109fef50";
         let item = json!({"node": {"type": ["docs", "audit", "Note"], "key": [str_cell("hello")], "values": {}, "version": "1"}});
         let props = json!({"11": str_cell("hello")});
         let record = json!({"kind": "node", "typeId": "1", "itemKey": KNOWN_KEY_HEX, "item": jb(&item), "props": jb(&props), "bucketKey": KNOWN_BUCKET_HEX, "sourceKey": "", "targetKey": ""});
         assert_eq!(audit.check_page(&page_of(vec![record.clone()])).expect("the known answer proves").nodes, 1);
         // One flipped character of the known key must refuse.
         let flipped = format!("{}{}", &KNOWN_KEY_HEX[..KNOWN_KEY_HEX.len() - 1], if KNOWN_KEY_HEX.ends_with('0') { '1' } else { '0' });
-        let mut bad = record;
+        let mut bad = record.clone();
         bad["itemKey"] = json!(flipped);
         assert_eq!(code_of(audit.check_page(&page_of(vec![bad]))), CODE_KEY_DERIVED);
+        // The guard's sha256 is not the bucket key: offering it refuses too.
+        let mut guarded = record;
+        guarded["bucketKey"] = json!(GUARD_SHA256_HEX);
+        assert_eq!(code_of(audit.check_page(&page_of(vec![guarded]))), CODE_KEY_DERIVED);
     }
 
     #[test]
