@@ -63,8 +63,8 @@ use umf_core::{
     Context, Utf16, Value,
 };
 
-/// The UMF revision this audit is qualified against: the same pin the Truss bulk
-/// loader uses (`umf-v0.10.18` tag lineage, PR 238 merge commit).
+/// The UMF revision this audit is qualified against: the umf PR 238 merge commit
+/// (umf-core 0.10.21), not the `umf-v0.10.18` tag lineage.
 pub const PINNED_UMF_REV: &str = "4577ea6ddf84be9c8649d428ed38216925009342";
 
 /// The five engine resources in [`ResourceSet::new`] order.
@@ -145,6 +145,10 @@ impl Capabilities for NoCaps {
 #[derive(Clone)]
 struct KeyDef {
     key_id: String,
+    /// The host catalog's key row ordinal. Without a database connection the checker
+    /// cannot re-derive it, so it rides along in key diagnostics rather than being
+    /// re-proved here.
+    key_num: i64,
     prop_ids: Vec<i64>,
 }
 
@@ -581,7 +585,7 @@ fn parse_context(context: &J) -> Result<CatalogParts, RecordAuditError> {
         if prop_ids.iter().any(|pid| !declared.contains(pid)) {
             return Err(refuse(CODE, format!("{what} key prop_ids must name declared properties")));
         }
-        types.push(TypeDef { type_id, document_id, module, element, key: KeyDef { key_id, prop_ids }, prop_order, by_name, names });
+        types.push(TypeDef { type_id, document_id, module, element, key: KeyDef { key_id, key_num, prop_ids }, prop_order, by_name, names });
     }
     let rels_json = m.get("rels").and_then(J::as_array).ok_or_else(|| refuse(CODE, "rels must be an array"))?;
     let mut rels = Vec::with_capacity(rels_json.len());
@@ -636,6 +640,8 @@ fn parse_context(context: &J) -> Result<CatalogParts, RecordAuditError> {
 struct BodyProof {
     carriers: Vec<J>,
     named: Map<String, J>,
+    /// For links: the proved `(module, element)` pair of each endpoint, source first.
+    endpoints: Option<((String, String), (String, String))>,
 }
 
 /// The transport spelling `truss.object_key_bucket.key_bytes` carries: the key hex
@@ -716,7 +722,7 @@ impl RecordAudit {
     /// Prove one node item: exact-text carriers, qualified triple, key cells, named
     /// values, props agreement, evaluation, derived key bytes and bucket bytes.
     fn check_node(&self, ty: &TypeDef, item_text: &str, props_text: &str, item_key: &str, bucket_key: &str, at: &str) -> Result<(), RecordAuditError> {
-        let body = self.prove_item_body("node", ty.document_id.as_str(), ty.module.as_str(), ty.element.as_str(), item_text, at, None, None)?;
+        let body = self.prove_item_body("node", ty.document_id.as_str(), ty.module.as_str(), ty.element.as_str(), item_text, at, None)?;
         self.prove_props_and_evaluate(ty, &body, props_text, at)?;
         self.prove_key_bytes(ty, &body.carriers, item_key, bucket_key, CODE_KEY_DERIVED, at)?;
         Ok(())
@@ -726,8 +732,13 @@ impl RecordAudit {
     /// against their own types' prepared key encoders and the stored endpoint keys.
     #[allow(clippy::too_many_arguments)]
     fn check_link(&self, rel: &RelDef, assoc: &TypeDef, item_text: &str, props_text: &str, item_key: &str, bucket_key: &str, source_key: &str, target_key: &str, at: &str) -> Result<(), RecordAuditError> {
-        let pairs: Vec<(String, String)> = rel.pairs.iter().flat_map(|(s, t)| [s.clone(), t.clone()]).collect();
-        let body = self.prove_item_body("link", rel.document_id.as_str(), rel.module.as_str(), rel.element.as_str(), item_text, at, Some((source_key, target_key)), Some(&pairs))?;
+        let body = self.prove_item_body("link", rel.document_id.as_str(), rel.module.as_str(), rel.element.as_str(), item_text, at, Some((source_key, target_key)))?;
+        let Some(ends) = body.endpoints.as_ref() else {
+            return Err(refuse(CODE_LINK_END_INVALID, format!("{at}: a link proves no endpoint pair")));
+        };
+        if !rel.pairs.contains(&ends) {
+            return Err(refuse(CODE_LINK_END_INVALID, format!("{at}: endpoints {}.{} -> {}.{} are not mates within one declared endpoint pair", ends.0.0, ends.0.1, ends.1.0, ends.1.1)));
+        }
         self.prove_props_and_evaluate(assoc, &body, props_text, at)?;
         self.prove_key_bytes(assoc, &body.carriers, item_key, bucket_key, CODE_KEY_DERIVED, at)?;
         Ok(())
@@ -736,8 +747,10 @@ impl RecordAudit {
     /// Parse one stored item text, prove its jsonb::text round-trip, its single
     /// member body, the qualified type triple, version, key cells and named values.
     /// Link bodies additionally carry resolved `source`/`target` endpoint objects,
-    /// each proved against its declared type and the stored endpoint key hex.
-    fn prove_item_body(&self, kind: &str, document_id: &str, module: &str, element: &str, item_text: &str, at: &str, endpoints: Option<(&str, &str)>, pairs: Option<&[(String, String)]>) -> Result<BodyProof, RecordAuditError> {
+    /// each proved against its own declared type and the stored endpoint key hex;
+    /// whether the two resolved sides are mates is decided by the caller, which owns
+    /// the relationship's declared endpoint pairs.
+    fn prove_item_body(&self, kind: &str, document_id: &str, module: &str, element: &str, item_text: &str, at: &str, endpoints: Option<(&str, &str)>) -> Result<BodyProof, RecordAuditError> {
         const CODE: &str = CODE_RECORD_INVALID;
         let item: J = serde_json::from_str(item_text).map_err(|e| refuse(CODE, format!("{at}.item does not parse: {e}")))?;
         ensure_no_nul(&item, &format!("{at}.item"), CODE)?;
@@ -792,17 +805,20 @@ impl RecordAudit {
             named_cells.insert(name.clone(), cell.clone());
         }
         let carriers = key_cells.iter().map(reverse_cell).collect::<Result<Vec<_>, _>>()?;
+        let mut ends: Option<((String, String), (String, String))> = None;
         if let Some((source_key, target_key)) = endpoints {
-            self.prove_endpoint(body.get("source").unwrap(), source_key, "source", at, pairs)?;
-            self.prove_endpoint(body.get("target").unwrap(), target_key, "target", at, pairs)?;
+            let src = self.prove_endpoint(body.get("source").unwrap(), source_key, "source", at)?;
+            let tgt = self.prove_endpoint(body.get("target").unwrap(), target_key, "target", at)?;
+            ends = Some((src, tgt));
         }
-        Ok(BodyProof { carriers, named: named_cells })
+        Ok(BodyProof { carriers, named: named_cells, endpoints: ends })
     }
 
     /// Prove one resolved endpoint object: its qualified triple must resolve to a
-    /// catalog type admitted by the relationship, and re-deriving its key carriers
-    /// through that type's encoder must equal the stored endpoint key hex.
-    fn prove_endpoint(&self, end: &J, stored_key: &str, side: &str, at: &str, pairs: Option<&[(String, String)]>) -> Result<(), RecordAuditError> {
+    /// catalog type, and re-deriving its key carriers through that type's encoder
+    /// must equal the stored endpoint key hex. Returns the proved `(module, element)`
+    /// so the caller can check the two sides are mates in one declared pair.
+    fn prove_endpoint(&self, end: &J, stored_key: &str, side: &str, at: &str) -> Result<(String, String), RecordAuditError> {
         const CODE: &str = CODE_LINK_END_INVALID;
         let em = obj_of(end, CODE, &format!("{at}.endpoint {side}"))?;
         if !exact_members(em, &["type", "key"]) {
@@ -823,11 +839,6 @@ impl RecordAudit {
         if [st.document_id.as_str(), st.module.as_str(), st.element.as_str()] != [texts[0].as_str(), texts[1].as_str(), texts[2].as_str()] {
             return Err(refuse(CODE, format!("{at}.endpoint {side}.type disagrees with the qualified mapping of {}.{}", texts[1], texts[2])));
         }
-        if let Some(admitted) = pairs {
-            if !admitted.contains(&(texts[1].clone(), texts[2].clone())) {
-                return Err(refuse(CODE, format!("{at}.endpoint {side} names {}.{} which the relationship does not admit", texts[1], texts[2])));
-            }
-        }
         let cells = em.get("key").and_then(J::as_array).ok_or_else(|| refuse(CODE, format!("{at}.endpoint {side}.key must be an array")))?;
         if cells.len() != st.key.prop_ids.len() {
             return Err(refuse(CODE, format!("{at}.endpoint {side}.key arity {} disagrees with the type's {}", cells.len(), st.key.prop_ids.len())));
@@ -840,7 +851,7 @@ impl RecordAudit {
         if derived != stored_key {
             return Err(refuse(CODE, format!("{at}.endpoint {side} derives {derived}, stored {stored_key}")));
         }
-        Ok(())
+        Ok((st.module.clone(), st.element.clone()))
     }
 
     /// Prove the stored props agree with the item's present cells exactly — same
@@ -910,9 +921,9 @@ impl RecordAudit {
     fn prove_key_bytes(&self, ty: &TypeDef, carriers: &[J], item_key: &str, bucket_key: &str, code: &'static str, at: &str) -> Result<(), RecordAuditError> {
         let derived = self.derive_key_hex(ty, carriers, code)?;
         if derived != item_key {
-            return Err(refuse(code, format!("{at}: re-derived key {derived}, stored {item_key}")));
+            return Err(refuse(code, format!("{at}: re-derived key {derived}, stored {item_key} (catalog key {}#{})", ty.key.key_id, ty.key.key_num)));
         }
-        let expected_bucket = canonical_hex(transport_spelling(&derived).as_bytes());
+        let expected_bucket = canonical_hex(&Sha256::digest(transport_spelling(&derived).as_bytes()));
         if expected_bucket != bucket_key {
             return Err(refuse(code, format!("{at}: bucket bytes disagree with the transport spelling of the stored key")));
         }
@@ -1000,8 +1011,9 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     /// Invented source document: one audit module with a note record (string key plus
-    /// absent-allowed body, blob, flag, count and ratio fields), a tag record and a
-    /// relationship whose association record is `Relates`.
+    /// absent-allowed body, blob, flag, count and ratio fields), a tag record, a mark
+    /// record (required key plus required non-key field) and a relationship whose
+    /// association record is `Relates` and which declares two endpoint pairs.
     const SOURCE_TEXT: &str = r#"{"umf":"0.10.0","id":"audit-fixtures","vocabularies":{},"extensions":{},
 "modules":[{"id":"audit","namespace":"audit","extensions":{},"elements":[
 {"id":"Note","name":"Note","kind":"record","members":[{"module":"audit","element":"Note-title"},{"module":"audit","element":"Note-body"},{"module":"audit","element":"Note-blob"},{"module":"audit","element":"Note-flag"},{"module":"audit","element":"Note-count"},{"module":"audit","element":"Note-ratio"}],"keys":[{"id":"note-key","name":"key","primary":true,"fields":[{"module":"audit","element":"Note-title"}]}],"extensions":{}},
@@ -1014,7 +1026,10 @@ mod tests {
 {"id":"Tag","name":"Tag","kind":"record","members":[{"module":"audit","element":"Tag-label"}],"keys":[{"id":"tag-key","name":"key","primary":true,"fields":[{"module":"audit","element":"Tag-label"}]}],"extensions":{}},
 {"id":"Tag-label","name":"label","kind":"field","scalarType":"string","nullability":"required","cardinality":"one","extensions":{}},
 {"id":"Relates","name":"Relates","kind":"record","members":[{"module":"audit","element":"Relates-id"}],"keys":[{"id":"relates-key","name":"key","primary":true,"fields":[{"module":"audit","element":"Relates-id"}]}],"extensions":{}},
-{"id":"Relates-id","name":"id","kind":"field","scalarType":"string","nullability":"required","cardinality":"one","extensions":{}}
+{"id":"Relates-id","name":"id","kind":"field","scalarType":"string","nullability":"required","cardinality":"one","extensions":{}},
+{"id":"Mark","name":"Mark","kind":"record","members":[{"module":"audit","element":"Mark-id"},{"module":"audit","element":"Mark-note"}],"keys":[{"id":"mark-key","name":"key","primary":true,"fields":[{"module":"audit","element":"Mark-id"}]}],"extensions":{}},
+{"id":"Mark-id","name":"id","kind":"field","scalarType":"string","nullability":"required","cardinality":"one","extensions":{}},
+{"id":"Mark-note","name":"note","kind":"field","scalarType":"string","nullability":"required","cardinality":"one","extensions":{}}
 ],
 "relationships":[{"id":"note-tags","name":"note-tags","source":[{"module":"audit","element":"Note"}],"target":[{"module":"audit","element":"Tag","key":"tag-key"}],"sourceMultiplicity":{"min":0,"max":"*"},"targetMultiplicity":{"min":0,"max":"*"},"targetLifecycle":"independent","directed":true,"associationRecord":{"module":"audit","element":"Relates"}}]}]}"#;
 
@@ -1036,12 +1051,18 @@ mod tests {
                  "props": [{"prop_id": 21, "element": "Tag-label", "name": "label"}]},
                 {"type_id": 3, "document_id": "docs", "module": "audit", "element": "Relates",
                  "key": {"key_id": "relates-key", "key_num": 1, "prop_ids": [31]},
-                 "props": [{"prop_id": 31, "element": "Relates-id", "name": "id"}]}
+                 "props": [{"prop_id": 31, "element": "Relates-id", "name": "id"}]},
+                {"type_id": 4, "document_id": "docs", "module": "audit", "element": "Mark",
+                 "key": {"key_id": "mark-key", "key_num": 1, "prop_ids": [41]},
+                 "props": [
+                     {"prop_id": 41, "element": "Mark-id", "name": "id"},
+                     {"prop_id": 42, "element": "Mark-note", "name": "note"}
+                 ]}
             ],
             "rels": [
                 {"rel_type_id": 3, "document_id": "docs", "module": "audit", "element": "Relates",
                  "assoc": {"module": "audit", "element": "Relates"},
-                 "endpoints": [{"source": {"module": "audit", "element": "Note"}, "target": {"module": "audit", "element": "Tag"}}]}
+                 "endpoints": [{"source": {"module": "audit", "element": "Note"}, "target": {"module": "audit", "element": "Tag"}}, {"source": {"module": "audit", "element": "Mark"}, "target": {"module": "audit", "element": "Note"}}]}
             ],
             "sources": {"docs": SOURCE_TEXT}
         })
@@ -1065,7 +1086,16 @@ mod tests {
             }
         }
         assert_eq!(hits.len(), 1, "expected exactly one cargo git checkout of umf rev {} under {}", &PINNED_UMF_REV[..7], base.display());
-        hits.remove(0)
+        let root = hits.remove(0);
+        // A stale checkout sharing the directory name must not pass: the located tree
+        // has to be exactly the pinned revision, not merely an old sibling of it.
+        let head = std::process::Command::new("git")
+            .args(["-C", root.to_str().expect("the checkout path must be utf8"), "rev-parse", "HEAD"])
+            .output()
+            .unwrap_or_else(|e| panic!("git rev-parse inside {}: {e}", root.display()));
+        let head = String::from_utf8_lossy(&head.stdout).trim().to_string();
+        assert_eq!(head, PINNED_UMF_REV, "the checkout under {} is not the pinned revision", base.display());
+        root
     }
 
     fn engine_resources() -> Vec<String> {
@@ -1095,6 +1125,12 @@ mod tests {
         json!({"kind": "string", "text": text})
     }
 
+    /// The bucket key the storage layer pins: the SHA-256 of the transport spelling's
+    /// UTF-8 bytes, hex-encoded lowercase.
+    fn bucket_hex(item_key_hex: &str) -> String {
+        canonical_hex(&Sha256::digest(transport_spelling(item_key_hex).as_bytes()))
+    }
+
     fn page_of(records: Vec<J>) -> J {
         json!({"records": records, "continuation": null})
     }
@@ -1115,7 +1151,7 @@ mod tests {
             props.insert(pid.to_string(), cell.clone());
         }
         let item = json!({"node": {"type": ["docs", "audit", "Note"], "key": [str_cell(title)], "values": J::Object(values), "version": "1"}});
-        let bucket_key = canonical_hex(transport_spelling(&item_key).as_bytes());
+        let bucket_key = bucket_hex(&item_key);
         json!({"kind": "node", "typeId": "1", "itemKey": item_key, "item": jb(&item), "props": jb(&J::Object(props)), "bucketKey": bucket_key, "sourceKey": "", "targetKey": ""})
     }
 
@@ -1132,8 +1168,45 @@ mod tests {
             "source": {"type": ["docs", "audit", "Note"], "key": [str_cell(src_title)]},
             "target": {"type": ["docs", "audit", "Tag"], "key": [str_cell(tgt_label)]}, "version": "1"}});
         let props = json!({"31": str_cell(rel_id)});
-        let bucket_key = canonical_hex(transport_spelling(&rel_key).as_bytes());
+        let bucket_key = bucket_hex(&rel_key);
         json!({"kind": "link", "typeId": "3", "itemKey": rel_key, "item": jb(&item), "props": jb(&props), "bucketKey": bucket_key, "sourceKey": src_key, "targetKey": tgt_key})
+    }
+
+    /// One link record whose endpoints are given as `(type id, key carrier, key cell)`
+    /// triples, so a test can build any direction against the declared pairs.
+    fn link_between(audit: &RecordAudit, rel_id: &str, src: (i64, J, J), tgt: (i64, J, J)) -> J {
+        let rel_ty = audit.types_by_id.get(&3).expect("relates mapped");
+        let src_ty = audit.types_by_id.get(&src.0).expect("source type mapped");
+        let tgt_ty = audit.types_by_id.get(&tgt.0).expect("target type mapped");
+        let rel_key = audit.derive_key_hex(rel_ty, &[json!({"string": rel_id})], CODE_KEY_DERIVED).expect("relates key derives");
+        let src_key = audit.derive_key_hex(src_ty, &[src.1.clone()], CODE_KEY_DERIVED).expect("source key derives");
+        let tgt_key = audit.derive_key_hex(tgt_ty, &[tgt.1.clone()], CODE_KEY_DERIVED).expect("target key derives");
+        let item = json!({"link": {"type": ["docs", "audit", "Relates"], "key": [str_cell(rel_id)], "values": {},
+            "source": {"type": ["docs", src_ty.module, src_ty.element], "key": [src.2]},
+            "target": {"type": ["docs", tgt_ty.module, tgt_ty.element], "key": [tgt.2]}, "version": "1"}});
+        let props = json!({"31": str_cell(rel_id)});
+        let bucket_key = bucket_hex(&rel_key);
+        json!({"kind": "link", "typeId": "3", "itemKey": rel_key, "item": jb(&item), "props": jb(&props), "bucketKey": bucket_key, "sourceKey": src_key, "targetKey": tgt_key})
+    }
+
+    /// One Mark node record: required key `id` plus a required non-key `note`. With
+    /// `omit_note` the required field stays out of item and props; with `null_note` it
+    /// carries an explicit null cell instead.
+    fn mark_record(audit: &RecordAudit, id: &str, omit_note: bool, null_note: bool) -> J {
+        let ty = &audit.types_by_id[&4];
+        let key_carrier = json!({"string": id});
+        let item_key = audit.derive_key_hex(ty, &[key_carrier.clone()], CODE_KEY_DERIVED).expect("mark key derives");
+        let mut values = Map::new();
+        let mut props = Map::new();
+        props.insert("41".to_string(), str_cell(id));
+        if !omit_note {
+            let cell = if null_note { json!({"kind": "null"}) } else { str_cell("kept") };
+            values.insert("note".to_string(), cell.clone());
+            props.insert("42".to_string(), cell);
+        }
+        let item = json!({"node": {"type": ["docs", "audit", "Mark"], "key": [str_cell(id)], "values": J::Object(values), "version": "1"}});
+        let bucket_key = bucket_hex(&item_key);
+        json!({"kind": "node", "typeId": "4", "itemKey": item_key, "item": jb(&item), "props": jb(&J::Object(props)), "bucketKey": bucket_key, "sourceKey": "", "targetKey": ""})
     }
 
     fn code_of(result: Result<PageReport, RecordAuditError>) -> &'static str {
@@ -1184,6 +1257,79 @@ mod tests {
         forced["records"][0]["item"] = json!(jb(&json!({"node": {"type": ["docs", "audit", "Note"], "key": [{"kind": "null"}], "values": {}, "version": "1"}})));
         forced["records"][0]["props"] = json!(jb(&json!({"11": {"kind": "null"}})));
         assert_eq!(code_of(audit.check_page(&forced)), CODE_EVALUATION_REFUSED);
+
+        // Numeric spellings the evaluator does not admit refuse rather than pass as
+        // silent rewrites: a leading-zero integer token is not an exact JSON numeric
+        // token, while decimal tokens ride their exact text through evaluation.
+        let padded = page_of(vec![note_record(&audit, "n-1", &[("count", json!({"kind": "integer", "text": "007"}))])]);
+        assert_eq!(code_of(audit.check_page(&padded)), CODE_EVALUATION_REFUSED);
+        let trailing = page_of(vec![note_record(&audit, "n-1", &[("ratio", json!({"kind": "decimal", "text": "1.50"}))])]);
+        assert_eq!(audit.check_page(&trailing).expect("a trailing-zero decimal preserves its exact text").nodes, 1);
+        assert!(trailing["records"][0]["props"].as_str().unwrap().contains("\"1.50\""));
+        let exponent = page_of(vec![note_record(&audit, "n-1", &[("ratio", json!({"kind": "decimal", "text": "1.5e0"}))])]);
+        assert_eq!(audit.check_page(&exponent).expect("an exponent decimal preserves its exact text").nodes, 1);
+        assert!(exponent["records"][0]["props"].as_str().unwrap().contains("\"1.5e0\""));
+    }
+
+    #[test]
+    fn record_check_absent_vs_null() {
+        let audit = prepare_default();
+        // A required non-key field left absent refuses at evaluation.
+        let missing_required = page_of(vec![mark_record(&audit, "m-1", true, false)]);
+        assert_eq!(code_of(audit.check_page(&missing_required)), CODE_EVALUATION_REFUSED);
+        // A required non-key field carrying an explicit null also refuses; collapsing
+        // null into absent would make this claim indistinguishable from the one above.
+        let null_required = page_of(vec![mark_record(&audit, "m-1", false, true)]);
+        assert_eq!(code_of(audit.check_page(&null_required)), CODE_EVALUATION_REFUSED);
+        // An absent-allowed field proves clean both absent and explicitly null.
+        let absent = page_of(vec![note_record(&audit, "n-1", &[])]);
+        assert_eq!(audit.check_page(&absent).expect("an absent-allowed field may stay absent").nodes, 1);
+        let null = page_of(vec![note_record(&audit, "n-1", &[("body", json!({"kind": "null"}))])]);
+        assert_eq!(audit.check_page(&null).expect("an absent-allowed field may carry null").nodes, 1);
+    }
+
+    #[test]
+    fn record_check_known_answer_key() {
+        let audit = prepare_default();
+        // Invented known answer: Note keyed by the string "hello". These literals were
+        // produced once outside the checker; nothing here re-derives them first.
+        const KNOWN_KEY_HEX: &str = "554d464b3101040568656c6c6f";
+        const KNOWN_BUCKET_HEX: &str = "01e1dcefcf9dfb1e7320406573e46ae0a0b77b9717003b55aaf5b44a109fef50";
+        let item = json!({"node": {"type": ["docs", "audit", "Note"], "key": [str_cell("hello")], "values": {}, "version": "1"}});
+        let props = json!({"11": str_cell("hello")});
+        let record = json!({"kind": "node", "typeId": "1", "itemKey": KNOWN_KEY_HEX, "item": jb(&item), "props": jb(&props), "bucketKey": KNOWN_BUCKET_HEX, "sourceKey": "", "targetKey": ""});
+        assert_eq!(audit.check_page(&page_of(vec![record.clone()])).expect("the known answer proves").nodes, 1);
+        // One flipped character of the known key must refuse.
+        let flipped = format!("{}{}", &KNOWN_KEY_HEX[..KNOWN_KEY_HEX.len() - 1], if KNOWN_KEY_HEX.ends_with('0') { '1' } else { '0' });
+        let mut bad = record;
+        bad["itemKey"] = json!(flipped);
+        assert_eq!(code_of(audit.check_page(&page_of(vec![bad]))), CODE_KEY_DERIVED);
+    }
+
+    #[test]
+    fn record_check_endpoint_pair_direction() {
+        let audit = prepare_default();
+        let note = |t: &str| (1i64, json!({"string": t}), str_cell(t));
+        let tag = |l: &str| (2i64, json!({"string": l}), str_cell(l));
+        let mark = |m: &str| (4i64, json!({"string": m}), str_cell(m));
+        // The declared second pair (Mark -> Note) proves clean.
+        let second_pair = link_between(&audit, "r-2", mark("m-1"), note("n-1"));
+        assert_eq!(audit.check_page(&page_of(vec![second_pair])).expect("the second declared pair proves").links, 1);
+        // Reversing a declared pair refuses even though both sides are admitted types.
+        let reversed = link_between(&audit, "r-1", tag("t-1"), note("n-1"));
+        assert_eq!(code_of(audit.check_page(&page_of(vec![reversed]))), CODE_LINK_END_INVALID);
+        // Crossing pairs: the target side of one pair paired with the source side of
+        // another refuses although every single endpoint name is admitted somewhere.
+        let crossed = link_between(&audit, "r-1", mark("m-1"), tag("t-1"));
+        assert_eq!(code_of(audit.check_page(&page_of(vec![crossed]))), CODE_LINK_END_INVALID);
+    }
+
+    #[test]
+    fn record_check_pin_matches_manifest() {
+        let manifest = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).expect("the crate manifest reads");
+        let line = manifest.lines().find(|l| l.starts_with("umf-core=")).expect("the umf-core dependency is declared");
+        let rev = line.split_once("rev=\"").and_then(|(_, rest)| rest.split('"').next()).expect("the dependency spells a rev");
+        assert_eq!(rev, PINNED_UMF_REV, "the manifest rev must be the pinned revision the tests qualify against");
     }
 
     #[test]
