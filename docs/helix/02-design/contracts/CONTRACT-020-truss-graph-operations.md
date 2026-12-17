@@ -1714,6 +1714,58 @@ obligation error. Run Truss's structural audit for rows without a copy item and
 other storage invariants. UMF value and key verification belongs to the audit
 check step.
 
+#### 14.8 Stored-record audit (`weft-record-audit/0.1`, experimental)
+
+The check step behind section 14.7 is a pure host-side audit of the pages
+`records.read` returned. The Python bridge exposes it as
+`prepare_record_audit_json(context, resources)`: `context` is one catalog
+context document as JSON text and `resources` are exactly the five engine
+resource texts in `ENGINE_RESOURCES` order (`spec/core/schema.json`,
+`spec/core/semantic-type-reference.schema.json`,
+`spec/core/extension-package.schema.json`,
+`spec/metamodel/generated/core-constraints.json`,
+`spec/metamodel/generated/domain-policy.json`). Every resource is digest-checked
+against the pinned UMF revision before parsing, so a tree that drifted refuses
+as `RECORD_AUDIT_UMF_RESOURCE_MISMATCH` instead of evaluating records against
+other resources, and each referenced source document is prepared exactly once.
+The prepared audit starts bounded scan sessions with `.scan(policy_json)`; the
+session object, not the audit, carries the counts.
+
+Omitting the policy or passing null selects the default full policy that proves
+every row. Otherwise the admitted shape is exactly
+`{"mode":"sample","every":n}` with `n` an integer from 2 through 1000000;
+everything else refuses as `RECORD_AUDIT_OPTION_INVALID` before any row counts.
+One-in-one is not admitted because it would pass for full without saying so.
+
+A sample selects rows by the stable digest of their qualified stored identity —
+SHA-256 over the UTF-8 bytes of `kind|typeId|itemKey`, rendered lowercase hex —
+never by page position or byte boundary: the first eight digest bytes are read
+as a big-endian integer and the row is kept when that integer modulo `every` is
+zero. The same input therefore yields the same checked identities however the
+rows arrive split across pages or however the pages render as bytes. An
+identity that fails its gate counts as checked with a data finding; only a
+proved identity the sample passed over counts as skipped, and every row is
+counted: `scanned = checked + skipped`.
+
+Feed each page of one read to the session exactly once, in order, as the text
+`records.read` returned. A malformed envelope, a page above the 1024-record read
+bound, or page text above the 8 MiB SQL cell budget refuses operationally as
+`RECORD_AUDIT_PAGE_INVALID` and poisons the session: later feeds and the report
+refuse as `RECORD_AUDIT_SCAN_POISONED` rather than silently dropping rows, so
+data findings never hide an operational failure and an operational refusal never
+appears as a finding.
+
+`finish()` renders one bounded, aggregateable report: the token
+`weft-record-audit/0.1` in its `audit` member, the admitted policy, the
+`scanned`/`checked`/`skipped` counts, `findingsTotal` and `findingsOmitted`,
+and at most 32 findings, each naming a `RECORD_AUDIT_*` code, the stable
+identity digest where the identity proved, and a detail bounded to 256
+characters. Diagnostics never quote stored item or props text. Hosts may combine
+per-scan counts and omission totals across reads but must not treat omitted
+findings as absent. A clean sample reports as a sample only:
+`verifiedFully` stays false unless the policy is full and no finding remains,
+so only a full scan claims full verification.
+
 ### 16. Browser copy (experimental, PGlite 0.5.10)
 
 A dedicated local database holds one read-only replica. The page owns storage,

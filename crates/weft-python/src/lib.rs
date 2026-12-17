@@ -114,6 +114,77 @@ fn compile_truss_graph_apply_batch_json(request: &str) -> String {
 fn check_truss_graph_apply_batch_json(program: &str, results: &str) -> String {
     weft_runtime::truss_graph::apply_batch::check_json(program, results)
 }
+/// Stored-record audit of `records.read` pages (Truss CONTRACT-020 section 14.8).
+/// Pure JSON; no I/O or authority. Preparation digest-checks the five engine
+/// resources once and prepares each referenced source document exactly once; each
+/// scan session then proves rows under one admitted policy and reports bounded,
+/// aggregateable findings that never quote stored values.
+#[pyclass(frozen, module = "weft")]
+struct PreparedRecordAudit {
+    inner: std::sync::Arc<weft_runtime::truss_graph::record_check::RecordAudit>,
+}
+fn record_audit_error(e: weft_runtime::truss_graph::record_check::RecordAuditError) -> PyErr {
+    pyo3::exceptions::PyValueError::new_err(format!("{}: {}", e.code, e.detail))
+}
+#[pymethods]
+impl PreparedRecordAudit {
+    /// Start one scan session. `policy_json` selects the check policy: omitted or
+    /// null means the default full policy; otherwise exactly
+    /// `{"mode":"sample","every":n}` with n an integer from 2 through 1000000.
+    /// Invalid options refuse as RECORD_AUDIT_OPTION_INVALID before any row counts.
+    #[pyo3(signature=(policy_json=None))]
+    fn scan(&self, policy_json: Option<&str>) -> PyResult<RecordAuditScan> {
+        let inner = weft_runtime::truss_graph::record_check::RecordAuditScan::from_options_text(
+            std::sync::Arc::clone(&self.inner),
+            policy_json,
+        )
+        .map_err(record_audit_error)?;
+        Ok(RecordAuditScan { inner })
+    }
+}
+#[pyfunction]
+#[pyo3(signature=(context, resources))]
+fn prepare_record_audit_json(context: &str, resources: Vec<String>) -> PyResult<PreparedRecordAudit> {
+    let texts: Vec<&str> = resources.iter().map(String::as_str).collect();
+    let texts: [&str; 5] = texts.try_into().map_err(|texts: Vec<&str>| {
+        pyo3::exceptions::PyValueError::new_err(format!(
+            "RECORD_AUDIT_CONTEXT_INVALID: expected {} engine resource texts in ENGINE_RESOURCES order, got {}",
+            weft_runtime::truss_graph::record_check::ENGINE_RESOURCES.len(),
+            texts.len()
+        ))
+    })?;
+    let inner =
+        weft_runtime::truss_graph::record_check::RecordAudit::prepare_text(context, texts)
+            .map_err(record_audit_error)?;
+    Ok(PreparedRecordAudit { inner })
+}
+/// One bounded audit scan session over checked `records.read` pages. Feed every
+/// page of one read exactly once, in order; finish renders the versioned report.
+/// A malformed or oversized page refuses operationally and poisons the session:
+/// later feeds and the report refuse as RECORD_AUDIT_SCAN_POISONED instead of
+/// silently dropping rows, so data findings never hide an operational failure.
+#[pyclass(module = "weft")]
+struct RecordAuditScan {
+    inner: weft_runtime::truss_graph::record_check::RecordAuditScan,
+}
+#[pymethods]
+impl RecordAuditScan {
+    /// Feed one page given as the text `records.read` returned. The continuation
+    /// token passes through untouched; only its shape is proved.
+    fn feed_page(&mut self, page: &str) -> PyResult<()> {
+        self.inner.feed_page_text(page).map_err(record_audit_error)
+    }
+    /// Render the versioned report: the audit spec token, the admitted policy,
+    /// scanned/checked/skipped counts, total and omitted findings, and at most 32
+    /// findings, each naming the stable digest of one qualified stored identity.
+    fn finish(&self) -> PyResult<String> {
+        self.inner.finish_text().map_err(record_audit_error)
+    }
+    /// The admitted policy as JSON: `{"mode":"full"}` or `{"mode":"sample","every":n}`.
+    fn policy(&self) -> String {
+        self.inner.policy().to_json().to_string()
+    }
+}
 #[pymodule]
 fn weft(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("TRUSS_HOST_PROTOCOL", weft_runtime::truss_host::PROTOCOL)?;
@@ -211,6 +282,9 @@ fn weft(m: &Bound<'_, PyModule>) -> PyResult<()> {
     #[cfg(feature = "raw-postgresql-reads")]
     m.add_function(wrap_pyfunction!(compile_engine_export_json, m)?)?;
     m.add_class::<MutationCompiler>()?;
+    m.add_function(wrap_pyfunction!(prepare_record_audit_json, m)?)?;
+    m.add_class::<PreparedRecordAudit>()?;
+    m.add_class::<RecordAuditScan>()?;
     #[cfg(feature = "truss-security-relationship-candidate")]
     {
         m.add_function(wrap_pyfunction!(

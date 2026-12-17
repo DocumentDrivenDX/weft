@@ -37,5 +37,5 @@ test-original=["weft-runtime/test-original"]
 truss-postgresql-candidate=["weft-runtime/truss-postgresql-candidate"]
 test-third=["weft-runtime/test-third"]
 [dependencies]
-weft-runtime={path="../weft-runtime"}
+weft-runtime={path="../weft-runtime",features=["truss-record-audit"]}
 pyo3={version="=0.27.1",features=["extension-module","abi3-py39"]}
