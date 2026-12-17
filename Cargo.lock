@@ -1809,6 +1809,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "saphyr-parser"
+version = "0.1.0"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?rev=4577ea6ddf84be9c8649d428ed38216925009342#4577ea6ddf84be9c8649d428ed38216925009342"
+dependencies = [
+ "arraydeque",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2135,7 +2144,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "umf-core",
+ "umf-core 0.10.18",
 ]
 
 [[package]]
@@ -2155,7 +2164,24 @@ dependencies = [
  "regex",
  "regress",
  "ryu-js 1.0.3",
- "saphyr-parser",
+ "saphyr-parser 0.1.0 (git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18)",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "url",
+]
+
+[[package]]
+name = "umf-core"
+version = "0.10.21"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?rev=4577ea6ddf84be9c8649d428ed38216925009342#4577ea6ddf84be9c8649d428ed38216925009342"
+dependencies = [
+ "base64",
+ "num-bigint",
+ "num-traits",
+ "regress",
+ "ryu-js 1.0.3",
+ "saphyr-parser 0.1.0 (git+https://github.com/DocumentDrivenDX/umf.git?rev=4577ea6ddf84be9c8649d428ed38216925009342)",
  "serde_json",
  "sha2",
  "subtle",
@@ -2326,7 +2352,7 @@ dependencies = [
  "sha2",
  "sqlparser",
  "umf-codegen",
- "umf-core",
+ "umf-core 0.10.18",
  "weft-backend",
  "weft-expr",
  "weft-model",
@@ -2418,6 +2444,8 @@ dependencies = [
  "base64",
  "serde",
  "serde_json",
+ "sha2",
+ "umf-core 0.10.21",
  "weft-backend-probe",
  "weft-core",
  "weft-databricks",
