@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from unittest.mock import patch
 
@@ -420,6 +421,401 @@ def records_read_checks(connection):
     finally:
         connection.execute("DROP SCHEMA truss CASCADE")
 
+# --- Stored-record audit bridge (CONTRACT-020 sections 14.7 and 14.8) -------------------
+
+# The exact UMF pin and the five engine resource paths the audit prepares against,
+# mirroring weft_runtime::truss_graph::record_check::{PINNED_UMF_REV, ENGINE_RESOURCES}.
+UMF_PINNED_REV = "4577ea6ddf84be9c8649d428ed38216925009342"
+ENGINE_RESOURCES = [
+    "spec/core/schema.json",
+    "spec/core/semantic-type-reference.schema.json",
+    "spec/core/extension-package.schema.json",
+    "spec/metamodel/generated/core-constraints.json",
+    "spec/metamodel/generated/domain-policy.json",
+]
+
+
+def umf_engine_resources():
+    """The five pinned engine resource texts, resolved from cargo's own git checkout
+    of the pinned revision — the same tree compiled into the wheel — with the same
+    strictness as the checker's Rust tests: exactly one hit, and its HEAD is the pin
+    itself. The engine digest-checks every text again at prepare time."""
+    base = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo") / "git" / "checkouts"
+    hits = [p for p in sorted(base.glob(f"umf-*/{UMF_PINNED_REV[:7]}")) if p.is_dir()]
+    assert len(hits) == 1, f"expected exactly one cargo git checkout of umf rev {UMF_PINNED_REV} under {base}"
+    root = hits[0]
+    head = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    assert head == UMF_PINNED_REV, f"the checkout under {root} is not the pinned revision"
+    return [(root / path).read_text(encoding="utf-8") for path in ENGINE_RESOURCES]
+
+
+def _leb(number):
+    out = bytearray()
+    while True:
+        byte = number & 0x7F
+        number >>= 7
+        out.append(byte | (0x80 if number else 0))
+        if not number:
+            return bytes(out)
+
+
+def umf_key_hex(carriers):
+    """Re-derive the UMFK1 v1 key-tuple hex the storage layer writes: prefix, LEB
+    arity, then per component a tag, the LEB payload length and the payload. Only
+    the carrier families this fixture's keys use are mirrored; anything else refuses
+    loudly instead of guessing."""
+    out = bytearray(b"UMFK1")
+    out += _leb(len(carriers))
+    for carrier in carriers:
+        assert isinstance(carrier, dict) and len(carrier) == 1, "a carrier is exactly one typed wrapper"
+        (wrapper, value), = carrier.items()
+        if wrapper == "string":
+            tag, payload = 4, value.encode("utf-8")
+        elif wrapper == "integerToken":
+            assert value == str(int(value)), "only canonical integer tokens are mirrored here"
+            tag, payload = 2, str(int(value)).encode("ascii")
+        elif wrapper == "boolean":
+            tag, payload = 1, bytes([1 if value else 0])
+        else:
+            raise AssertionError(f"carrier family {wrapper} is outside this fixture's keys")
+        out.append(tag)
+        out += _leb(len(payload))
+        out += payload
+    return out.hex()
+
+
+def bucket_hex(item_key_hex):
+    """The transport spelling truss.object_key_bucket stores, hex-encoded. Deliberately
+    not a hash: the SHA-256 of these bytes belongs to the guard column alone."""
+    return ("umf-key-tuple-v1:hex:" + item_key_hex).encode("utf-8").hex()
+
+
+def audit_identity_digest(kind, type_id, item_key):
+    """SHA-256 over the UTF-8 bytes of kind|typeId|itemKey: the stable identity a
+    finding names and the basis of sample selection. Page position never enters."""
+    return hashlib.sha256(f"{kind}|{type_id}|{item_key}".encode("utf-8")).hexdigest()
+
+
+def sample_selected(digest_hex, every):
+    """Whether one identity falls inside a 1-in-every sample: the first eight digest
+    bytes as a big-endian integer, modulo every, zero."""
+    return int.from_bytes(bytes.fromhex(digest_hex)[:8], "big") % every == 0
+
+
+# Invented source document for this fixture: one ledger module holding a note record
+# (required string key plus an absent-allowed body), a tag record, and a relationship
+# whose association record is Relates. Structurally the shape the checker's own tests
+# prove, renamed and trimmed to this fixture's needs; invented data only.
+LEDGER_SOURCE_TEXT = (
+    '{"umf":"0.10.0","id":"ledger-fixtures","vocabularies":{},"extensions":{},'
+    '"modules":[{"id":"ledger","namespace":"ledger","extensions":{},"elements":['
+    '{"id":"Note","name":"Note","kind":"record","members":[{"module":"ledger","element":"Note-title"},{"module":"ledger","element":"Note-body"}],"keys":[{"id":"note-key","name":"key","primary":true,"fields":[{"module":"ledger","element":"Note-title"}]}],"extensions":{}},'
+    '{"id":"Note-title","name":"title","kind":"field","scalarType":"string","nullability":"required","cardinality":"one","extensions":{}},'
+    '{"id":"Note-body","name":"body","kind":"field","scalarType":"string","nullability":"absent-allowed","cardinality":"one","extensions":{}},'
+    '{"id":"Tag","name":"Tag","kind":"record","members":[{"module":"ledger","element":"Tag-label"}],"keys":[{"id":"tag-key","name":"key","primary":true,"fields":[{"module":"ledger","element":"Tag-label"}]}],"extensions":{}},'
+    '{"id":"Tag-label","name":"label","kind":"field","scalarType":"string","nullability":"required","cardinality":"one","extensions":{}},'
+    '{"id":"Relates","name":"Relates","kind":"record","members":[{"module":"ledger","element":"Relates-id"}],"keys":[{"id":"relates-key","name":"key","primary":true,"fields":[{"module":"ledger","element":"Relates-id"}]}],"extensions":{}},'
+    '{"id":"Relates-id","name":"id","kind":"field","scalarType":"string","nullability":"required","cardinality":"one","extensions":{}}'
+    '],"relationships":[{"id":"note-tags","name":"note-tags","source":[{"module":"ledger","element":"Note"}],'
+    '"target":[{"module":"ledger","element":"Tag","key":"tag-key"}],"sourceMultiplicity":{"min":0,"max":"*"},'
+    '"targetMultiplicity":{"min":0,"max":"*"},"targetLifecycle":"independent","directed":true,'
+    '"associationRecord":{"module":"ledger","element":"Relates"}}]}]}'
+)
+
+
+def ledger_context():
+    """The prepared-catalog context this fixture drives: three types mapped onto the
+    ledger module, one relationship pair, and the invented source document itself."""
+    return {
+        "types": [
+            {"type_id": 1, "document_id": "ledger-docs", "module": "ledger", "element": "Note",
+             "key": {"key_id": "note-key", "key_num": 1, "prop_ids": [11]},
+             "props": [{"prop_id": 11, "element": "Note-title", "name": "title"},
+                       {"prop_id": 12, "element": "Note-body", "name": "body"}]},
+            {"type_id": 2, "document_id": "ledger-docs", "module": "ledger", "element": "Tag",
+             "key": {"key_id": "tag-key", "key_num": 1, "prop_ids": [21]},
+             "props": [{"prop_id": 21, "element": "Tag-label", "name": "label"}]},
+            {"type_id": 3, "document_id": "ledger-docs", "module": "ledger", "element": "Relates",
+             "key": {"key_id": "relates-key", "key_num": 1, "prop_ids": [31]},
+             "props": [{"prop_id": 31, "element": "Relates-id", "name": "id"}]},
+        ],
+        "rels": [
+            {"rel_type_id": 3, "document_id": "ledger-docs", "module": "ledger", "element": "Relates",
+             "assoc": {"module": "ledger", "element": "Relates"},
+             "endpoints": [{"source": {"module": "ledger", "element": "Note"},
+                            "target": {"module": "ledger", "element": "Tag"}}]},
+        ],
+        "sources": {"ledger-docs": LEDGER_SOURCE_TEXT},
+    }
+
+
+def create_audit_store(connection):
+    """The same stand-in store shape records_read_checks builds: the four tables
+    records.read reads, invented rows only."""
+    with connection.transaction():
+        connection.execute("""
+            CREATE SCHEMA truss;
+            CREATE TABLE truss.graph_copy_item (
+                kind text, type_id integer, key_bytes bytea,
+                key_sha256 bytea GENERATED ALWAYS AS (sha256(key_bytes)) STORED,
+                live boolean NOT NULL DEFAULT true, object_id bigint, edge_id bigint, item text,
+                PRIMARY KEY (kind, type_id, key_sha256)
+            );
+            CREATE TABLE truss.object (
+                id bigint, type_id integer, props jsonb, PRIMARY KEY (id, type_id)
+            );
+            CREATE TABLE truss.object_key_bucket (
+                object_id bigint, type_id integer, key_num integer, key_bytes bytea,
+                UNIQUE (object_id, type_id, key_num)
+            );
+            CREATE TABLE truss.edge (
+                id bigint PRIMARY KEY, rel_type_id integer,
+                source_id bigint, source_type integer, target_id bigint, target_type integer
+            );
+        """)
+
+
+def insert_ledger_rows(connection, tamper_props=None):
+    """Seed four live rows — two notes, one tag, one link between them — through the
+    storage spellings the audit re-proves: UMFK1 key tuples, transport bucket bytes
+    and items rendered by PostgreSQL's own jsonb. Returns the derived key hexes so
+    callers can name rows without recomputing them."""
+    def str_cell(text):
+        return {"kind": "string", "text": text}
+
+    titles = ("first-entry", "second-entry")
+    tag_label, link_id = "urgent", "link-one"
+    keys = {
+        "n1": umf_key_hex([{"string": titles[0]}]),
+        "n2": umf_key_hex([{"string": titles[1]}]),
+        "t1": umf_key_hex([{"string": tag_label}]),
+        "r1": umf_key_hex([{"string": link_id}]),
+    }
+
+    def node(element, title):
+        return {"node": {"type": ["ledger-docs", "ledger", element],
+                         "key": [str_cell(title)], "values": {}, "version": "1"}}
+
+    items = [
+        ("node", 1, keys["n1"], 1, None, node("Note", titles[0])),
+        ("node", 1, keys["n2"], 2, None, node("Note", titles[1])),
+        ("node", 2, keys["t1"], 3, None, node("Tag", tag_label)),
+        ("link", 3, keys["r1"], 4, 10, {"link": {
+            "type": ["ledger-docs", "ledger", "Relates"],
+            "key": [str_cell(link_id)], "values": {}, "version": "1",
+            "source": {"type": ["ledger-docs", "ledger", "Note"], "key": [str_cell(titles[0])]},
+            "target": {"type": ["ledger-docs", "ledger", "Tag"], "key": [str_cell(tag_label)]}}}),
+    ]
+    props = {
+        1: {"11": str_cell(titles[0])},
+        2: {"11": str_cell(titles[1])},
+        3: {"21": str_cell(tag_label)},
+        4: {"31": str_cell(link_id)},
+    }
+    if tamper_props is not None:
+        props[1] = tamper_props(props[1])
+    buckets = [(1, 1, 1, bytes.fromhex(bucket_hex(keys["n1"]))),
+               (2, 1, 1, bytes.fromhex(bucket_hex(keys["n2"]))),
+               (3, 2, 1, bytes.fromhex(bucket_hex(keys["t1"]))),
+               (4, 3, 1, bytes.fromhex(bucket_hex(keys["r1"])))]
+    with connection.transaction():
+        for object_id, type_id in ((1, 1), (2, 1), (3, 2), (4, 3)):
+            connection.execute("INSERT INTO truss.object VALUES (%s, %s, %s)",
+                               (object_id, type_id, json.dumps(props[object_id])))
+        with connection.cursor() as cursor:
+            cursor.executemany("INSERT INTO truss.object_key_bucket VALUES (%s, %s, %s, %s)", buckets)
+        connection.execute("INSERT INTO truss.edge VALUES (10, 3, 1, 1, 3, 2)")
+        # The item text goes through PostgreSQL's own jsonb rendering, so the stored
+        # text is exactly what the audit's jsonb round-trip proof expects.
+        for kind, type_id, key_hex, object_id, edge_id, item in items:
+            connection.execute(
+                "INSERT INTO truss.graph_copy_item (kind, type_id, key_bytes, object_id, edge_id, item) "
+                "VALUES (%s, %s, %s, %s, %s, (%s::jsonb)::text)",
+                (kind, type_id, bytes.fromhex(key_hex), object_id, edge_id, json.dumps(item)),
+            )
+    return keys
+
+
+_audit_read_seq = 0
+
+
+def audit_read(connection, **fields):
+    """Compile one records.read program, execute it over the private socket under
+    the contract's repeatable-read snapshot and hand back the outcome
+    records.read and its checker produced together.
+
+    Every call prepares its own statement under a fresh name and deallocates it:
+    psycopg3 deallocates every server-side prepared statement after any statement
+    whose command tag starts with DROP, ALTER or ROLLBACK, so a cached PREPARE
+    cannot survive the schema teardown between checks."""
+    global _audit_read_seq
+    program = json.loads(truss_host.weft.compile_truss_records_read_json(
+        json.dumps(request("records.read", **fields)),
+    ))["program"]
+    [statement] = program["statements"]
+    assert all(param["family"] == "text" for param in statement["params"])
+    _audit_read_seq += 1
+    name = f"weft_audit_records_read_{_audit_read_seq}"
+    types = ", ".join("text" for _ in statement["params"])
+    with connection.transaction():
+        connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        execute_statement(connection, program["setup"])
+        connection.execute(f"PREPARE {name} ({types}) AS {statement['sql']}")
+        cell = one(connection, sql.SQL("EXECUTE " + name + " ({})").format(
+            sql.SQL(", ").join(sql.Literal(param["value"]) for param in statement["params"]),
+        ))
+        assert len(cell.encode("utf-8")) <= 8 * 1024 * 1024
+        value = json.loads(truss_host.weft.check_truss_records_read_json(
+            json.dumps(program), json.dumps({"statements": [{"rows": [[cell]]}]}),
+        ))
+    connection.execute(f"DEALLOCATE {name}")
+    return value
+
+
+def audit_python_bridge_clean(connection):
+    resources = umf_engine_resources()
+    audit = truss_host.weft.prepare_record_audit_json(json.dumps(ledger_context()), resources)
+
+    # The invented known answers the checker's Rust tests pin, reproduced here: the
+    # key-tuple mirror, the bucket spelling and the identity digest must agree with
+    # them byte for byte before any row is trusted.
+    known_key = "554d464b3101040568656c6c6f"
+    assert umf_key_hex([{"string": "hello"}]) == known_key
+    assert bucket_hex(known_key) == \
+        "756d662d6b65792d7475706c652d76313a6865783a3535346434363462333130313034303536383635366336633666"
+    known_digest = audit_identity_digest("node", "1", known_key)
+    assert known_digest == "1c2234fbae967cf3fe67ef919e9ac7f96f270956e6f341efc05d559d9871b714"
+    assert int.from_bytes(bytes.fromhex(known_digest)[:8], "big") == 2027241037840678131
+
+    create_audit_store(connection)
+    try:
+        insert_ledger_rows(connection)
+        with connection.transaction():
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            first = audit_read(connection, limit="2")["value"]
+            assert first["continuation"], "four rows must page past limit two"
+            second = audit_read(connection, limit="2", continuation=first["continuation"])["value"]
+            assert second["continuation"] is None
+            assert len(first["records"]) == 2 and len(second["records"]) == 2
+
+        # Full policy over the checked pages: everything proved, nothing reported.
+        scan = audit.scan()
+        assert json.loads(scan.policy()) == {"mode": "full"}
+        scan.feed_page(json.dumps(first))
+        scan.feed_page(json.dumps(second))
+        report = json.loads(scan.finish())
+        assert report == {
+            "audit": "weft-record-audit/0.1",
+            "policy": {"mode": "full"},
+            "verifiedFully": True,
+            "scanned": 4, "checked": 4, "skipped": 0,
+            "findingsTotal": 0, "findingsOmitted": 0, "findings": [],
+        }, report
+
+        # Sample reporting over the identical pages: selection rides the stable
+        # identity digest alone, so the counts follow the same arithmetic the
+        # contract states, and a sample never claims full verification.
+        identities = [(record["kind"], record["typeId"], record["itemKey"])
+                      for page in (first, second) for record in page["records"]]
+        for every in (2, 7, 1_000_000):
+            wanted = sum(sample_selected(audit_identity_digest(*identity), every) for identity in identities)
+            sampled = audit.scan(json.dumps({"mode": "sample", "every": every}))
+            sampled.feed_page(json.dumps(first))
+            sampled.feed_page(json.dumps(second))
+            sreport = json.loads(sampled.finish())
+            assert sreport["policy"] == {"mode": "sample", "every": every}
+            assert sreport["verifiedFully"] is False
+            assert (sreport["scanned"], sreport["checked"], sreport["skipped"]) == (4, wanted, 4 - wanted)
+            assert sreport["findingsTotal"] == 0 and sreport["findings"] == []
+
+        # Option refusals happen before any row counts.
+        for bad_options in ('{"mode":"sample","every":1}', '{"mode":"sample"}', '{"mode":"partial"}'):
+            try:
+                audit.scan(bad_options)
+                raise AssertionError(f"{bad_options} must refuse")
+            except ValueError as error:
+                assert str(error).startswith("RECORD_AUDIT_OPTION_INVALID"), error
+    finally:
+        connection.execute("DROP SCHEMA truss CASCADE")
+
+
+def audit_python_bridge_bad_props(connection):
+    resources = umf_engine_resources()
+    audit = truss_host.weft.prepare_record_audit_json(json.dumps(ledger_context()), resources)
+    create_audit_store(connection)
+    try:
+        def tamper(first_note_props):
+            tampered = dict(first_note_props)
+            tampered["11"] = {"kind": "string", "text": "tampered-title"}
+            return tampered
+
+        keys = insert_ledger_rows(connection, tamper_props=tamper)
+        with connection.transaction():
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            page = audit_read(connection)["value"]
+            assert page["continuation"] is None and len(page["records"]) == 4
+
+        # An item and its props disagreeing is data, not an operation failure: the
+        # page feeds, one bounded finding names the row, the scan keeps counting.
+        scan = audit.scan()
+        scan.feed_page(json.dumps(page))
+        report = json.loads(scan.finish())
+        assert report["scanned"] == 4 and report["checked"] == 4 and report["skipped"] == 0
+        assert report["verifiedFully"] is False
+        assert report["findingsTotal"] == 1 and report["findingsOmitted"] == 0
+        assert len(report["findings"]) == 1
+        [finding] = report["findings"]
+        assert finding["code"] == "RECORD_AUDIT_RECORD_INVALID"
+        assert finding["identity"] == audit_identity_digest("node", "1", keys["n1"])
+        assert "props property 11 disagrees" in finding["detail"]
+    finally:
+        connection.execute("DROP SCHEMA truss CASCADE")
+
+
+def audit_python_bridge_stale_continuation(connection):
+    resources = umf_engine_resources()
+    audit = truss_host.weft.prepare_record_audit_json(json.dumps(ledger_context()), resources)
+    create_audit_store(connection)
+    try:
+        insert_ledger_rows(connection)
+        with connection.transaction():
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            first = audit_read(connection, limit="1")["value"]
+            assert first["continuation"] and len(first["records"]) == 1
+
+        # A continuation is bound to the originating transaction: resuming it from a
+        # later transaction refuses operationally, not as a page or a finding.
+        with connection.transaction():
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            late = audit_read(connection, limit="1", continuation=first["continuation"])
+            assert late["code"] == "snapshot_changed", late
+
+        # Feeding that operational refusal into the bridge poisons the session:
+        # neither further feeds nor the report may pass it off as data.
+        poisoned = audit.scan()
+        try:
+            poisoned.feed_page(json.dumps(late))
+            raise AssertionError("the refused outcome must not feed as a page")
+        except ValueError as error:
+            assert str(error).startswith("RECORD_AUDIT_PAGE_INVALID"), error
+        for action in (lambda: poisoned.feed_page(json.dumps({"records": [], "continuation": None})),
+                       poisoned.finish):
+            try:
+                action()
+                raise AssertionError("a poisoned session must keep refusing")
+            except ValueError as error:
+                assert str(error).startswith("RECORD_AUDIT_SCAN_POISONED"), error
+
+        # A fresh session still proves the good first page.
+        fresh = audit.scan()
+        fresh.feed_page(json.dumps(first))
+        report = json.loads(fresh.finish())
+        assert report["verifiedFully"] is True and report["scanned"] == 1 and report["checked"] == 1
+        assert report["findingsTotal"] == 0 and report["findings"] == []
+    finally:
+        connection.execute("DROP SCHEMA truss CASCADE")
 dsn = os.environ.get("WEFT_NATIVE_DSN", "")
 with psycopg.connect(dsn, autocommit=True) as connection:
     assert connection.info.server_version // 10_000 == 18
@@ -475,4 +871,7 @@ with psycopg.connect(dsn, autocommit=True) as connection:
         stream_checks(connection)
         legacy_cleanup_failure(connection)
     records_read_checks(connection)
-print("PostgreSQL 18 verified pinned definitions and restored search_path, setup and checked savepoints, a Function Scan with no Sort, and bounded stored-record pages")
+    audit_python_bridge_clean(connection)
+    audit_python_bridge_bad_props(connection)
+    audit_python_bridge_stale_continuation(connection)
+print("PostgreSQL 18 verified pinned definitions and restored search_path, setup and checked savepoints, a Function Scan with no Sort, bounded stored-record pages, and the W3 audit bridge proving checked pages over invented catalog data")
