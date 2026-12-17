@@ -864,6 +864,160 @@ def audit_python_bridge_stale_continuation(connection):
         assert report["findingsTotal"] == 0 and report["findings"] == []
     finally:
         connection.execute("DROP SCHEMA truss CASCADE")
+
+
+# The ten closed companion relations, in canonical finding order, mirrored from
+# weft_runtime::truss_graph::record_check::COMPANION_RELATIONS.
+STORAGE_FACT_COMPANIONS = [
+    "item_without_object", "object_without_item", "object_without_bucket",
+    "bucket_without_object", "bucket_without_guard", "guard_without_bucket",
+    "edge_source_missing", "edge_target_missing", "link_item_without_edge",
+    "edge_without_link_item",
+]
+
+# The adapter side of each relation over the stand-in tables: rows on the left whose
+# counterpart on the right is missing. The two guard relations have no guard table
+# in this fixture store, so the projecting adapter reports them under its assumed
+# one-guard-per-bucket bijection — invented fixture behaviour, stated here rather
+# than hidden inside a helper.
+STORAGE_FACT_COMPANION_QUERIES = {
+    "item_without_object": (
+        "SELECT count(*) FROM truss.graph_copy_item i "
+        "LEFT JOIN truss.object o ON o.id = i.object_id AND o.type_id = i.type_id "
+        "WHERE i.live AND o.id IS NULL"),
+    "object_without_item": (
+        "SELECT count(*) FROM truss.object o "
+        "LEFT JOIN truss.graph_copy_item i "
+        "ON i.object_id = o.id AND i.type_id = o.type_id AND i.live WHERE i.kind IS NULL"),
+    "object_without_bucket": (
+        "SELECT count(*) FROM truss.object o "
+        "LEFT JOIN truss.object_key_bucket b "
+        "ON b.object_id = o.id AND b.type_id = o.type_id WHERE b.object_id IS NULL"),
+    "bucket_without_object": (
+        "SELECT count(*) FROM truss.object_key_bucket b "
+        "LEFT JOIN truss.object o ON o.id = b.object_id AND o.type_id = b.type_id "
+        "WHERE o.id IS NULL"),
+    "bucket_without_guard": None,
+    "guard_without_bucket": None,
+    "edge_source_missing": (
+        "SELECT count(*) FROM truss.edge e "
+        "LEFT JOIN truss.object s ON s.id = e.source_id AND s.type_id = e.source_type "
+        "WHERE s.id IS NULL"),
+    "edge_target_missing": (
+        "SELECT count(*) FROM truss.edge e "
+        "LEFT JOIN truss.object t ON t.id = e.target_id AND t.type_id = e.target_type "
+        "WHERE t.id IS NULL"),
+    "link_item_without_edge": (
+        "SELECT count(*) FROM truss.graph_copy_item i "
+        "LEFT JOIN truss.edge e ON e.id = i.edge_id "
+        "WHERE i.live AND i.kind = 'link' AND e.id IS NULL"),
+    "edge_without_link_item": (
+        "SELECT count(*) FROM truss.edge e "
+        "LEFT JOIN truss.graph_copy_item i "
+        "ON i.edge_id = e.id AND i.live AND i.kind = 'link' WHERE i.kind IS NULL"),
+}
+
+
+def project_storage_facts(connection, receipt=True):
+    """The adapter half of section 14.9: one closed `weft-storage-facts/0.1`
+    document projected from the live stand-in tables. Every count is read back with
+    COUNT(*), every companion with its anti-join, and nothing else enters."""
+    def count(sql):
+        return str(one(connection, sql))
+
+    items = count("SELECT count(*) FROM truss.graph_copy_item WHERE live")
+    companions = {}
+    for relation in STORAGE_FACT_COMPANIONS:
+        query = STORAGE_FACT_COMPANION_QUERIES[relation]
+        rows = "0" if query is None else count(query)
+        companions[relation] = {"relation": relation, "rows": rows}
+    return {
+        "facts": "weft-storage-facts/0.1",
+        "receipt": ({"state": "present", "recordCount": items} if receipt else {"state": "absent"}),
+        "counts": {
+            "objects": count("SELECT count(*) FROM truss.object"),
+            "items": items,
+            "nodes": count("SELECT count(*) FROM truss.graph_copy_item WHERE live AND kind = 'node'"),
+            "links": count("SELECT count(*) FROM truss.graph_copy_item WHERE live AND kind = 'link'"),
+            "buckets": count("SELECT count(*) FROM truss.object_key_bucket"),
+            "guards": count("SELECT count(*) FROM truss.object_key_bucket"),
+            "edges": count("SELECT count(*) FROM truss.edge"),
+        },
+        "companions": [companions[relation] for relation in STORAGE_FACT_COMPANIONS],
+        "duplicates": {"bucketKeys": "0", "itemKeys": "0"},
+        "guards": {"hashMismatched": "0"},
+        "metadata": {"objectColumns": "0", "itemColumns": "0", "keySpellings": "0", "edgeEndTypes": "0"},
+    }
+
+
+def audit_python_bridge_storage_facts(connection):
+    """The structural half of the audit rides the installed wheel over the private
+    PG18 socket: the adapter projects one closed document from the stand-in tables,
+    the pure checker verifies it, and one planted orphan turns into exactly one
+    bounded finding without any new statement on the write path."""
+    create_audit_store(connection)
+    try:
+        insert_ledger_rows(connection)
+
+        # A clean projection proves everything and reports nothing; the receipt's
+        # presence is what carries the full-verification claim.
+        clean = json.loads(truss_host.weft.check_storage_facts(json.dumps(project_storage_facts(connection))))
+        assert clean == {
+            "audit": "weft-storage-facts/0.1",
+            "verified": True,
+            "receiptCoverage": "complete",
+            "findingsTotal": 0,
+            "findingsOmitted": 0,
+            "findings": [],
+        }, clean
+
+        # Without a receipt the same clean store reports absent coverage instead of
+        # claiming verification — an explicit status, never a silent pass.
+        unproven = json.loads(truss_host.weft.check_storage_facts(
+            json.dumps(project_storage_facts(connection, receipt=False))))
+        assert unproven["receiptCoverage"] == "absent" and unproven["verified"] is False
+        assert unproven["findingsTotal"] == 0, unproven
+
+        # Plant one real defect the row pages cannot surface — object 2 deleted
+        # underneath its live item — and let the adapter re-project. Its orphaned
+        # item reports naming the adapter-chosen identity digest and its orphaned
+        # bucket reports at group level, in canonical relation order; every pairing
+        # closure still balances against them.
+        connection.execute("DELETE FROM truss.object WHERE id = 2")
+        orphaned = project_storage_facts(connection)
+        group = next(g for g in orphaned["companions"] if g["relation"] == "item_without_object")
+        assert group["rows"] == "1", group
+        group["examples"] = [AUDIT_SAMPLE_TRUTH[1]["digest"][:16]]
+        report = json.loads(truss_host.weft.check_storage_facts(json.dumps(orphaned)))
+        assert report["verified"] is False and report["receiptCoverage"] == "complete"
+        assert report["findingsTotal"] == 2 and report["findingsOmitted"] == 0, report
+        findings = report["findings"]
+        assert len(findings) == 2, report
+        assert findings[0]["code"] == "STORAGE_FACT_ORPHAN", findings[0]
+        assert findings[0]["identity"] == AUDIT_SAMPLE_TRUTH[1]["digest"][:16], findings[0]
+        assert "item_without_object" in findings[0]["detail"] and len(findings[0]["detail"]) <= 256, findings[0]
+        assert findings[1]["code"] == "STORAGE_FACT_ORPHAN", findings[1]
+        assert findings[1]["identity"] is None and "bucket_without_object" in findings[1]["detail"], findings[1]
+
+        # Anything outside the closed shape refuses at the bridge as an operational
+        # error, not as a finding and not as a partial check.
+        wrong_token = project_storage_facts(connection)
+        wrong_token["facts"] = "weft-storage-facts/0.2"
+        try:
+            truss_host.weft.check_storage_facts(json.dumps(wrong_token))
+            raise AssertionError("a drifted facts token must refuse")
+        except ValueError as error:
+            assert str(error).startswith("STORAGE_FACT_INPUT_INVALID"), error
+        leading_zero = project_storage_facts(connection)
+        leading_zero["counts"]["objects"] = "04"
+        try:
+            truss_host.weft.check_storage_facts(json.dumps(leading_zero))
+            raise AssertionError("a non-canonical decimal must refuse")
+        except ValueError as error:
+            assert str(error).startswith("STORAGE_FACT_INPUT_INVALID"), error
+    finally:
+        connection.execute("DROP SCHEMA truss CASCADE")
+
 dsn = os.environ.get("WEFT_NATIVE_DSN", "")
 with psycopg.connect(dsn, autocommit=True) as connection:
     assert connection.info.server_version // 10_000 == 18
@@ -922,4 +1076,5 @@ with psycopg.connect(dsn, autocommit=True) as connection:
     audit_python_bridge_clean(connection)
     audit_python_bridge_bad_props(connection)
     audit_python_bridge_stale_continuation(connection)
-print("PostgreSQL 18 verified pinned definitions and restored search_path, setup and checked savepoints, a Function Scan with no Sort, bounded stored-record pages, and the W3 audit bridge proving checked pages over invented catalog data")
+    audit_python_bridge_storage_facts(connection)
+print("PostgreSQL 18 verified pinned definitions and restored search_path, setup and checked savepoints, a Function Scan with no Sort, bounded stored-record pages, the W3 audit bridge proving checked pages over invented catalog data, and the W3s storage-facts bridge projecting companion relations over the private socket")

@@ -158,6 +158,17 @@ fn prepare_record_audit_json(context: &str, resources: Vec<String>) -> PyResult<
             .map_err(record_audit_error)?;
     Ok(PreparedRecordAudit { inner })
 }
+/// Pure structural check of one normalized storage-facts document: the closed
+/// `weft-storage-facts/0.1` shape a backend adapter projects from its physical
+/// store (counts, companion relations, duplicate key groups, guard hashes,
+/// loader-written metadata and the load receipt). Structural checks always run in
+/// full independently of any item sample, never quote stored payloads, and refuse
+/// malformed input as STORAGE_FACT_INPUT_INVALID.
+#[pyfunction]
+fn check_storage_facts(facts_json: &str) -> PyResult<String> {
+    weft_runtime::truss_graph::record_check::check_storage_facts_text(facts_json)
+        .map_err(record_audit_error)
+}
 /// One bounded audit scan session over checked `records.read` pages. Feed every
 /// page of one read exactly once, in order; finish renders the versioned report.
 /// A malformed or oversized page refuses operationally and poisons the session:
@@ -285,6 +296,7 @@ fn weft(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(prepare_record_audit_json, m)?)?;
     m.add_class::<PreparedRecordAudit>()?;
     m.add_class::<RecordAuditScan>()?;
+    m.add_function(wrap_pyfunction!(check_storage_facts, m)?)?;
     #[cfg(feature = "truss-security-relationship-candidate")]
     {
         m.add_function(wrap_pyfunction!(

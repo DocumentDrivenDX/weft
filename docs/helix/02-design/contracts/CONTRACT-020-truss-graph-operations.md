@@ -1766,6 +1766,67 @@ findings as absent. A clean sample reports as a sample only:
 `verifiedFully` stays false unless the policy is full and no finding remains,
 so only a full scan claims full verification.
 
+#### 14.9 Normalized storage facts (`weft-storage-facts/0.1`, experimental)
+
+The structural half of the audit checks storage facts `records.read` cannot
+surface: missing or extra companions, duplicate keys, guard hashes,
+loader-written metadata columns, count closures and the whole-load count cross-check
+against the load receipt. A backend adapter owns the physical projection — it reads
+its own copy-store tables and renders exactly one `weft-storage-facts/0.1`
+document; the checker owns only the fact schema and the invariants above it, so it
+runs unchanged on any conforming backend. The Python bridge exposes it as one
+pure function, `check_storage_facts(facts_json)`, with no session, no SQL and no
+I/O. Structural checks always run in full independently of any item sample and are
+not affected by the sampling policy admitted in section 14.8.
+
+The document carries exactly these members:
+
+- `facts`: the token `weft-storage-facts/0.1`.
+- `receipt`: `{"state":"absent"}` when no load receipt exists, or
+  `{"state":"present","recordCount":d}` where `d` is the exact canonical decimal
+  carrier of the receipt's item count. Absence is an explicit coverage statement,
+  never collapsed into presence.
+- `counts`: the seven row-count carriers, each an exact canonical decimal string:
+  `objects`, `items`, `nodes`, `links`, `buckets`, `guards`, `edges`.
+- `companions`: an array enumerating each of the ten closed relations exactly
+  once — `item_without_object`, `object_without_item`, `object_without_bucket`,
+  `bucket_without_object`, `bucket_without_guard`, `guard_without_bucket`,
+  `edge_source_missing`, `edge_target_missing`, `link_item_without_edge`,
+  `edge_without_link_item` — as `{"relation":r,"rows":d}` and optionally
+  `"examples":[h,...]`: at most eight identity digests the adapter chose for
+  affected rows, never stored payloads. Every digest is lowercase hexadecimal,
+  nonempty, of even length and at most 64 characters; a group names at most as
+  many examples as it has rows, and more examples than rows report one clear
+  finding rather than one per example. Coverage is explicit: every relation is
+  enumerated, including with zero rows.
+- `duplicates`: `{"bucketKeys":d,"itemKeys":d}` duplicate key-group counts.
+- `guards`: `{"hashMismatched":d}` guard rows whose stored digest disagrees with
+  their bucket's digest.
+- `metadata`: `{"objectColumns":d,"itemColumns":d,"keySpellings":d,
+  "edgeEndTypes":d}` counts of loader-written column, key-spelling and endpoint
+  type anomalies.
+
+Every decimal is canonical: `"0"` or digits without a leading zero, within the
+`u64` bound. The whole document is bounded to 8 MiB of text and refuses as
+`STORAGE_FACT_INPUT_INVALID` before parsing when above it. Anything outside the
+closed shape refuses as `STORAGE_FACT_INPUT_INVALID`; nothing malformed is
+partially checked.
+
+The report carries the token `weft-storage-facts/0.1` in its `audit` member,
+`receiptCoverage` (`"complete"` when a receipt proved the load, `"absent"`
+otherwise), `findingsTotal`, `findingsOmitted` and at most 32 findings in fixed
+canonical order — companion groups first, then duplicate groups, guard hashes,
+metadata counters, count bounds, closure identities and the receipt cross-check —
+each naming a `STORAGE_FACT_*` code (`ORPHAN`, `DUPLICATE`, `GUARD_HASH`,
+`METADATA`, `COUNT_MISMATCH`, `RECEIPT_MISMATCH`), the adapter-chosen identity
+digest where a companion group named examples, and a detail bounded to 256
+characters quoting only counts and digests, never stored values.
+
+`verified` is true only when no finding remains anywhere and a receipt proved the
+whole-load count; an absent receipt reports as absent coverage rather than as a
+failure or a silent pass. Hosts combine per-backend reports by summing
+`findingsTotal`/`findingsOmitted` and must not treat omitted findings as absent.
+
 ### 16. Browser copy (experimental, PGlite 0.5.10)
 
 A dedicated local database holds one read-only replica. The page owns storage,
