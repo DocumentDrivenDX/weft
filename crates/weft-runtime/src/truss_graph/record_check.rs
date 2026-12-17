@@ -655,8 +655,11 @@ fn gate_identity(record: &J) -> Result<GateIdentity, RecordAuditError> {
     if kind != "node" && kind != "link" {
         return Err(refuse(CODE, "kind must be node or link"));
     }
+    // The gate and check_record apply one typeId rule: a canonical i32 decimal
+    // string. Parsing the same bound here keeps an overflow id from slipping past
+    // sampling as "skipped" while the full checker would refuse it.
     let type_id = member("typeId")?.to_string();
-    let type_id_num: i64 = type_id.parse().map_err(|_| refuse(CODE, "typeId must be an integer string"))?;
+    let type_id_num: i32 = type_id.parse().map_err(|_| refuse(CODE, "typeId must be an integer string"))?;
     if type_id != type_id_num.to_string() {
         return Err(refuse(CODE, "typeId is not its canonical rendering"));
     }
@@ -779,7 +782,9 @@ impl RecordAuditScan {
         Ok(json!({
             "audit": AUDIT_RESULT_SPEC,
             "policy": self.policy.to_json(),
-            "verifiedFully": self.policy == SamplePolicy::Full,
+            // A full scan claims full verification only when nothing remains:
+            // any finding, kept or omitted, keeps this false (contract 14.8).
+            "verifiedFully": self.policy == SamplePolicy::Full && self.findings_total == 0,
             "scanned": self.scanned,
             "checked": self.checked,
             "skipped": self.skipped,
@@ -1960,11 +1965,123 @@ mod tests {
         full.feed_page(&page_of(records.clone())).expect("the page feeds");
         let report = full.finish().expect("the scan reports");
         assert_eq!(report["policy"], json!({"mode": "full"}));
-        assert_eq!(report["verifiedFully"], true);
+        // Full policy, but one finding remains: verifiedFully stays false.
+        assert_eq!(report["verifiedFully"], false, "a dirty full scan does not claim full verification");
         assert_eq!(report["scanned"], 40);
         assert_eq!(report["checked"], 40);
         assert_eq!(report["skipped"], 0);
         assert_eq!(report["findingsTotal"], 1);
+    }
+
+    #[test]
+    fn audit_sampling_known_answers() {
+        // Literals computed outside the checker (printf | sha256sum) and copied in:
+        // SHA-256 of the ASCII preimage node|1|554d464b3101040568656c6c6f is
+        // 1c2234fbae967cf3fe67ef919e9ac7f96f270956e6f341efc05d559d9871b714. Its
+        // first eight bytes as a big-endian integer are 2027241037840678131,
+        // which modulo 7 is 3, so this identity is skipped at every=7.
+        const KNOWN_KEY_HEX: &str = "554d464b3101040568656c6c6f";
+        const KNOWN_BUCKET_HEX: &str = "756d662d6b65792d7475706c652d76313a6865783a3535346434363462333130313034303536383635366336633666";
+        const KNOWN_DIGEST: &str = "1c2234fbae967cf3fe67ef919e9ac7f96f270956e6f341efc05d559d9871b714";
+        assert_eq!(identity_digest("node", "1", KNOWN_KEY_HEX), KNOWN_DIGEST, "the digest pins its preimage kind|typeId|itemKey");
+        assert!(!sample_selected(KNOWN_DIGEST, SamplePolicy::Every(7)), "2027241037840678131 % 7 = 3 skips this identity at every=7");
+
+        // End to end: a 1-in-7 scan skips the known row, a full scan of the same
+        // page checks it, so the sample provably checks fewer rows than full.
+        let audit = prepare_default();
+        let item = json!({"node": {"type": ["docs", "audit", "Note"], "key": [str_cell("hello")], "values": {}, "version": "1"}});
+        let props = json!({"11": str_cell("hello")});
+        let record = json!({"kind": "node", "typeId": "1", "itemKey": KNOWN_KEY_HEX, "item": jb(&item), "props": jb(&props), "bucketKey": KNOWN_BUCKET_HEX, "sourceKey": "", "targetKey": ""});
+        let shared = audit.into_shared();
+        let mut sampled = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
+        sampled.feed_page(&page_of(vec![record.clone()])).expect("the page feeds");
+        let report = sampled.finish().expect("the scan reports");
+        assert_eq!(report["skipped"], 1, "the known identity falls outside the 1-in-7 sample");
+        assert_eq!(report["checked"], 0);
+        let mut full = RecordAudit::scan(shared, None).expect("default options parse");
+        full.feed_page(&page_of(vec![record])).expect("the page feeds");
+        let report = full.finish().expect("the scan reports");
+        assert_eq!(report["checked"], 1);
+        assert_eq!(report["skipped"], 0);
+    }
+
+    #[test]
+    fn audit_sampling_selects_expected_subset() {
+        // Twelve synthetic identities whose digests were computed outside the
+        // checker (python hashlib, first eight bytes big-endian mod 3) and copied
+        // in as literals. At every=3 exactly the keys "10" and "11" fall inside
+        // the sample. Each row tampers props against the item so every selected
+        // row yields exactly one finding naming its externally known digest.
+        let table: [(&str, &str); 12] = [
+            ("10", "b29bb310af8684c9fa0483f4a3a275a9c5679f39f12ad5774d9d5e7d7b7668d9"),
+            ("11", "f72e8487a2ac7fc884b67f1d66b95ab34ec9236e32b60fa8e667b3242b04ad0c"),
+            ("12", "da33b2cd50d62cc10f185d435630d9427cd832b872b587343f17bf5e2c39efb3"),
+            ("13", "0f70d27fa1094e696d97af1af2021978e03c7d96c7e1faafe81f2e99e23aab42"),
+            ("14", "fcb95ece5c97aeb686b5fcdab9399d1dea5a94a5c909f8a8ad15cad1612dfc5b"),
+            ("15", "128f90da9b6b4afdfd379549cc6f76f98f199f36c060722bb70d9b759451ea28"),
+            ("16", "3837cefdcac0a548438fad7eb6b8052b696b743f3d08dfd3c3ef8e8c00a1b69f"),
+            ("17", "dcec9a92e6f0d499e46ea556bc037ab1e7e24df99070b9fb85b351b030fd97ec"),
+            ("18", "49268468326186c131b94e1db178105fc10bc58a8e93c1149fc04cb03351ff2c"),
+            ("19", "96b90b9d284561b846b35fc758ba2c49d0805b97e0ae5bbf01f4dd221bfa72cc"),
+            ("1a", "3f7927f66e673568e43c1740defeaefc2ab29efffabb9908112a06c4188ecf51"),
+            ("1b", "92fdbe0f7f6307acbd0418217ef91fe5927216346d4c6fb572ad4558b4ff038b"),
+        ];
+        let selected_keys = ["10", "11"];
+        let selected_digests: Vec<String> = selected_keys
+            .iter()
+            .map(|k| table.iter().find(|(key, _)| *key == *k).unwrap().1.to_string())
+            .collect();
+        let audit = prepare_default();
+        let records: Vec<J> = table
+            .iter()
+            .map(|(key, _)| {
+                let item = json!({"node": {"type": ["docs", "audit", "Note"], "key": [str_cell("hello")], "values": {}, "version": "1"}});
+                let props = json!({"11": str_cell("tampered")});
+                json!({"kind": "node", "typeId": "1", "itemKey": key, "item": jb(&item), "props": jb(&props), "bucketKey": key, "sourceKey": "", "targetKey": ""})
+            })
+            .collect();
+        let shared = audit.into_shared();
+        let mut scan = RecordAudit::scan(Arc::clone(&shared), Some(&json!({"mode": "sample", "every": 3}))).expect("options parse");
+        scan.feed_page(&page_of(records)).expect("the page feeds");
+        let report = scan.finish().expect("the scan reports");
+        assert_eq!(report["scanned"], 12);
+        assert_eq!(report["checked"], selected_keys.len(), "exactly the externally computed subset is checked");
+        assert_eq!(report["skipped"], 12 - selected_keys.len());
+        assert!(report["checked"].as_u64().unwrap() > 0 && report["checked"].as_u64().unwrap() < 12, "neither an always-select nor a never-select rule");
+        assert_eq!(report["findingsTotal"], selected_keys.len() as u64, "each selected row disagrees exactly once");
+        let identities: Vec<String> = report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["identity"].as_str().unwrap().to_string())
+            .collect();
+        let mut sorted_ids = identities.clone();
+        sorted_ids.sort();
+        let mut want = selected_digests.clone();
+        want.sort();
+        assert_eq!(sorted_ids, want, "the findings name exactly the externally computed digests");
+    }
+
+    #[test]
+    fn audit_gate_refuses_int32_overflow_type_id() {
+        // One typeId rule across gate and checker: a canonical integer outside
+        // int32 refuses everywhere, so sampling can never silently skip it.
+        let audit = prepare_default();
+        let mut record = note_record(&audit, "n-1", &[]);
+        record["typeId"] = json!("2147483648");
+        // The full checker refuses the same string before any proof.
+        assert_eq!(code_of(audit.check_page(&page_of(vec![record.clone()]))), CODE_RECORD_INVALID);
+        let shared = audit.into_shared();
+        let mut scan = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
+        scan.feed_page(&page_of(vec![record])).expect("the page feeds");
+        let report = scan.finish().expect("the scan reports");
+        assert_eq!(report["scanned"], 1);
+        assert_eq!(report["checked"], 1, "an overflow id is a checked finding, never a silent skip");
+        assert_eq!(report["skipped"], 0);
+        assert_eq!(report["findingsTotal"], 1);
+        let findings = sorted_findings(&report);
+        assert_eq!(findings[0].0, CODE_RECORD_INVALID);
+        assert_eq!(findings[0].1, "null", "the gate refused before proving an identity");
     }
 
     #[test]
@@ -1992,6 +2109,7 @@ mod tests {
         assert_eq!(report["skipped"], 0);
         assert_eq!(report["findingsTotal"], count);
         assert_eq!(report["findingsOmitted"], count - MAX_REPORTED_FINDINGS);
+        assert_eq!(report["verifiedFully"], false, "omitted findings are still findings");
         let findings = report["findings"].as_array().unwrap();
         assert_eq!(findings.len(), MAX_REPORTED_FINDINGS, "the report keeps a bounded prefix");
         for finding in findings {
@@ -2086,7 +2204,7 @@ mod tests {
         let report = scan.finish().expect("the scan reports");
         assert_eq!(report["audit"], AUDIT_RESULT_SPEC);
         assert_eq!(report["policy"], json!({"mode": "full"}));
-        assert_eq!(report["verifiedFully"], true, "a full scan claims full verification");
+        assert_eq!(report["verifiedFully"], false, "a full scan with findings remaining does not claim full verification");
         assert_eq!(report["scanned"], 4);
         assert_eq!(report["checked"], 4, "full checks every row");
         assert_eq!(report["skipped"], 0);
@@ -2101,7 +2219,7 @@ mod tests {
 
         // A clean sample is reported as a sample only: never as full verification.
         let mut sampled = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
-        sampled.feed_page(&page_of(vec![clean_note])).expect("the page feeds");
+        sampled.feed_page(&page_of(vec![clean_note.clone()])).expect("the page feeds");
         let report = sampled.finish().expect("the scan reports");
         assert_eq!(report["policy"], json!({"mode": "sample", "every": 7}));
         assert_eq!(report["verifiedFully"], false, "a clean sample claims only the sample");
@@ -2109,5 +2227,13 @@ mod tests {
         // Whether that one row was proved depends on its identity alone.
         assert_eq!(report["checked"], if selected { 1 } else { 0 });
         assert_eq!(report["skipped"], if selected { 0 } else { 1 });
+
+        // A clean full scan is the only case that claims full verification.
+        let mut clean_full = RecordAudit::scan(Arc::clone(&shared), None).expect("default options parse");
+        clean_full.feed_page(&page_of(vec![clean_note])).expect("the page feeds");
+        let report = clean_full.finish().expect("the scan reports");
+        assert_eq!(report["policy"], json!({"mode": "full"}));
+        assert_eq!(report["verifiedFully"], true, "a clean full scan claims full verification");
+        assert_eq!(report["findingsTotal"], 0);
     }
 }
