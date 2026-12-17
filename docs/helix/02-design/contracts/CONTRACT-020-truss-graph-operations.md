@@ -1794,11 +1794,11 @@ The document carries exactly these members:
   `edge_source_missing`, `edge_target_missing`, `link_item_without_edge`,
   `edge_without_link_item` — as `{"relation":r,"rows":d}` and optionally
   `"examples":[h,...]`: at most eight identity digests the adapter chose for
-  affected rows, never stored payloads. Every digest is nonempty, of even
-  length and at most 64 characters; a group names at most as many examples as
-  it has rows, and more examples than rows report one clear finding rather
-  than one per example. Coverage is explicit: every relation is enumerated,
-  including with zero rows.
+  affected rows, never stored payloads. Every digest is lowercase hexadecimal,
+  nonempty, of even length and at most 64 characters; a group names at most as
+  many examples as it has rows, and more examples than rows report one clear
+  finding rather than one per example. Coverage is explicit: every relation is
+  enumerated, including with zero rows.
 - `duplicates`: `{"bucketKeys":d,"itemKeys":d}` duplicate key-group counts.
 - `guards`: `{"hashMismatched":d}` guard rows whose stored digest disagrees with
   their bucket's digest.

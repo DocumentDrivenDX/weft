@@ -2942,6 +2942,44 @@ mod tests {
     }
 
     #[test]
+    fn audit_structural_item_columns_injected() {
+        // Item rows carrying loader-written columns ride as one
+        // STORAGE_FACT_METADATA finding with its full literal detail.
+        let mut facts = facts_clean();
+        facts["metadata"]["itemColumns"] = json!("1");
+        let report = facts_report(&facts);
+        assert_eq!(report["audit"], json!("weft-storage-facts/0.1"));
+        assert_eq!(report["verified"], false);
+        assert_eq!(report["receiptCoverage"], "complete");
+        assert_eq!(report["findingsTotal"], 1);
+        assert_eq!(report["findingsOmitted"], 0);
+        let findings = report["findings"].as_array().expect("one finding rides");
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0]["code"], "STORAGE_FACT_METADATA");
+        assert_eq!(findings[0]["identity"], json!(null));
+        assert_eq!(findings[0]["detail"], json!("item rows with unexpected loader-written columns: 1"));
+    }
+
+    #[test]
+    fn audit_structural_edge_end_types_injected() {
+        // An edge whose endpoint type disagrees with its object row rides as one
+        // STORAGE_FACT_METADATA finding with its full literal detail.
+        let mut facts = facts_clean();
+        facts["metadata"]["edgeEndTypes"] = json!("1");
+        let report = facts_report(&facts);
+        assert_eq!(report["audit"], json!("weft-storage-facts/0.1"));
+        assert_eq!(report["verified"], false);
+        assert_eq!(report["receiptCoverage"], "complete");
+        assert_eq!(report["findingsTotal"], 1);
+        assert_eq!(report["findingsOmitted"], 0);
+        let findings = report["findings"].as_array().expect("one finding rides");
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0]["code"], "STORAGE_FACT_METADATA");
+        assert_eq!(findings[0]["identity"], json!(null));
+        assert_eq!(findings[0]["detail"], json!("edges whose endpoint type disagrees with the object row: 1"));
+    }
+
+    #[test]
     fn audit_structural_duplicate_item_keys_injected() {
         // A duplicate item-key group rides as one STORAGE_FACT_DUPLICATE finding with
         // its full literal detail, after any companion findings and before guard hashes.
