@@ -498,10 +498,30 @@ def audit_identity_digest(kind, type_id, item_key):
     return hashlib.sha256(f"{kind}|{type_id}|{item_key}".encode("utf-8")).hexdigest()
 
 
-def sample_selected(digest_hex, every):
-    """Whether one identity falls inside a 1-in-every sample: the first eight digest
-    bytes as a big-endian integer, modulo every, zero."""
-    return int.from_bytes(bytes.fromhex(digest_hex)[:8], "big") % every == 0
+# Ground truth for the four fixture identities, computed outside this file with od,
+# sha256sum and plain modulo arithmetic over the ASCII preimage CONTRACT-020 §14.8
+# defines — kind|typeId|itemKey, the item key in its stored UMFK1 hex spelling —
+# reduced by taking the first eight digest bytes as a big-endian integer modulo
+# every. Pasted as literals so the selection assertions ride values no helper here
+# recomputes; the key-tuple spelling stays pinned by the known-answer vectors above.
+AUDIT_SAMPLE_TRUTH = [
+    {"kind": "node", "type_id": "1",
+     "item_key": "554d464b3101040b66697273742d656e747279",   # note "first-entry"
+     "digest": "0be8e19d373d67e931c1389425cd390623743449a8b94dd435362c354d76d7bb",
+     "mod": {2: 1, 7: 6, 1_000_000: 965737}},
+    {"kind": "node", "type_id": "1",
+     "item_key": "554d464b3101040c7365636f6e642d656e747279",  # note "second-entry"
+     "digest": "126e84a8380a503dc539c8ea80b21eeb78da8b60275da5eb1a6d51402f66652a",
+     "mod": {2: 1, 7: 0, 1_000_000: 447165}},
+    {"kind": "node", "type_id": "2",
+     "item_key": "554d464b31010406757267656e74",             # tag "urgent"
+     "digest": "851673c7983af58732dfc120dd61685654ea0813a2aa81d638c6cf76b60ede8a",
+     "mod": {2: 1, 7: 2, 1_000_000: 736839}},
+    {"kind": "link", "type_id": "3",
+     "item_key": "554d464b310104086c696e6b2d6f6e65",          # link "link-one"
+     "digest": "51543fe9e5b2d4dbb1bc91ae17443f3672124c0d0879dc4cc98eae381b4bd70c",
+     "mod": {2: 1, 7: 3, 1_000_000: 490139}},
+]
 
 
 # Invented source document for this fixture: one ledger module holding a note record
@@ -577,11 +597,13 @@ def create_audit_store(connection):
         """)
 
 
-def insert_ledger_rows(connection, tamper_props=None):
+def insert_ledger_rows(connection, tamper_props=None, tamper_object_id=1):
     """Seed four live rows — two notes, one tag, one link between them — through the
     storage spellings the audit re-proves: UMFK1 key tuples, transport bucket bytes
-    and items rendered by PostgreSQL's own jsonb. Returns the derived key hexes so
-    callers can name rows without recomputing them."""
+    and items rendered by PostgreSQL's own jsonb. When tamper_props is given it
+    rewrites the props of tamper_object_id, planting an item/props disagreement on
+    that named row. Returns the derived key hexes so callers can name rows without
+    recomputing them."""
     def str_cell(text):
         return {"kind": "string", "text": text}
 
@@ -615,7 +637,7 @@ def insert_ledger_rows(connection, tamper_props=None):
         4: {"31": str_cell(link_id)},
     }
     if tamper_props is not None:
-        props[1] = tamper_props(props[1])
+        props[tamper_object_id] = tamper_props(props[tamper_object_id])
     buckets = [(1, 1, 1, bytes.fromhex(bucket_hex(keys["n1"]))),
                (2, 1, 1, bytes.fromhex(bucket_hex(keys["n2"]))),
                (3, 2, 1, bytes.fromhex(bucket_hex(keys["t1"]))),
@@ -714,20 +736,26 @@ def audit_python_bridge_clean(connection):
             "findingsTotal": 0, "findingsOmitted": 0, "findings": [],
         }, report
 
-        # Sample reporting over the identical pages: selection rides the stable
-        # identity digest alone, so the counts follow the same arithmetic the
-        # contract states, and a sample never claims full verification.
-        identities = [(record["kind"], record["typeId"], record["itemKey"])
-                      for page in (first, second) for record in page["records"]]
+        # Sample reporting rides the pasted ground truth instead of an in-file
+        # mirror of the digest rule: the checker's own identities must equal the
+        # literals below, and exactly the keys whose pasted modulo result is zero
+        # are selected — asserted as identity sets at every rate, not just counts.
+        page_identities = {(record["kind"], str(record["typeId"]), record["itemKey"])
+                           for page in (first, second) for record in page["records"]}
+        assert page_identities == {(row["kind"], row["type_id"], row["item_key"])
+                                   for row in AUDIT_SAMPLE_TRUTH}, page_identities
+        for row in AUDIT_SAMPLE_TRUTH:
+            assert audit_identity_digest(row["kind"], row["type_id"], row["item_key"]) == row["digest"]
         for every in (2, 7, 1_000_000):
-            wanted = sum(sample_selected(audit_identity_digest(*identity), every) for identity in identities)
+            selected = {(row["kind"], row["type_id"], row["item_key"])
+                        for row in AUDIT_SAMPLE_TRUTH if row["mod"][every] == 0}
             sampled = audit.scan(json.dumps({"mode": "sample", "every": every}))
             sampled.feed_page(json.dumps(first))
             sampled.feed_page(json.dumps(second))
             sreport = json.loads(sampled.finish())
             assert sreport["policy"] == {"mode": "sample", "every": every}
             assert sreport["verifiedFully"] is False
-            assert (sreport["scanned"], sreport["checked"], sreport["skipped"]) == (4, wanted, 4 - wanted)
+            assert (sreport["scanned"], sreport["checked"], sreport["skipped"]) == (4, len(selected), 4 - len(selected))
             assert sreport["findingsTotal"] == 0 and sreport["findings"] == []
 
         # Option refusals happen before any row counts.
@@ -746,12 +774,18 @@ def audit_python_bridge_bad_props(connection):
     audit = truss_host.weft.prepare_record_audit_json(json.dumps(ledger_context()), resources)
     create_audit_store(connection)
     try:
-        def tamper(first_note_props):
-            tampered = dict(first_note_props)
+        # The every=7 sample selects exactly one fixture row per the pasted modulo
+        # results; tamper that row so the sampled finding has to name its literal
+        # digest rather than any other row's.
+        [selected_row] = [row for row in AUDIT_SAMPLE_TRUTH if row["mod"][7] == 0]
+        assert selected_row["item_key"] == "554d464b3101040c7365636f6e642d656e747279"
+
+        def tamper(second_note_props):
+            tampered = dict(second_note_props)
             tampered["11"] = {"kind": "string", "text": "tampered-title"}
             return tampered
 
-        keys = insert_ledger_rows(connection, tamper_props=tamper)
+        insert_ledger_rows(connection, tamper_props=tamper, tamper_object_id=2)
         with connection.transaction():
             connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             page = audit_read(connection)["value"]
@@ -768,8 +802,22 @@ def audit_python_bridge_bad_props(connection):
         assert len(report["findings"]) == 1
         [finding] = report["findings"]
         assert finding["code"] == "RECORD_AUDIT_RECORD_INVALID"
-        assert finding["identity"] == audit_identity_digest("node", "1", keys["n1"])
+        assert finding["identity"] == selected_row["digest"]
         assert "props property 11 disagrees" in finding["detail"]
+
+        # Under the every=7 sample only the tampered row is examined, and its lone
+        # finding names the same pasted digest.
+        sampled = audit.scan(json.dumps({"mode": "sample", "every": 7}))
+        sampled.feed_page(json.dumps(page))
+        sreport = json.loads(sampled.finish())
+        assert sreport["policy"] == {"mode": "sample", "every": 7}
+        assert sreport["verifiedFully"] is False
+        assert (sreport["scanned"], sreport["checked"], sreport["skipped"]) == (4, 1, 3)
+        assert sreport["findingsTotal"] == 1 and sreport["findingsOmitted"] == 0
+        [sfinding] = sreport["findings"]
+        assert sfinding["code"] == "RECORD_AUDIT_RECORD_INVALID"
+        assert sfinding["identity"] == selected_row["digest"]
+        assert "props property 11 disagrees" in sfinding["detail"]
     finally:
         connection.execute("DROP SCHEMA truss CASCADE")
 
