@@ -1666,13 +1666,23 @@ fn evaluate_storage_facts(p: &ParsedFacts) -> J {
 
     // 1. Companion groups in canonical relation order. A group with named examples
     // reports one identity-carrying finding per example; a group without them
-    // reports once at group level. Neither ever quotes a stored payload.
+    // reports once at group level. Neither ever quotes a stored payload. Examples
+    // can only describe rows the group actually counted: naming more identities
+    // than rows — any example over a zero-row group included — contradicts itself
+    // and reports as one clear finding rather than one per example.
     for (relation, group) in COMPANION_RELATIONS.iter().zip(&p.companions) {
-        if group.rows == 0 {
+        if group.examples.is_empty() {
+            if group.rows > 0 {
+                emit(FINDING_ORPHAN, None, format!("companion {relation}: {} rows lack their counterpart", group.rows));
+            }
             continue;
         }
-        if group.examples.is_empty() {
-            emit(FINDING_ORPHAN, None, format!("companion {relation}: {} rows lack their counterpart", group.rows));
+        if group.examples.len() as u64 > group.rows {
+            emit(
+                FINDING_ORPHAN,
+                None,
+                format!("companion {relation}: {} identity examples above {} affected rows", group.examples.len(), group.rows),
+            );
         } else {
             for digest in &group.examples {
                 emit(FINDING_ORPHAN, Some(digest.clone()), format!("companion {relation}: stored row {digest}"));
@@ -1772,13 +1782,18 @@ fn evaluate_storage_facts(p: &ParsedFacts) -> J {
         }
     }
 
+    // Coverage is complete only when a present receipt proved the whole-load count:
+    // a receipt whose count disagrees proves nothing and reads as absent, matching
+    // the contract's closed vocabulary.
+    let receipt_proved = matches!(&p.receipt, Some((count, _)) if *count == c.items);
+
     json!({
         "audit": STORAGE_FACTS_SPEC,
         // Full verification claims both halves: no finding anywhere and a receipt
-        // that proved the whole-load count. Without a receipt the coverage is
-        // explicitly absent and verified stays false.
-        "verified": total == 0 && p.receipt.is_some(),
-        "receiptCoverage": if p.receipt.is_some() { "complete" } else { "absent" },
+        // that proved the whole-load count. Without a proving receipt the coverage
+        // is explicitly absent and verified stays false.
+        "verified": total == 0 && receipt_proved,
+        "receiptCoverage": if receipt_proved { "complete" } else { "absent" },
         "findingsTotal": total,
         "findingsOmitted": total.saturating_sub(kept.len()),
         "findings": kept.iter().map(AuditFinding::to_json).collect::<Vec<_>>(),
@@ -2635,16 +2650,24 @@ mod tests {
     /// four buckets, four guards, one edge, no discrepancies, receipt proving four.
     fn facts_clean() -> J {
         json!({
-            "facts": STORAGE_FACTS_SPEC,
+            "facts": "weft-storage-facts/0.1",
             "receipt": {"state": "present", "recordCount": "4"},
             "counts": {
                 "objects": "4", "items": "4", "nodes": "3", "links": "1",
                 "buckets": "4", "guards": "4", "edges": "1"
             },
-            "companions": COMPANION_RELATIONS
-                .iter()
-                .map(|relation| json!({"relation": relation, "rows": "0"}))
-                .collect::<Vec<_>>(),
+            "companions": [
+                {"relation": "item_without_object", "rows": "0"},
+                {"relation": "object_without_item", "rows": "0"},
+                {"relation": "object_without_bucket", "rows": "0"},
+                {"relation": "bucket_without_object", "rows": "0"},
+                {"relation": "bucket_without_guard", "rows": "0"},
+                {"relation": "guard_without_bucket", "rows": "0"},
+                {"relation": "edge_source_missing", "rows": "0"},
+                {"relation": "edge_target_missing", "rows": "0"},
+                {"relation": "link_item_without_edge", "rows": "0"},
+                {"relation": "edge_without_link_item", "rows": "0"}
+            ],
             "duplicates": {"bucketKeys": "0", "itemKeys": "0"},
             "guards": {"hashMismatched": "0"},
             "metadata": {"objectColumns": "0", "itemColumns": "0", "keySpellings": "0", "edgeEndTypes": "0"},
@@ -2661,7 +2684,7 @@ mod tests {
     fn audit_structural_orphan_duplicate_hash() {
         // The clean invented document proves: verified, complete coverage, nothing reported.
         let clean = facts_report(&facts_clean());
-        assert_eq!(clean["audit"], json!(STORAGE_FACTS_SPEC));
+        assert_eq!(clean["audit"], json!("weft-storage-facts/0.1"));
         assert_eq!(clean["verified"], true);
         assert_eq!(clean["receiptCoverage"], "complete");
         assert_eq!(clean["findingsTotal"], 0);
@@ -2690,15 +2713,16 @@ mod tests {
         // then the duplicate group, the guard hash and the broken pairing closure.
         assert_eq!(findings[0]["code"], "STORAGE_FACT_ORPHAN");
         assert_eq!(findings[0]["identity"], "0102030405060708");
-        assert!(findings[0]["detail"].as_str().unwrap().contains("item_without_object"));
+        assert_eq!(findings[0]["detail"], json!("companion item_without_object: stored row 0102030405060708"));
         assert_eq!(findings[1]["code"], "STORAGE_FACT_ORPHAN");
         assert_eq!(findings[1]["identity"], "0a0b0c0d0e0f1011");
+        assert_eq!(findings[1]["detail"], json!("companion item_without_object: stored row 0a0b0c0d0e0f1011"));
         assert_eq!(findings[2]["code"], "STORAGE_FACT_DUPLICATE");
-        assert!(findings[2]["detail"].as_str().unwrap().contains("bucket-key"));
+        assert_eq!(findings[2]["detail"], json!("duplicate bucket-key groups: 1"));
         assert_eq!(findings[3]["code"], "STORAGE_FACT_GUARD_HASH");
-        assert!(findings[3]["detail"].as_str().unwrap().contains('1'));
+        assert_eq!(findings[3]["detail"], json!("guard rows whose stored hash disagrees with the bucket digest: 1"));
         assert_eq!(findings[4]["code"], "STORAGE_FACT_COUNT_MISMATCH");
-        assert!(findings[4]["detail"].as_str().unwrap().contains("object/item"));
+        assert_eq!(findings[4]["detail"], json!("object/item: 4 matched rows vs 2 matched counterparts"));
         for finding in findings {
             assert!(finding["detail"].as_str().unwrap().chars().count() <= DIAGNOSTIC_LIMIT);
         }
@@ -2758,21 +2782,22 @@ mod tests {
         assert_eq!(report["findingsTotal"], 0, "an absent receipt reports no discrepancy finding");
         assert_eq!(report["findings"], json!([]));
 
-        // A receipt that disagrees with the stored item count is a whole-load count
-        // mismatch; both exact decimal carriers ride the bounded detail.
+        // A receipt that disagrees with the stored item count proves nothing: the
+        // whole-load cross-check reports the mismatch and coverage reads absent,
+        // because complete claims only what a receipt proved. Both exact decimal
+        // carriers ride the bounded detail.
         let mut mismatched = facts_clean();
         mismatched["receipt"] = json!({"state": "present", "recordCount": "5"});
         let report = facts_report(&mismatched);
         assert_eq!(report["verified"], false);
-        assert_eq!(report["receiptCoverage"], "complete");
+        assert_eq!(report["receiptCoverage"], "absent");
         assert_eq!(report["findingsTotal"], 1);
         let findings = report["findings"].as_array().expect("one finding rides");
         assert_eq!(findings.len(), 1);
         let finding = &findings[0];
         assert_eq!(finding["code"], "STORAGE_FACT_RECEIPT_MISMATCH");
         assert_eq!(finding["identity"], json!(null));
-        assert!(finding["detail"].as_str().unwrap().contains('5'), "the receipt carrier rides exactly");
-        assert!(finding["detail"].as_str().unwrap().contains('4'), "the stored count rides exactly");
+        assert_eq!(finding["detail"], json!("load receipt records 5 items but the store holds 4 items"));
 
         // The partition closure: items must split exactly into nodes and links.
         let mut torn = facts_clean();
@@ -2783,7 +2808,7 @@ mod tests {
         assert_eq!(findings.len(), 1);
         let finding = &findings[0];
         assert_eq!(finding["code"], "STORAGE_FACT_COUNT_MISMATCH");
-        assert!(finding["detail"].as_str().unwrap().contains("partition"));
+        assert_eq!(finding["detail"], json!("partition: nodes + links (2 + 1) must equal items (4)"));
 
         // A bound violation: more orphaned objects than objects exist contradicts
         // itself, and the object/item pairing underflows with it — both report.
@@ -2793,10 +2818,11 @@ mod tests {
         assert_eq!(report["findingsTotal"], 3);
         let findings = report["findings"].as_array().expect("findings ride as an array");
         assert_eq!(findings[0]["code"], "STORAGE_FACT_ORPHAN");
+        assert_eq!(findings[0]["detail"], json!("companion object_without_item: 5 rows lack their counterpart"));
         assert_eq!(findings[1]["code"], "STORAGE_FACT_COUNT_MISMATCH");
-        assert!(findings[1]["detail"].as_str().unwrap().contains("bound"));
+        assert_eq!(findings[1]["detail"], json!("object_without_item counts 5 rows above its bound 4"));
         assert_eq!(findings[2]["code"], "STORAGE_FACT_COUNT_MISMATCH");
-        assert!(findings[2]["detail"].as_str().unwrap().contains("underflow"));
+        assert_eq!(findings[2]["detail"], json!("object/item: pairing counts underflow"));
     }
 
     #[test]
@@ -2824,7 +2850,7 @@ mod tests {
 
         let text = check_storage_facts_text(&facts.to_string()).expect("the facts document checks");
         let report: J = serde_json::from_str(&text).expect("the report renders");
-        assert_eq!(report["audit"], json!(STORAGE_FACTS_SPEC));
+        assert_eq!(report["audit"], json!("weft-storage-facts/0.1"));
         assert_eq!(report["findingsTotal"], 48);
         assert_eq!(report["findingsOmitted"], 16);
         let kept = report["findings"].as_array().expect("findings ride as an array");
@@ -2833,16 +2859,161 @@ mod tests {
         // Determinism: the same document renders byte-identically every time.
         assert_eq!(check_storage_facts_text(&facts.to_string()).expect("renders again"), text);
         // Canonical order: the first kept findings are the first relation's examples
-        // in supplied order, each carrying its adapter digest as identity.
+        // in supplied order, each carrying its adapter digest as identity and its
+        // full literal detail.
+        const FIRST_RELATION_ROWS: [(&str, &str); 8] = [
+            ("00000000000000aa", "companion item_without_object: stored row 00000000000000aa"),
+            ("00000000000000ab", "companion item_without_object: stored row 00000000000000ab"),
+            ("00000000000000ac", "companion item_without_object: stored row 00000000000000ac"),
+            ("00000000000000ad", "companion item_without_object: stored row 00000000000000ad"),
+            ("00000000000000ae", "companion item_without_object: stored row 00000000000000ae"),
+            ("00000000000000af", "companion item_without_object: stored row 00000000000000af"),
+            ("00000000000000b0", "companion item_without_object: stored row 00000000000000b0"),
+            ("00000000000000b1", "companion item_without_object: stored row 00000000000000b1"),
+        ];
         for (i, finding) in kept.iter().take(MAX_COMPANION_EXAMPLES).enumerate() {
             assert_eq!(finding["code"], "STORAGE_FACT_ORPHAN");
-            assert_eq!(finding["identity"], json!(format!("{:016x}", DIGEST_BASE + i as u64)), "example {i} rides in order");
-            assert!(finding["detail"].as_str().unwrap().contains("item_without_object"));
+            assert_eq!(finding["identity"], json!(FIRST_RELATION_ROWS[i].0), "example {i} rides in order");
+            assert_eq!(finding["detail"], json!(FIRST_RELATION_ROWS[i].1));
             assert!(finding["detail"].as_str().unwrap().chars().count() <= DIAGNOSTIC_LIMIT);
         }
         // Every kept finding stays inside the closed code set; omitted ones are
         // counted, never silently dropped.
         assert!(kept.iter().all(|f| f["code"] == "STORAGE_FACT_ORPHAN"));
         assert_eq!(report["findingsTotal"], json!(kept.len() as u64 + report["findingsOmitted"].as_u64().expect("omission count")));
+    }
+
+    #[test]
+    fn audit_structural_example_count_over_rows() {
+        // Examples can only describe rows the group counted. Naming any example over
+        // a zero-row group contradicts itself and must produce a finding, never a
+        // silent pass — even under an otherwise proving receipt.
+        let mut zero_rows = facts_clean();
+        zero_rows["companions"][0] = json!({"relation": "item_without_object", "rows": "0", "examples": ["abcd"]});
+        let report = facts_report(&zero_rows);
+        assert_eq!(report["audit"], json!("weft-storage-facts/0.1"));
+        assert_eq!(report["verified"], false, "an example over a zero-row group cannot verify clean");
+        assert_eq!(report["receiptCoverage"], "complete");
+        assert_eq!(report["findingsTotal"], 1);
+        assert_eq!(report["findingsOmitted"], 0);
+        let findings = report["findings"].as_array().expect("one finding rides");
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0]["code"], "STORAGE_FACT_ORPHAN");
+        assert_eq!(findings[0]["identity"], json!(null));
+        assert_eq!(findings[0]["detail"], json!("companion item_without_object: 1 identity examples above 0 affected rows"));
+
+        // Eight digests over a single row reject with one clear finding rather than
+        // eight stored-row findings; edge_source_missing feeds no closure pairing,
+        // so exactly this one finding rides.
+        let mut crowded = facts_clean();
+        let digests: Vec<String> = (0..8).map(|i| format!("{:016x}", 0xc0 + i)).collect();
+        crowded["companions"][6] = json!({"relation": "edge_source_missing", "rows": "1", "examples": digests});
+        let report = facts_report(&crowded);
+        assert_eq!(report["verified"], false);
+        assert_eq!(report["findingsTotal"], 1, "one clear finding, not one per example");
+        let findings = report["findings"].as_array().expect("one finding rides");
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0]["code"], "STORAGE_FACT_ORPHAN");
+        assert_eq!(findings[0]["identity"], json!(null));
+        assert_eq!(findings[0]["detail"], json!("companion edge_source_missing: 8 identity examples above 1 affected rows"));
+    }
+
+    #[test]
+    fn audit_structural_metadata_injected() {
+        // Loader-written column and spelling anomalies ride as STORAGE_FACT_METADATA
+        // findings in fixed order, each with its full literal detail.
+        let mut facts = facts_clean();
+        facts["metadata"]["objectColumns"] = json!("1");
+        facts["metadata"]["keySpellings"] = json!("1");
+        let report = facts_report(&facts);
+        assert_eq!(report["audit"], json!("weft-storage-facts/0.1"));
+        assert_eq!(report["verified"], false);
+        assert_eq!(report["receiptCoverage"], "complete");
+        assert_eq!(report["findingsTotal"], 2);
+        assert_eq!(report["findingsOmitted"], 0);
+        let findings = report["findings"].as_array().expect("findings ride as an array");
+        assert_eq!(findings.len(), 2);
+        assert_eq!(findings[0]["code"], "STORAGE_FACT_METADATA");
+        assert_eq!(findings[0]["identity"], json!(null));
+        assert_eq!(findings[0]["detail"], json!("object rows with unexpected loader-written columns: 1"));
+        assert_eq!(findings[1]["code"], "STORAGE_FACT_METADATA");
+        assert_eq!(findings[1]["identity"], json!(null));
+        assert_eq!(findings[1]["detail"], json!("items whose bucket key spelling disagrees with the item key: 1"));
+    }
+
+    #[test]
+    fn audit_structural_duplicate_item_keys_injected() {
+        // A duplicate item-key group rides as one STORAGE_FACT_DUPLICATE finding with
+        // its full literal detail, after any companion findings and before guard hashes.
+        let mut facts = facts_clean();
+        facts["duplicates"]["itemKeys"] = json!("1");
+        let report = facts_report(&facts);
+        assert_eq!(report["audit"], json!("weft-storage-facts/0.1"));
+        assert_eq!(report["verified"], false);
+        assert_eq!(report["receiptCoverage"], "complete");
+        assert_eq!(report["findingsTotal"], 1);
+        let findings = report["findings"].as_array().expect("one finding rides");
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0]["code"], "STORAGE_FACT_DUPLICATE");
+        assert_eq!(findings[0]["identity"], json!(null));
+        assert_eq!(findings[0]["detail"], json!("duplicate item-key groups: 1"));
+    }
+
+    #[test]
+    fn audit_structural_object_bucket_closure_injected() {
+        // One object without a bucket breaks the object/bucket pairing closure:
+        // the companion finding rides first, then the closure mismatch naming both
+        // matched counts literally. No other pairing is touched.
+        let mut facts = facts_clean();
+        facts["companions"][2] = json!({"relation": "object_without_bucket", "rows": "1"});
+        let report = facts_report(&facts);
+        assert_eq!(report["audit"], json!("weft-storage-facts/0.1"));
+        assert_eq!(report["verified"], false);
+        assert_eq!(report["receiptCoverage"], "complete");
+        assert_eq!(report["findingsTotal"], 2);
+        let findings = report["findings"].as_array().expect("findings ride as an array");
+        assert_eq!(findings.len(), 2);
+        assert_eq!(findings[0]["code"], "STORAGE_FACT_ORPHAN");
+        assert_eq!(findings[0]["identity"], json!(null));
+        assert_eq!(findings[0]["detail"], json!("companion object_without_bucket: 1 rows lack their counterpart"));
+        assert_eq!(findings[1]["code"], "STORAGE_FACT_COUNT_MISMATCH");
+        assert_eq!(findings[1]["identity"], json!(null));
+        assert_eq!(findings[1]["detail"], json!("object/bucket: 3 matched rows vs 4 matched counterparts"));
+    }
+
+    #[test]
+    fn audit_structural_bucket_guard_closure_injected() {
+        // Five guards against four buckets breaks the bucket/guard pairing closure
+        // alone: one COUNT_MISMATCH finding naming both matched counts literally.
+        let mut facts = facts_clean();
+        facts["counts"]["guards"] = json!("5");
+        let report = facts_report(&facts);
+        assert_eq!(report["audit"], json!("weft-storage-facts/0.1"));
+        assert_eq!(report["verified"], false);
+        assert_eq!(report["receiptCoverage"], "complete");
+        assert_eq!(report["findingsTotal"], 1);
+        let findings = report["findings"].as_array().expect("one finding rides");
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0]["code"], "STORAGE_FACT_COUNT_MISMATCH");
+        assert_eq!(findings[0]["identity"], json!(null));
+        assert_eq!(findings[0]["detail"], json!("bucket/guard: 4 matched rows vs 5 matched counterparts"));
+    }
+
+    #[test]
+    fn audit_structural_edge_link_item_closure_injected() {
+        // Two edges against one link breaks the edge/link-item pairing closure alone:
+        // one COUNT_MISMATCH finding naming both matched counts literally.
+        let mut facts = facts_clean();
+        facts["counts"]["edges"] = json!("2");
+        let report = facts_report(&facts);
+        assert_eq!(report["audit"], json!("weft-storage-facts/0.1"));
+        assert_eq!(report["verified"], false);
+        assert_eq!(report["receiptCoverage"], "complete");
+        assert_eq!(report["findingsTotal"], 1);
+        let findings = report["findings"].as_array().expect("one finding rides");
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0]["code"], "STORAGE_FACT_COUNT_MISMATCH");
+        assert_eq!(findings[0]["identity"], json!(null));
+        assert_eq!(findings[0]["detail"], json!("edge/link-item: 1 matched rows vs 2 matched counterparts"));
     }
 }

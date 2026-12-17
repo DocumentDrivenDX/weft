@@ -1793,9 +1793,12 @@ The document carries exactly these members:
   `bucket_without_object`, `bucket_without_guard`, `guard_without_bucket`,
   `edge_source_missing`, `edge_target_missing`, `link_item_without_edge`,
   `edge_without_link_item` — as `{"relation":r,"rows":d}` and optionally
-  `"examples":[h,...]`: at most eight lowercase-hex identity digests the adapter
-  chose for affected rows, never stored payloads. Coverage is explicit: every
-  relation is enumerated, including with zero rows.
+  `"examples":[h,...]`: at most eight identity digests the adapter chose for
+  affected rows, never stored payloads. Every digest is nonempty, of even
+  length and at most 64 characters; a group names at most as many examples as
+  it has rows, and more examples than rows report one clear finding rather
+  than one per example. Coverage is explicit: every relation is enumerated,
+  including with zero rows.
 - `duplicates`: `{"bucketKeys":d,"itemKeys":d}` duplicate key-group counts.
 - `guards`: `{"hashMismatched":d}` guard rows whose stored digest disagrees with
   their bucket's digest.
@@ -1804,8 +1807,10 @@ The document carries exactly these members:
   type anomalies.
 
 Every decimal is canonical: `"0"` or digits without a leading zero, within the
-`u64` bound. Anything outside the closed shape refuses as
-`STORAGE_FACT_INPUT_INVALID`; nothing malformed is partially checked.
+`u64` bound. The whole document is bounded to 8 MiB of text and refuses as
+`STORAGE_FACT_INPUT_INVALID` before parsing when above it. Anything outside the
+closed shape refuses as `STORAGE_FACT_INPUT_INVALID`; nothing malformed is
+partially checked.
 
 The report carries the token `weft-storage-facts/0.1` in its `audit` member,
 `receiptCoverage` (`"complete"` when a receipt proved the load, `"absent"`
