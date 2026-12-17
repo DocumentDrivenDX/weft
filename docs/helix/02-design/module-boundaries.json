@@ -6029,6 +6029,10 @@
             "const:ENGINE_RESOURCES",
             "const:MAX_PAGE_RECORDS",
             "const:DIAGNOSTIC_LIMIT",
+            "const:AUDIT_RESULT_SPEC",
+            "const:MAX_REPORTED_FINDINGS",
+            "const:SAMPLE_EVERY_MAX",
+            "const:PAGE_TEXT_BUDGET",
             "struct:RecordAuditError",
             "field:code",
             "field:detail",
@@ -6040,7 +6044,27 @@
             "fn:prepare",
             "fn:check_page",
             "fn:check_page_text",
-            "fn:canary_key_hex"
+            "fn:into_shared",
+            "fn:prepare_text",
+            "fn:scan",
+            "fn:canary_key_hex",
+            "enum:SamplePolicy",
+            "fn:to_json",
+            "fn:parse_sample_policy",
+            "fn:identity_digest",
+            "fn:sample_selected",
+            "struct:AuditFinding",
+            "field:code",
+            "field:identity",
+            "field:detail",
+            "struct:RecordAuditScan",
+            "fn:new",
+            "fn:from_options_text",
+            "fn:policy",
+            "fn:feed_page",
+            "fn:feed_page_text",
+            "fn:finish",
+            "fn:finish_text"
           ],
           "pathReferences": []
         },
@@ -6294,7 +6318,9 @@
           "req": null,
           "rename": null,
           "target": null,
-          "features": [],
+          "features": [
+            "truss-record-audit"
+          ],
           "defaultFeatures": true,
           "path": "crates/weft-runtime"
         }

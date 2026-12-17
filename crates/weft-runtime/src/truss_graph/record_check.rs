@@ -31,6 +31,24 @@
 //! | `RECORD_AUDIT_EVALUATION_REFUSED` | the UMF evaluator rejected the reconstructed field states |
 //! | `RECORD_AUDIT_KEY_DERIVED` | re-derived key or bucket bytes disagree with the stored hex |
 //! | `RECORD_AUDIT_LINK_END_INVALID` | a link endpoint's typed key disagrees with the stored endpoint key |
+//! | `RECORD_AUDIT_OPTION_INVALID` | a scan option object is not the admitted policy shape |
+//! | `RECORD_AUDIT_SCAN_POISONED` | the scan already refused operationally and can no longer be used |
+//! | `RECORD_AUDIT_RENDER_REFUSED` | the aggregate report could not be rendered as JSON text |
+//!
+//! ## Findings and sampling (W3, CONTRACT-020 section 14.8)
+//!
+//! [`RecordAuditScan`] turns the fail-closed page checker into a bounded audit
+//! report. Its policy is either `full` (the default, every row proved) or a
+//! deterministic 1-in-`N` sample. Selection hashes the qualified stored identity
+//! — kind, decimal type id and item key — through SHA-256 and takes the first
+//! eight bytes as a big-endian integer modulo `N`, so the same input yields the
+//! same checked identities across page and byte boundaries and page position
+//! never decides. Every row is counted; a records.read failure propagates as a
+//! refusal and poisons the session instead of being sampled around. Per-record
+//! disagreements become bounded data findings that quote no stored value; the
+//! report carries the policy, scanned, checked and skipped counts, the total and
+//! omitted finding counts and at most [`MAX_REPORTED_FINDINGS`] findings. A clean
+//! sample reports itself as a sample only (`"verifiedFully": false`).
 //!
 //! ## Context schema
 //!
@@ -53,6 +71,7 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::{json, Map, Value as J};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use umf_core::{
     core_key_tuple::{prepare_core_key_tuples, PreparedCoreKeyTuples},
     engine::{Capabilities, Engine, ResourceSet, SemanticContext},
@@ -93,6 +112,21 @@ pub const MAX_PAGE_RECORDS: usize = 1_024;
 /// Diagnostic details are truncated to this many characters.
 pub const DIAGNOSTIC_LIMIT: usize = 256;
 
+/// The versioned token the scan report carries in its `audit` member.
+pub const AUDIT_RESULT_SPEC: &str = "weft-record-audit/0.1";
+
+/// The largest number of findings one scan report lists; the rest are counted in
+/// `findingsOmitted` so the report payload stays bounded.
+pub const MAX_REPORTED_FINDINGS: usize = 32;
+
+/// The largest admitted sample denominator. One-in-one would pass for full without
+/// saying so, so `sample` demands `every` from 2 through this bound.
+pub const SAMPLE_EVERY_MAX: u64 = 1_000_000;
+
+/// The byte budget `records.read` gives one SQL cell including its envelope; a page
+/// text larger than this cannot have come from the read and refuses.
+pub const PAGE_TEXT_BUDGET: usize = 8 * 1024 * 1024;
+
 const CODE_CONTEXT_INVALID: &str = "RECORD_AUDIT_CONTEXT_INVALID";
 const CODE_RESOURCE_MISMATCH: &str = "RECORD_AUDIT_UMF_RESOURCE_MISMATCH";
 const CODE_SOURCE_REFUSED: &str = "RECORD_AUDIT_SOURCE_REFUSED";
@@ -102,6 +136,9 @@ const CODE_RECORD_INVALID: &str = "RECORD_AUDIT_RECORD_INVALID";
 const CODE_EVALUATION_REFUSED: &str = "RECORD_AUDIT_EVALUATION_REFUSED";
 const CODE_KEY_DERIVED: &str = "RECORD_AUDIT_KEY_DERIVED";
 const CODE_LINK_END_INVALID: &str = "RECORD_AUDIT_LINK_END_INVALID";
+const CODE_OPTION_INVALID: &str = "RECORD_AUDIT_OPTION_INVALID";
+const CODE_SCAN_POISONED: &str = "RECORD_AUDIT_SCAN_POISONED";
+const CODE_RENDER_REFUSED: &str = "RECORD_AUDIT_RENDER_REFUSED";
 
 /// One named refusal: the code is a stable token, the detail explains it and is
 /// bounded to [`DIAGNOSTIC_LIMIT`] characters.
@@ -163,7 +200,6 @@ struct TypeDef {
     /// Catalog-order `(prop_id, field element, property name)` triples.
     prop_order: Vec<(i64, String, String)>,
     by_name: HashMap<String, i64>,
-    names: HashMap<i64, String>,
 }
 
 /// One relationship mapping from the catalog context.
@@ -427,6 +463,26 @@ impl RecordAudit {
         self.check_page(&parsed)
     }
 
+    /// Share one prepared audit so sessions can outlive the preparing scope and be
+    /// handed to hosts that carry the audit by reference.
+    pub fn into_shared(self) -> Arc<RecordAudit> {
+        Arc::new(self)
+    }
+
+    /// Prepare one shared audit from the text forms a host carries: one catalog
+    /// context document and the five engine resource texts in [`ENGINE_RESOURCES`] order.
+    pub fn prepare_text(context: &str, resources: [&str; 5]) -> Result<Arc<RecordAudit>, RecordAuditError> {
+        let context: J = serde_json::from_str(context)
+            .map_err(|e| refuse(CODE_CONTEXT_INVALID, format!("the context text does not parse: {e}")))?;
+        Ok(Self::prepare(&context, resources)?.into_shared())
+    }
+
+    /// Start one bounded scan session over this shared audit's prepared proof with
+    /// the admitted option object, or no options for the default full policy.
+    pub fn scan(this: Arc<Self>, options: Option<&J>) -> Result<RecordAuditScan, RecordAuditError> {
+        RecordAuditScan::new(this, options)
+    }
+
     /// Derive the native key-tuple hex of one type's key carriers through exactly the
     /// encoder that wrote the stored rows' key bytes, so a host preflight can compare
     /// its own derivation against what the loader would store. Renders nothing.
@@ -464,6 +520,333 @@ impl RecordAudit {
             return Err(refuse(code, "the encoder returned non-hex bytes"));
         }
         Ok(key_hex)
+    }
+}
+
+/// The audit's check policy: prove every row, or prove a deterministic 1-in-`N`
+/// sample selected by the stable digest of each row's qualified stored identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SamplePolicy {
+    /// Prove every row; the default.
+    Full,
+    /// Prove one row in `every`, chosen by [`identity_digest`] modulo `every`.
+    Every(u64),
+}
+
+impl SamplePolicy {
+    /// The report rendering of this policy: `{"mode":"full"}` or
+    /// `{"mode":"sample","every":n}`.
+    pub fn to_json(&self) -> J {
+        match self {
+            SamplePolicy::Full => json!({"mode": "full"}),
+            SamplePolicy::Every(n) => json!({"mode": "sample", "every": n}),
+        }
+    }
+}
+
+/// Parse one scan option object. Admitted shapes are exactly `{"mode":"full"}`
+/// and `{"mode":"sample","every":n}` with `n` an integer from 2 through
+/// [`SAMPLE_EVERY_MAX`]; `None` or JSON null selects [`SamplePolicy::Full`].
+/// Anything else refuses as `RECORD_AUDIT_OPTION_INVALID`.
+pub fn parse_sample_policy(options: Option<&J>) -> Result<SamplePolicy, RecordAuditError> {
+    const CODE: &str = CODE_OPTION_INVALID;
+    let Some(options) = options else { return Ok(SamplePolicy::Full) };
+    if options.is_null() {
+        return Ok(SamplePolicy::Full);
+    }
+    let m = obj_of(options, CODE, "options")?;
+    let mode = text_of(member_of(m, "mode", CODE, "options")?, CODE, "options.mode")?;
+    match mode {
+        "full" => {
+            if m.len() != 1 {
+                return Err(refuse(CODE, "options must carry exactly mode when the policy is full"));
+            }
+            Ok(SamplePolicy::Full)
+        }
+        "sample" => {
+            if !exact_members(m, &["mode", "every"]) {
+                return Err(refuse(CODE, "a sample policy must carry exactly mode and every"));
+            }
+            let every = m.get("every").and_then(J::as_u64).ok_or_else(|| {
+                refuse(CODE, "options.every must be an integer")
+            })?;
+            if !(2..=SAMPLE_EVERY_MAX).contains(&every) {
+                return Err(refuse(
+                    CODE,
+                    format!("options.every must be from 2 through {SAMPLE_EVERY_MAX}; one-in-one would pass for full without saying so"),
+                ));
+            }
+            Ok(SamplePolicy::Every(every))
+        }
+        other => Err(refuse(CODE, format!("unsupported options.mode {other}"))),
+    }
+}
+
+/// The stable digest of one qualified stored identity: SHA-256 over the UTF-8 bytes
+/// of `kind|typeId|itemKey`, rendered lowercase hex. Kind and item key admit no
+/// pipe characters and the type id is a canonical decimal string, so the joining is
+/// unambiguous. Page position and byte boundaries never enter the digest.
+pub fn identity_digest(kind: &str, type_id: &str, item_key: &str) -> String {
+    canonical_hex(&Sha256::digest(format!("{kind}|{type_id}|{item_key}").as_bytes()))
+}
+
+/// Whether one identity falls inside the sample: full proves everything; a sample
+/// takes the first eight digest bytes as a big-endian integer and keeps the row
+/// when that integer modulo `every` is zero. The decision depends on the identity
+/// alone, so the same input yields the same checked identities wherever the rows
+/// arrive.
+pub fn sample_selected(digest_hex: &str, policy: SamplePolicy) -> bool {
+    match policy {
+        SamplePolicy::Full => true,
+        SamplePolicy::Every(every) => {
+            let Some(bytes) = unhex(digest_hex) else { return false };
+            if bytes.len() < 8 {
+                return false;
+            }
+            let mut value = 0u64;
+            for byte in &bytes[..8] {
+                value = (value << 8) | u64::from(*byte);
+            }
+            value % every == 0
+        }
+    }
+}
+
+/// One bounded data finding: a stable refusal code, the stable digest of the
+/// affected qualified stored identity when that identity was proved (`None` when
+/// the record could not even name one), and a detail bounded to
+/// [`DIAGNOSTIC_LIMIT`] characters that quotes no stored item or props value.
+#[derive(Debug, Clone)]
+pub struct AuditFinding {
+    /// A per-record `RECORD_AUDIT_*` token, never an operational one.
+    pub code: &'static str,
+    /// Lowercase-hex [`identity_digest`] of the affected row, or null when the row
+    /// could not name a qualified identity.
+    pub identity: Option<String>,
+    /// Bounded reason; no stored value rides along.
+    pub detail: String,
+}
+
+impl AuditFinding {
+    fn to_json(&self) -> J {
+        json!({"code": self.code, "identity": self.identity, "detail": self.detail})
+    }
+}
+
+/// The qualified stored identity one record names, proved at the sampling gate:
+/// kind node or link, canonical decimal type id, non-empty lowercase-hex item key.
+struct GateIdentity {
+    kind: String,
+    type_id: String,
+    item_key: String,
+}
+
+fn gate_identity(record: &J) -> Result<GateIdentity, RecordAuditError> {
+    const CODE: &str = CODE_RECORD_INVALID;
+    let m = obj_of(record, CODE, "record")?;
+    if !exact_members(
+        m,
+        &["kind", "typeId", "itemKey", "item", "props", "bucketKey", "sourceKey", "targetKey"],
+    ) {
+        return Err(refuse(CODE, "the envelope must carry exactly the eight record members"));
+    }
+    let member = |name: &str| text_of(m.get(name).unwrap(), CODE, &format!("record.{name}"));
+    let kind = member("kind")?.to_string();
+    if kind != "node" && kind != "link" {
+        return Err(refuse(CODE, "kind must be node or link"));
+    }
+    let type_id = member("typeId")?.to_string();
+    let type_id_num: i64 = type_id.parse().map_err(|_| refuse(CODE, "typeId must be an integer string"))?;
+    if type_id != type_id_num.to_string() {
+        return Err(refuse(CODE, "typeId is not its canonical rendering"));
+    }
+    let item_key = member("itemKey")?.to_string();
+    if !is_hex(&item_key) {
+        return Err(refuse(CODE, "itemKey must be non-empty lowercase hex"));
+    }
+    Ok(GateIdentity { kind, type_id, item_key })
+}
+
+/// One bounded audit session over prepared pages. [`Self::feed_page`] counts every
+/// row, propagates every operational failure as a named refusal that poisons the
+/// session, and collects per-record disagreements as bounded data findings under
+/// the [`SamplePolicy`] chosen once at construction. [`Self::finish`] renders the
+/// aggregate report; a poisoned session refuses instead of reporting.
+pub struct RecordAuditScan {
+    audit: Arc<RecordAudit>,
+    policy: SamplePolicy,
+    scanned: usize,
+    checked: usize,
+    skipped: usize,
+    findings_total: usize,
+    kept: Vec<AuditFinding>,
+    poisoned: bool,
+}
+
+impl RecordAuditScan {
+    /// Construct one session: prepare nothing (the audit is prepared once by the
+    /// host), parse the option object, and start counting at zero.
+    pub fn new(audit: Arc<RecordAudit>, options: Option<&J>) -> Result<Self, RecordAuditError> {
+        Ok(Self {
+            audit,
+            policy: parse_sample_policy(options)?,
+            scanned: 0,
+            checked: 0,
+            skipped: 0,
+            findings_total: 0,
+            kept: Vec::new(),
+            poisoned: false,
+        })
+    }
+
+    /// Construct one session from the option text a host carries: absent or null
+    /// selects the documented default full policy.
+    pub fn from_options_text(audit: Arc<RecordAudit>, options: Option<&str>) -> Result<Self, RecordAuditError> {
+        let parsed = match options {
+            None => None,
+            Some(text) => Some(
+                serde_json::from_str(text)
+                    .map_err(|e| refuse(CODE_OPTION_INVALID, format!("the options text does not parse: {e}")))?,
+            ),
+        };
+        Self::new(audit, parsed.as_ref())
+    }
+
+    /// The policy this session reports.
+    pub fn policy(&self) -> SamplePolicy {
+        self.policy
+    }
+
+    /// Feed one checked `records.read` success page. Operational failures (an
+    /// unparseable text, a malformed envelope, an over-bound page) refuse with a
+    /// `RECORD_AUDIT_PAGE_INVALID` code and poison the session; data disagreements
+    /// become findings and never stop the page.
+    pub fn feed_page(&mut self, page: &J) -> Result<(), RecordAuditError> {
+        if self.poisoned {
+            return Err(refuse(CODE_SCAN_POISONED, "the scan already refused operationally; start a new scan"));
+        }
+        let m = match obj_of(page, CODE_PAGE_INVALID, "page") {
+            Ok(m) => m,
+            Err(e) => return self.fail(e),
+        };
+        if !exact_members(m, &["records", "continuation"]) {
+            return self.fail(refuse(CODE_PAGE_INVALID, "the page envelope must carry exactly records and continuation"));
+        }
+        let records = match m.get("records").and_then(J::as_array) {
+            Some(records) => records,
+            None => return self.fail(refuse(CODE_PAGE_INVALID, "records must be an array")),
+        };
+        if records.len() > MAX_PAGE_RECORDS {
+            return self.fail(refuse(
+                CODE_PAGE_INVALID,
+                format!("page holds {} records; the read bound is {}", records.len(), MAX_PAGE_RECORDS),
+            ));
+        }
+        match m.get("continuation") {
+            Some(J::Null) | Some(J::String(_)) | None => {}
+            _ => return self.fail(refuse(CODE_PAGE_INVALID, "continuation must be null or a token string")),
+        }
+        for record in records {
+            self.scan_record(record);
+        }
+        Ok(())
+    }
+
+    /// Feed one page given as the text `records.read` returned. Text beyond the
+    /// read's 8 MiB cell budget cannot have come from the read and refuses.
+    pub fn feed_page_text(&mut self, page: &str) -> Result<(), RecordAuditError> {
+        if self.poisoned {
+            return Err(refuse(CODE_SCAN_POISONED, "the scan already refused operationally; start a new scan"));
+        }
+        if page.len() > PAGE_TEXT_BUDGET {
+            return self.fail(refuse(
+                CODE_PAGE_INVALID,
+                format!("page text is {} bytes; the read budget is {}", page.len(), PAGE_TEXT_BUDGET),
+            ));
+        }
+        match serde_json::from_str(page) {
+            Ok(parsed) => self.feed_page(&parsed),
+            Err(e) => self.fail(refuse(CODE_PAGE_INVALID, format!("page text does not parse: {e}"))),
+        }
+    }
+
+    /// Render the bounded aggregate report. A poisoned session refuses instead of
+    /// reporting partial numbers.
+    pub fn finish(&self) -> Result<J, RecordAuditError> {
+        if self.poisoned {
+            return Err(refuse(CODE_SCAN_POISONED, "the scan already refused operationally; start a new scan"));
+        }
+        Ok(json!({
+            "audit": AUDIT_RESULT_SPEC,
+            "policy": self.policy.to_json(),
+            "verifiedFully": self.policy == SamplePolicy::Full,
+            "scanned": self.scanned,
+            "checked": self.checked,
+            "skipped": self.skipped,
+            "findingsTotal": self.findings_total,
+            "findingsOmitted": self.findings_total.saturating_sub(self.kept.len()),
+            "findings": self.kept.iter().map(AuditFinding::to_json).collect::<Vec<_>>(),
+        }))
+    }
+
+    /// Render the bounded aggregate report as JSON text.
+    pub fn finish_text(&self) -> Result<String, RecordAuditError> {
+        let report = self.finish()?;
+        serde_json::to_string(&report)
+            .map_err(|e| refuse(CODE_RENDER_REFUSED, format!("the report does not render: {e}")))
+    }
+
+    /// Record one operational refusal: poison the session so neither further feeds
+    /// nor the report can paper over it, then hand the refusal to the host.
+    fn fail(&mut self, error: RecordAuditError) -> Result<(), RecordAuditError> {
+        self.poisoned = true;
+        Err(error)
+    }
+
+    /// Count and classify one record row. The identity gate runs before the sample
+    /// decision because sampling needs a proved identity; a gate failure is a data
+    /// finding counted as checked, since the row was examined and found invalid
+    /// rather than skipped. Only rows with a proved identity that the sample passed
+    /// over count as skipped.
+    fn scan_record(&mut self, record: &J) {
+        self.scanned += 1;
+        let gated = match gate_identity(record) {
+            Ok(identity) => identity,
+            Err(error) => {
+                self.checked += 1;
+                self.record_finding(error.code, None, error.detail);
+                return;
+            }
+        };
+        let digest = identity_digest(&gated.kind, &gated.type_id, &gated.item_key);
+        if !sample_selected(&digest, self.policy) {
+            self.skipped += 1;
+            return;
+        }
+        self.checked += 1;
+        // Position plays no part in what gets proved nor in what a finding says: the
+        // report stays identical across page groupings and byte renderings, so the
+        // positional prefix the checker writes is stripped and the finding rides the
+        // identity digest alone.
+        let position = self.scanned - 1;
+        if let Err(error) = self.audit.check_record(record, position) {
+            let prefix = format!("record {position}");
+            let detail = error
+                .detail
+                .strip_prefix(&prefix)
+                .map(|rest| rest.trim_start_matches([':', '.', ' ']).to_owned())
+                .unwrap_or_else(|| error.detail.clone());
+            self.record_finding(error.code, Some(digest), detail);
+        }
+    }
+
+    /// Append one bounded data finding, keeping at most [`MAX_REPORTED_FINDINGS`]
+    /// in encounter order and counting every finding toward the total.
+    fn record_finding(&mut self, code: &'static str, identity: Option<String>, detail: String) {
+        self.findings_total += 1;
+        if self.kept.len() < MAX_REPORTED_FINDINGS {
+            self.kept.push(AuditFinding { code, identity, detail });
+        }
     }
 }
 
@@ -566,7 +949,6 @@ fn parse_context(context: &J) -> Result<CatalogParts, RecordAuditError> {
         let mut prop_order: Vec<(i64, String, String)> = Vec::with_capacity(props_json.len());
         let mut by_element: HashMap<String, i64> = HashMap::new();
         let mut by_name: HashMap<String, i64> = HashMap::new();
-        let mut names: HashMap<i64, String> = HashMap::new();
         let mut seen_pids: HashSet<i64> = HashSet::new();
         for (j, prop) in props_json.iter().enumerate() {
             let pwhat = format!("{what}.props[{j}]");
@@ -586,14 +968,13 @@ fn parse_context(context: &J) -> Result<CatalogParts, RecordAuditError> {
             if by_element.insert(pelement.clone(), pid).is_some() || by_name.insert(pname.clone(), pid).is_some() {
                 return Err(refuse(CODE, format!("{pwhat} element or name repeats within the type")));
             }
-            names.insert(pid, pname.clone());
             prop_order.push((pid, pelement, pname));
         }
         let declared: HashSet<i64> = prop_order.iter().map(|(pid, _, _)| *pid).collect();
         if prop_ids.iter().any(|pid| !declared.contains(pid)) {
             return Err(refuse(CODE, format!("{what} key prop_ids must name declared properties")));
         }
-        types.push(TypeDef { type_id, document_id, module, element, key: KeyDef { key_id, key_num, prop_ids }, prop_order, by_name, names });
+        types.push(TypeDef { type_id, document_id, module, element, key: KeyDef { key_id, key_num, prop_ids }, prop_order, by_name });
     }
     let rels_json = m.get("rels").and_then(J::as_array).ok_or_else(|| refuse(CODE, "rels must be an array"))?;
     let mut rels = Vec::with_capacity(rels_json.len());
@@ -1467,5 +1848,266 @@ mod tests {
 
     fn code_of_context(context: J, resources: [&str; 5]) -> &'static str {
         RecordAudit::prepare(&context, resources).err().expect("the context must refuse").code
+    }
+
+    fn scan_options(mode: &str) -> J {
+        match mode {
+            "full" => json!({"mode": "full"}),
+            _ => json!({"mode": "sample", "every": 7}),
+        }
+    }
+
+    fn sorted_findings(report: &J) -> Vec<(String, String, String)> {
+        report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| (
+                f["code"].as_str().unwrap().to_string(),
+                f["identity"].as_str().unwrap_or("null").to_string(),
+                f["detail"].as_str().unwrap().to_string(),
+            ))
+            .collect()
+    }
+
+    #[test]
+    fn audit_sampling_page_invariant() {
+        let audit = prepare_default();
+        // One sampled row carries a props cell that disagrees with the item's own
+        // cell, so exactly one data finding exists whenever its identity falls inside
+        // the sample. The qualified identity (kind, typeId, itemKey) is untouched, so
+        // selection never depends on what the tampering did.
+        let titles: Vec<String> = (0..40).map(|i| format!("n-{i:02}")).collect();
+        let mut records: Vec<J> = titles.iter().map(|t| note_record(&audit, t, &[])).collect();
+        // Pick a row whose identity the 1-in-7 sample selects.
+        let selected_of = |title: &str| {
+            let carrier = json!({"string": title});
+            let ty = &audit.types_by_id[&1];
+            let key = audit.derive_key_hex(ty, &[carrier], CODE_KEY_DERIVED).expect("key derives");
+            identity_digest("node", "1", &key)
+        };
+        let bad_index = titles
+            .iter()
+            .position(|t| sample_selected(&selected_of(t), SamplePolicy::Every(7)))
+            .expect("some row falls inside a 1-in-7 sample");
+        let bad_identity = selected_of(&titles[bad_index]);
+        // Rewrite the title cell inside props only: the item still presents one
+        // value, props presents another, and the row refuses as a data disagreement.
+        let mut bad_props: Map<String, J> = serde_json::from_str(records[bad_index]["props"].as_str().unwrap()).unwrap();
+        bad_props.insert("11".to_string(), str_cell("tampered"));
+        records[bad_index]["props"] = json!(jb(&J::Object(bad_props)));
+
+        // One scan over every grouping and byte rendering of the same identities.
+        let mut groupings: Vec<Vec<Vec<J>>> = vec![
+            vec![records.clone()],                                // one page
+            vec![records[..20].to_vec(), records[20..].to_vec()], // two pages
+        ];
+        let mut per_row = Vec::new();
+        for record in &records {
+            per_row.push(vec![record.clone()]);
+        }
+        groupings.push(per_row);
+        // Reversed encounter order: selection rides identity, never position.
+        let mut reversed = records.clone();
+        reversed.reverse();
+        groupings.push(vec![reversed.clone()]);
+
+        let expected_selected = titles
+            .iter()
+            .filter(|t| {
+                let carrier = json!({"string": *t});
+                let ty = &audit.types_by_id[&1];
+                let key = audit.derive_key_hex(ty, &[carrier], CODE_KEY_DERIVED).expect("key derives");
+                sample_selected(&identity_digest("node", "1", &key), SamplePolicy::Every(7))
+            })
+            .count();
+        let shared = audit.into_shared();
+        let mut baseline: Option<(J, Vec<(String, String, String)>)> = None;
+        for (g, grouping) in groupings.iter().enumerate() {
+            let mut scan = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
+            for (p, page_records) in grouping.iter().enumerate() {
+                let page = page_of(page_records.clone());
+                // Alternate value and text feeds across byte boundaries.
+                let result = if (g + p) % 2 == 0 {
+                    scan.feed_page(&page)
+                } else {
+                    scan.feed_page_text(&serde_json::to_string(&page).unwrap())
+                };
+                if result.is_err() {
+                    panic!("a clean-text page must feed");
+                }
+            }
+            let report = scan.finish().expect("an unpoisoned scan reports");
+            assert_eq!(report["scanned"], 40, "every row counts under any grouping");
+            assert_eq!(report["checked"], expected_selected, "only sampled identities are checked");
+            assert_eq!(report["skipped"], 40 - expected_selected);
+            assert_eq!(report["findingsTotal"], 1, "the tampered row refuses exactly when sampled");
+            assert_eq!(report["findingsOmitted"], 0);
+            let findings = sorted_findings(&report);
+            assert_eq!(findings.len(), 1);
+            assert_eq!(findings[0].1, bad_identity, "the finding names the stable identity digest, not a position");
+            assert_eq!(findings[0].0, CODE_RECORD_INVALID);
+            match &baseline {
+                None => baseline = Some((report.clone(), findings)),
+                Some((base_report, base_findings)) => {
+                    assert_eq!(&report, base_report, "the same input yields the same report across groupings and bytes");
+                    assert_eq!(&findings, base_findings);
+                }
+            }
+        }
+        // A full-policy scan proves all forty rows and skips none.
+        let mut full = RecordAudit::scan(Arc::clone(&shared), None).expect("default options parse");
+        full.feed_page(&page_of(records.clone())).expect("the page feeds");
+        let report = full.finish().expect("the scan reports");
+        assert_eq!(report["policy"], json!({"mode": "full"}));
+        assert_eq!(report["verifiedFully"], true);
+        assert_eq!(report["scanned"], 40);
+        assert_eq!(report["checked"], 40);
+        assert_eq!(report["skipped"], 0);
+        assert_eq!(report["findingsTotal"], 1);
+    }
+
+    #[test]
+    fn audit_findings_limit() {
+        let audit = prepare_default();
+        // Forty-one invented bad rows: each note key's last hex digit flipped, so
+        // every row produces one KEY_DERIVED data finding under the full policy.
+        let count = MAX_REPORTED_FINDINGS + 9;
+        let records: Vec<J> = (0..count)
+            .map(|i| {
+                let mut record = note_record(&audit, &format!("bad-{i:03}"), &[]);
+                let key = record["itemKey"].as_str().unwrap().to_string();
+                let last = key.chars().last().unwrap();
+                let replacement = if last == '0' { '1' } else { '0' };
+                record["itemKey"] = json!(format!("{}{}", &key[..key.len() - 1], replacement));
+                record
+            })
+            .collect();
+        let shared = audit.into_shared();
+        let mut scan = RecordAudit::scan(Arc::clone(&shared), Some(&json!({"mode": "full"}))).expect("options parse");
+        scan.feed_page(&page_of(records)).expect("the page feeds");
+        let report = scan.finish().expect("the scan reports");
+        assert_eq!(report["scanned"], count);
+        assert_eq!(report["checked"], count);
+        assert_eq!(report["skipped"], 0);
+        assert_eq!(report["findingsTotal"], count);
+        assert_eq!(report["findingsOmitted"], count - MAX_REPORTED_FINDINGS);
+        let findings = report["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), MAX_REPORTED_FINDINGS, "the report keeps a bounded prefix");
+        for finding in findings {
+            assert_eq!(finding["code"], CODE_KEY_DERIVED);
+            assert!(finding["identity"].as_str().unwrap().len() == 64);
+            assert!(finding["detail"].as_str().unwrap().chars().count() <= DIAGNOSTIC_LIMIT);
+            // Diagnostics quote keys and property ids, never stored item or props text.
+            assert!(!finding["detail"].as_str().unwrap().contains("bad-"), "the detail must not carry stored values");
+        }
+        // The rendered payload stays small: bounded findings, bounded details.
+        let rendered = serde_json::to_string(&report).unwrap();
+        assert!(rendered.len() < 32 * 1024, "the report payload must stay bounded, got {} bytes", rendered.len());
+    }
+
+    #[test]
+    fn audit_bad_sample_refused() {
+        let audit = prepare_default();
+        let clean = note_record(&audit, "n-1", &[]);
+        // Invalid option shapes refuse before any row is counted.
+        let bad_options = [
+            json!({"mode": "sample"}),                      // missing every
+            json!({"mode": "sample", "every": 0}),           // below the bound
+            json!({"mode": "sample", "every": 1}),           // one-in-one passes for full
+            json!({"mode": "sample", "every": SAMPLE_EVERY_MAX + 1}),
+            json!({"mode": "sample", "every": "7"}),         // not an integer
+            json!({"mode": "half"}),                         // unknown mode
+            json!({"mode": "full", "every": 3}),             // full takes no every
+            json!({"mode": "full", "extra": 1}),             // extra member on full
+            json!({"mode": "sample", "every": 7, "extra": 1}),
+            json!([]),                                       // not an object
+            json!("sample"),
+        ];
+        let shared = audit.into_shared();
+        for options in bad_options {
+            let err = RecordAudit::scan(Arc::clone(&shared), Some(&options)).err().expect("invalid options refuse");
+            assert_eq!(err.code, CODE_OPTION_INVALID, "{options} must refuse as option invalid");
+        }
+        // Null and absent options select the documented default: full.
+        assert_eq!(RecordAudit::scan(Arc::clone(&shared), None).expect("absent options default").policy(), SamplePolicy::Full);
+        assert_eq!(RecordAudit::scan(Arc::clone(&shared), Some(&J::Null)).expect("null options default").policy(), SamplePolicy::Full);
+
+        // Malformed pages refuse operationally; each variant gets a fresh session
+        // because one refusal poisons its own.
+        let refuses_with = |text: &str| {
+            let mut scan = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
+            scan.feed_page_text(text).expect_err("the malformed page refuses").code
+        };
+        assert_eq!(refuses_with("not json"), CODE_PAGE_INVALID);
+        assert_eq!(refuses_with("{}"), CODE_PAGE_INVALID);
+        assert_eq!(refuses_with(r#"{"records": {}, "continuation": null}"#), CODE_PAGE_INVALID);
+        assert_eq!(refuses_with(r#"{"records": [], "continuation": 5}"#), CODE_PAGE_INVALID);
+        let oversized: Vec<J> = (0..MAX_PAGE_RECORDS + 1).map(|_| json!({})).collect();
+        let mut big = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
+        assert_eq!(big.feed_page(&page_of(oversized)).expect_err("over-bound page refuses").code, CODE_PAGE_INVALID);
+        // A poisoned session neither feeds nor reports again.
+        assert_eq!(big.feed_page_text("{}").expect_err("poisoned feed refuses").code, CODE_SCAN_POISONED);
+        assert_eq!(big.finish().expect_err("poisoned finish refuses").code, CODE_SCAN_POISONED);
+
+        // A fresh session is unaffected by the poisoned one.
+        let mut fresh = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
+        fresh.feed_page(&page_of(vec![clean])).expect("a clean page feeds");
+        assert_eq!(fresh.finish().expect("the fresh scan reports")["scanned"], 1);
+    }
+
+    #[test]
+    fn audit_full_checks_all() {
+        let audit = prepare_default();
+        // A mixed invented page: two clean rows, a required field left absent (data
+        // finding) and an unmapped type id (data finding).
+        let mark_missing = mark_record(&audit, "m-1", true, false);
+        let mut unmapped = note_record(&audit, "n-9", &[]);
+        unmapped["typeId"] = json!("9");
+        let clean_note = note_record(&audit, "n-1", &[]);
+        // Every finding names the stable digest of its qualified identity; derive the
+        // digests before the records move into the page and the audit is shared.
+        let mark_key = audit
+            .derive_key_hex(&audit.types_by_id[&4], &[json!({"string": "m-1"})], CODE_KEY_DERIVED)
+            .expect("mark key derives");
+        let mark_digest = identity_digest("node", "4", &mark_key);
+        let unknown_digest = identity_digest("node", "9", unmapped["itemKey"].as_str().unwrap());
+        let note_digest = identity_digest("node", "1", clean_note["itemKey"].as_str().unwrap());
+        let selected = sample_selected(&note_digest, SamplePolicy::Every(7));
+        let page = page_of(vec![
+            clean_note.clone(),
+            link_record(&audit, "r-1", "n-1", "t-1"),
+            mark_missing,
+            unmapped,
+        ]);
+        let shared = audit.into_shared();
+        let mut scan = RecordAudit::scan(Arc::clone(&shared), None).expect("default options parse");
+        scan.feed_page(&page).expect("the page feeds");
+        let report = scan.finish().expect("the scan reports");
+        assert_eq!(report["audit"], AUDIT_RESULT_SPEC);
+        assert_eq!(report["policy"], json!({"mode": "full"}));
+        assert_eq!(report["verifiedFully"], true, "a full scan claims full verification");
+        assert_eq!(report["scanned"], 4);
+        assert_eq!(report["checked"], 4, "full checks every row");
+        assert_eq!(report["skipped"], 0);
+        assert_eq!(report["findingsTotal"], 2);
+        assert_eq!(report["findingsOmitted"], 0);
+        let findings = sorted_findings(&report);
+        assert_eq!(findings[0].0, CODE_EVALUATION_REFUSED);
+        assert_eq!(findings[1].0, CODE_UNKNOWN_TYPE);
+        // Every finding names the stable digest of its qualified identity.
+        assert_eq!(findings[0].1, mark_digest);
+        assert_eq!(findings[1].1, unknown_digest);
+
+        // A clean sample is reported as a sample only: never as full verification.
+        let mut sampled = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
+        sampled.feed_page(&page_of(vec![clean_note])).expect("the page feeds");
+        let report = sampled.finish().expect("the scan reports");
+        assert_eq!(report["policy"], json!({"mode": "sample", "every": 7}));
+        assert_eq!(report["verifiedFully"], false, "a clean sample claims only the sample");
+        assert_eq!(report["findingsTotal"], 0);
+        // Whether that one row was proved depends on its identity alone.
+        assert_eq!(report["checked"], if selected { 1 } else { 0 });
+        assert_eq!(report["skipped"], if selected { 0 } else { 1 });
     }
 }
