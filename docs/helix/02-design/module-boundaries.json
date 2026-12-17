@@ -6064,7 +6064,9 @@
             "fn:feed_page",
             "fn:feed_page_text",
             "fn:finish",
-            "fn:finish_text"
+            "fn:finish_text",
+            "const:STORAGE_FACTS_SPEC",
+            "fn:check_storage_facts_text"
           ],
           "pathReferences": []
         },
