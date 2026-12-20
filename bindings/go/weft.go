@@ -5,7 +5,7 @@ import _ "embed"
 
 // Version is the next Weft release version. Release checks require it to match
 // the tag before publishing the nested Go module.
-const Version = "0.4.62"
+const Version = "0.4.63"
 
 //go:embed weft.wasm
 var wasmModule []byte

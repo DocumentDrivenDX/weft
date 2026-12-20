@@ -541,12 +541,12 @@ dependencies = [
 [[package]]
 name = "hashbrown"
 version = "0.12.3"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 
 [[package]]
 name = "hashbrown"
 version = "0.13.2"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 
 [[package]]
 name = "hashbrown"
@@ -803,7 +803,7 @@ dependencies = [
 [[package]]
 name = "json-ld-compaction"
 version = "0.21.4"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "contextual",
  "educe 0.4.23",
@@ -824,7 +824,7 @@ dependencies = [
 [[package]]
 name = "json-ld-context-processing"
 version = "0.21.4"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "contextual",
  "futures",
@@ -839,7 +839,7 @@ dependencies = [
 [[package]]
 name = "json-ld-core"
 version = "0.21.4"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "contextual",
  "educe 0.4.23",
@@ -866,7 +866,7 @@ dependencies = [
 [[package]]
 name = "json-ld-expansion"
 version = "0.21.4"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "contextual",
  "educe 0.4.23",
@@ -902,7 +902,7 @@ dependencies = [
 [[package]]
 name = "json-ld-syntax"
 version = "0.21.4"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "contextual",
  "decoded-char",
@@ -932,7 +932,7 @@ dependencies = [
 [[package]]
 name = "json-syntax"
 version = "0.12.5"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "contextual",
  "decoded-char",
@@ -1370,13 +1370,13 @@ dependencies = [
 [[package]]
 name = "oxttl"
 version = "0.2.5"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "memchr",
  "oxilangtag",
  "oxiri",
  "oxrdf",
- "thiserror 2.0.21",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -1802,16 +1802,7 @@ checksum = "700de91d5fd6091442d00fdd9ee790af6d4f0f480562b0f5a1e8f59e90aafe73"
 [[package]]
 name = "saphyr-parser"
 version = "0.1.0"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
-dependencies = [
- "arraydeque",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "saphyr-parser"
-version = "0.1.0"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?rev=4577ea6ddf84be9c8649d428ed38216925009342#4577ea6ddf84be9c8649d428ed38216925009342"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "arraydeque",
  "thiserror 2.0.21",
@@ -2137,20 +2128,20 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "umf-codegen"
-version = "0.10.18"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+version = "0.10.22"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "num-bigint",
  "serde",
  "serde_json",
  "sha2",
- "umf-core 0.10.18",
+ "umf-core",
 ]
 
 [[package]]
 name = "umf-core"
-version = "0.10.18"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18#e435ded28a1a9ffb430af896daa1bee40824bebf"
+version = "0.10.22"
+source = "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.22#554679eb508367c4449ff989718ee335322b27f4"
 dependencies = [
  "base64",
  "contextual",
@@ -2164,24 +2155,7 @@ dependencies = [
  "regex",
  "regress",
  "ryu-js 1.0.3",
- "saphyr-parser 0.1.0 (git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.18)",
- "serde_json",
- "sha2",
- "subtle",
- "url",
-]
-
-[[package]]
-name = "umf-core"
-version = "0.10.21"
-source = "git+https://github.com/DocumentDrivenDX/umf.git?rev=4577ea6ddf84be9c8649d428ed38216925009342#4577ea6ddf84be9c8649d428ed38216925009342"
-dependencies = [
- "base64",
- "num-bigint",
- "num-traits",
- "regress",
- "ryu-js 1.0.3",
- "saphyr-parser 0.1.0 (git+https://github.com/DocumentDrivenDX/umf.git?rev=4577ea6ddf84be9c8649d428ed38216925009342)",
+ "saphyr-parser",
  "serde_json",
  "sha2",
  "subtle",
@@ -2323,7 +2297,7 @@ dependencies = [
 
 [[package]]
 name = "weft-backend"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "serde",
  "serde_json",
@@ -2341,7 +2315,7 @@ dependencies = [
 
 [[package]]
 name = "weft-core"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "base64",
  "jsonschema",
@@ -2352,7 +2326,7 @@ dependencies = [
  "sha2",
  "sqlparser",
  "umf-codegen",
- "umf-core 0.10.18",
+ "umf-core",
  "weft-backend",
  "weft-expr",
  "weft-model",
@@ -2360,7 +2334,7 @@ dependencies = [
 
 [[package]]
 name = "weft-databricks"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "serde",
  "serde_json",
@@ -2370,7 +2344,7 @@ dependencies = [
 
 [[package]]
 name = "weft-expr"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "serde",
  "serde_json",
@@ -2379,7 +2353,7 @@ dependencies = [
 
 [[package]]
 name = "weft-ffi"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "serde_json",
  "weft-runtime",
@@ -2395,7 +2369,7 @@ dependencies = [
 
 [[package]]
 name = "weft-model"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "base64",
  "jsonschema",
@@ -2407,7 +2381,7 @@ dependencies = [
 
 [[package]]
 name = "weft-postgresql"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "base64",
  "jsonschema",
@@ -2421,7 +2395,7 @@ dependencies = [
 
 [[package]]
 name = "weft-postgresql-emit"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "base64",
  "serde_json",
@@ -2431,7 +2405,7 @@ dependencies = [
 
 [[package]]
 name = "weft-python"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "pyo3",
  "weft-runtime",
@@ -2439,13 +2413,13 @@ dependencies = [
 
 [[package]]
 name = "weft-runtime"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "base64",
  "serde",
  "serde_json",
  "sha2",
- "umf-core 0.10.21",
+ "umf-core",
  "weft-backend-probe",
  "weft-core",
  "weft-databricks",
@@ -2454,7 +2428,7 @@ dependencies = [
 
 [[package]]
 name = "weft-wasm"
-version = "0.4.62"
+version = "0.4.63"
 dependencies = [
  "js-sys",
  "wasm-bindgen",

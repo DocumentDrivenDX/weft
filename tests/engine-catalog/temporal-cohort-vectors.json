@@ -12,8 +12,13 @@
       "ordinaryError": "NUMBER"
     },
     {
-      "name": "arbitrary-bigint",
+      "name": "exact-large-integer",
       "raw": "1267650600228229401496703205376",
+      "ordinary": "1267650600228229401496703205376"
+    },
+    {
+      "name": "inexact-large-integer",
+      "raw": "1267650600228229401496703205377",
       "ordinaryError": "NUMBER"
     },
     {
@@ -24,12 +29,12 @@
     {
       "name": "negative-zero",
       "raw": "-0",
-      "ordinaryError": "NUMBER"
+      "ordinary": "-0"
     },
     {
       "name": "negative-decimal-zero",
       "raw": "-0.00e+2",
-      "ordinaryError": "NUMBER"
+      "ordinary": "-0"
     },
     {
       "name": "rounding-sensitive",

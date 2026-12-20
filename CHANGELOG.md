@@ -4,6 +4,20 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+## 0.4.63 - 2026-12-20
+
+The stored-record read and audit features below are experimental.
+
+- Truss hosts can compile and check `records.read`, a bounded page read of whole
+  stored records within one read-only repeatable snapshot. It is available
+  through the common host dispatcher and the Python wheel.
+- The Python wheel audits those pages with `prepare_record_audit_json`, checking
+  stored records with UMF. It reports a bounded number of findings and can check
+  a deterministic 1-in-N sample.
+- The Python wheel adds `check_storage_facts`, structural checks of normalized
+  storage facts (`weft-storage-facts/0.1`) supplied by a backend adapter.
+- The audit checks are not part of the Go or browser WebAssembly modules.
+
 ## 0.4.62 - 2026-12-14
 
 - Remove the macOS release smoke test; keep building the macOS wheel.

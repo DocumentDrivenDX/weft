@@ -97,9 +97,8 @@ use umf_core::{
     Context, Utf16, Value,
 };
 
-/// The UMF revision this audit is qualified against: the umf PR 238 merge commit
-/// (umf-core 0.10.21), not the `umf-v0.10.18` tag lineage.
-pub const PINNED_UMF_REV: &str = "4577ea6ddf84be9c8649d428ed38216925009342";
+/// The UMF commit for the `umf-v0.10.22` release this audit is qualified against.
+pub const PINNED_UMF_REV: &str = "554679eb508367c4449ff989718ee335322b27f4";
 
 /// The five engine resources in [`ResourceSet::new`] order.
 pub const ENGINE_RESOURCES: [&str; 5] = [
@@ -114,11 +113,11 @@ pub const ENGINE_RESOURCES: [&str; 5] = [
 /// text does not hash to these values refuses instead of evaluating records against
 /// other resources.
 const PINNED_RESOURCE_DIGESTS: [&str; 5] = [
-    "14b307ac0cc47c42d5c17c7721df7b351ffeba8e04b88c16612af110f4273854",
-    "4f19b1b8625ef9c6b88db910fd16017dc9413131d859c4af7d60213326331ea3",
-    "2a07575e3ac3213cc9835944b2e63cdbe91f80a76354e20db9e6062f171c1014",
-    "3277ff6417c4a029895422d8982ec46140eba4a726f90ef27944f077e2559945",
-    "5a8dcb1c55301641d2f95baf04349fcc4e843e5a1944f7a645230e9e18a9f04a",
+    "1bf29368c989485a1f36e723755c4c4114d8212344ca398f6d4acfb69df3d0b2",
+    "6ca58a1eedef6d178cd7927d386821ace5db14b297373f9a9af02173cae14d1f",
+    "27d354f712afe51238e99b004b25bef53d34b310a7dc9e05271031c82528a3c7",
+    "e8d4b4e9a4c053d36cfaec365c3daceff70a7539fb04c13014dd643a5e297d64",
+    "21cb8724b6e051a0ba0277486332a4bf03b7af7a07db08845b5dd066b26cda99",
 ];
 
 /// The largest page `records.read` can emit (`max_rounds` bound on one scan).
@@ -2156,11 +2155,22 @@ mod tests {
     }
 
     #[test]
-    fn record_check_pin_matches_manifest() {
-        let manifest = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).expect("the crate manifest reads");
-        let line = manifest.lines().find(|l| l.starts_with("umf-core=")).expect("the umf-core dependency is declared");
-        let rev = line.split_once("rev=\"").and_then(|(_, rest)| rest.split('"').next()).expect("the dependency spells a rev");
-        assert_eq!(rev, PINNED_UMF_REV, "the manifest rev must be the pinned revision the tests qualify against");
+    fn record_check_pin_matches_manifest_and_lockfile() {
+        let tag = "umf-v0.10.22";
+        let manifest = include_str!("../../Cargo.toml");
+        let dependency = manifest.lines().find(|line| line.starts_with("umf-core="))
+            .expect("the umf-core dependency is declared");
+        assert!(dependency.contains(&format!("tag=\"{tag}\"")), "the manifest must select {tag}");
+
+        let lockfile = include_str!("../../../../Cargo.lock");
+        let expected_source = format!(
+            "source = \"git+https://github.com/DocumentDrivenDX/umf.git?tag={tag}#{PINNED_UMF_REV}\""
+        );
+        let mut locked_core = lockfile.split("[[package]]")
+            .filter(|package| package.lines().any(|line| line == "name = \"umf-core\""));
+        let package = locked_core.next().expect("umf-core is in the lockfile");
+        assert!(locked_core.next().is_none(), "only one umf-core may be locked");
+        assert!(package.lines().any(|line| line == expected_source), "umf-core must lock {tag} to {PINNED_UMF_REV}");
     }
 
     #[test]
