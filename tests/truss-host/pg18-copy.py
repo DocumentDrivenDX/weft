@@ -425,7 +425,7 @@ def records_read_checks(connection):
 
 # The exact UMF pin and the five engine resource paths the audit prepares against,
 # mirroring weft_runtime::truss_graph::record_check::{PINNED_UMF_REV, ENGINE_RESOURCES}.
-UMF_PINNED_REV = "4577ea6ddf84be9c8649d428ed38216925009342"
+UMF_PINNED_REV = "554679eb508367c4449ff989718ee335322b27f4"
 ENGINE_RESOURCES = [
     "spec/core/schema.json",
     "spec/core/semantic-type-reference.schema.json",

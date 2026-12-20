@@ -360,8 +360,9 @@ jobs:
         run: |
           tag=$(gh release list -R DocumentDrivenDX/umf --exclude-pre-releases -L 30 --json tagName -q '[.[]|select(.tagName|startswith("umf-v"))][0].tagName')
           echo "UMF tag: $tag"
-          sed -i -E "/umf\.git/ s/(rev|tag) = \"[^\"]*\"/tag = \"$tag\"/" Cargo.toml crates/weft-core/Cargo.toml
-          cargo update -p umf-core -p umf-codegen
+          test -n "$tag"
+          sed -i -E "/umf\.git/ s/tag *= *\"[^\"]*\"/tag = \"$tag\"/" Cargo.toml crates/weft-core/Cargo.toml crates/weft-runtime/Cargo.toml
+          cargo update --workspace
       # The tag step above going red means upstream moved; it tells the maintainer to bump
       # the tag. This step compiles the production raw-postgresql-reads path (weft-core
       # engine-temporal over the rewritten umf-core/umf-codegen) and runs the temporal

@@ -48,7 +48,7 @@ weft-databricks={path="../weft-databricks",optional=true}
 weft-core={path="../weft-core"}
 weft-backend-probe={path="../../tests/register-backend/probe",optional=true}
 weft-postgresql={path="../weft-postgresql",optional=true}
-umf-core={git="https://github.com/DocumentDrivenDX/umf.git",rev="4577ea6ddf84be9c8649d428ed38216925009342",default-features=false,features=["full-core"],optional=true}
+umf-core={git="https://github.com/DocumentDrivenDX/umf.git",tag="umf-v0.10.22",default-features=false,features=["full-core"],optional=true}
 sha2={workspace=true,optional=true}
 
 [dev-dependencies]
