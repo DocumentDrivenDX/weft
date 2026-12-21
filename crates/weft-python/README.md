@@ -32,7 +32,8 @@ print(result["sql"])
 
 Get [plain-field.request.json](https://github.com/DocumentDrivenDX/weft/blob/main/examples/plain-field.request.json)
 and the full [quickstart](https://github.com/DocumentDrivenDX/weft/blob/main/examples/quickstart.py)
-from the repository. CI runs the quickstart against each built wheel.
+from the repository. CI runs the quickstart against each built Linux wheel;
+the macOS arm64 wheel is built but not install-tested.
 
 ## Links
 

@@ -4,6 +4,8 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+- The READMEs now state that the Linux wheels are install-tested before publish
+  while the macOS arm64 wheel is built but not install-tested.
 - The stored-record audit report keeps `verifiedFully` false unless the last
   accepted page carried a null continuation, so a partial or empty scan no
   longer claims full verification. The host must feed every page from the
