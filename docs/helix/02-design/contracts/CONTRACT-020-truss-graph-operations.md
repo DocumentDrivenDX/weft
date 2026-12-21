@@ -1766,7 +1766,10 @@ characters. Diagnostics never quote stored item or props text. Hosts may combine
 per-scan counts and omission totals across reads but must not treat omitted
 findings as absent. A clean sample reports as a sample only:
 `verifiedFully` stays false unless the policy is full and no finding remains,
-so only a full scan claims full verification.
+so only a full scan claims full verification. It also stays false unless the
+session consumed a terminal page — one whose continuation was null — so a scan
+that stopped on a continuation token or never took a page cannot claim coverage
+of the whole store.
 
 #### 14.9 Normalized storage facts (`weft-storage-facts/0.1`, experimental)
 

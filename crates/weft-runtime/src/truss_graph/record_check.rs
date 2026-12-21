@@ -698,6 +698,10 @@ pub struct RecordAuditScan {
     findings_total: usize,
     kept: Vec<AuditFinding>,
     poisoned: bool,
+    /// True once the last accepted page carried a null continuation, proving the
+    /// session consumed a terminal page. A scan that stopped on a continuation
+    /// token, or never took any page, cannot claim full coverage.
+    last_page_terminal: bool,
 }
 
 impl RecordAuditScan {
@@ -713,6 +717,7 @@ impl RecordAuditScan {
             findings_total: 0,
             kept: Vec::new(),
             poisoned: false,
+            last_page_terminal: false,
         })
     }
 
@@ -766,6 +771,9 @@ impl RecordAuditScan {
         for record in records {
             self.scan_record(record);
         }
+        // The page is accepted whole; its continuation now proves whether the scan
+        // reached a terminal page or stopped mid-read.
+        self.last_page_terminal = matches!(m.get("continuation"), Some(J::Null) | None);
         Ok(())
     }
 
@@ -796,9 +804,11 @@ impl RecordAuditScan {
         Ok(json!({
             "audit": AUDIT_RESULT_SPEC,
             "policy": self.policy.to_json(),
-            // A full scan claims full verification only when nothing remains:
-            // any finding, kept or omitted, keeps this false (contract 14.8).
-            "verifiedFully": self.policy == SamplePolicy::Full && self.findings_total == 0,
+            // A full scan claims full verification only when nothing remains and the
+            // last accepted page was terminal: any finding keeps this false, and a
+            // scan that stopped on a continuation token or never took a page did not
+            // prove coverage of the store (contract 14.8).
+            "verifiedFully": self.policy == SamplePolicy::Full && self.findings_total == 0 && self.last_page_terminal,
             "scanned": self.scanned,
             "checked": self.checked,
             "skipped": self.skipped,
@@ -2652,6 +2662,34 @@ mod tests {
         assert_eq!(report["policy"], json!({"mode": "full"}));
         assert_eq!(report["verifiedFully"], true, "a clean full scan claims full verification");
         assert_eq!(report["findingsTotal"], 0);
+    }
+
+    #[test]
+    fn audit_partial_scan_never_claims_full_verification() {
+        let audit = prepare_default();
+        let clean = note_record(&audit, "n-1", &[]);
+        let shared = audit.into_shared();
+
+        // A session that never took a page proves nothing.
+        let untouched = RecordAudit::scan(Arc::clone(&shared), None).expect("default options parse");
+        let report = untouched.finish().expect("the scan reports");
+        assert_eq!(report["scanned"], 0);
+        assert_eq!(report["verifiedFully"], false, "an empty scan cannot claim full verification");
+
+        // A session that stopped on a continuation token saw only part of the read:
+        // even a clean first page does not prove coverage.
+        let mut partial = RecordAudit::scan(Arc::clone(&shared), None).expect("default options parse");
+        partial.feed_page(&json!({"records": [clean.clone()], "continuation": "tok-1"})).expect("the page feeds");
+        let report = partial.finish().expect("the scan reports");
+        assert_eq!(report["scanned"], 1);
+        assert_eq!(report["verifiedFully"], false, "a scan stopped mid-read cannot claim full verification");
+
+        // The same records reached through a terminal page still claim full
+        // verification once the last accepted page carried a null continuation.
+        let mut complete = RecordAudit::scan(shared, None).expect("default options parse");
+        complete.feed_page(&page_of(vec![clean])).expect("the page feeds");
+        let report = complete.finish().expect("the scan reports");
+        assert_eq!(report["verifiedFully"], true, "a clean terminal-page scan claims full verification");
     }
 
     // --- Normalized storage facts (W3s, CONTRACT-020 section 14.9) ---------------
