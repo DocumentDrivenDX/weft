@@ -4,6 +4,9 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+- Table-query SQL admits only named `:parameter` placeholders. A placeholder
+  written in the native `$n` form is refused when the query is prepared.
+
 - The stored-record audit report keeps `verifiedFully` false unless the last
   accepted page carried a null continuation, so a partial or empty scan no
   longer claims full verification. The host must feed every page from the

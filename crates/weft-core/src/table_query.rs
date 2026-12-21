@@ -354,6 +354,7 @@ struct ScanInventory {
     cte_names: BTreeSet<String>,
     cte_scopes: CteScopes,
     unsupported: bool,
+    unnamed_placeholder: bool,
 }
 impl Visitor for ScanInventory {
     type Break = ();
@@ -430,10 +431,13 @@ impl Visitor for ScanInventory {
     }
     fn pre_visit_value(&mut self, value: &ValueWithSpan) -> ControlFlow<Self::Break> {
         if let SqlValue::Placeholder(value) = &value.value {
-            if let Some(name) = value.strip_prefix(':') {
-                if self.parameters.insert(name.to_owned()) {
-                    self.parameter_order.push(name.to_owned());
+            match value.strip_prefix(':') {
+                Some(name) => {
+                    if self.parameters.insert(name.to_owned()) {
+                        self.parameter_order.push(name.to_owned());
+                    }
                 }
+                None => { self.unnamed_placeholder=true; }
             }
         }
         ControlFlow::Continue(())
@@ -716,8 +720,10 @@ fn admit_request(request: QueryIdentity, binding: Arc<Binding>, model: Arc<crate
         cte_names: BTreeSet::new(),
         cte_scopes: CteScopes::default(),
         unsupported:false,
+        unnamed_placeholder:false,
     };
     let _ = query.visit(&mut scan);
+    if scan.unnamed_placeholder { return Err("query SQL placeholders must be named"); }
     if scan.unsupported { return Err("query relation/query modifier outside read profile"); }
     let declared_parameters = parameters.keys().cloned().collect::<BTreeSet<_>>();
     if scan.parameters != declared_parameters {
@@ -1077,7 +1083,7 @@ mod query_input_tests {
         fn scan(sql:&str)->Vec<(Vec<String>,Option<String>,bool)> {
             let mut statements=Parser::parse_sql(&PostgreSqlDialect{},sql).unwrap();
             let Statement::Query(query)=statements.remove(0) else { panic!("expected query") };
-            let mut inventory=ScanInventory{relations:vec![],parameters:BTreeSet::new(),parameter_order:vec![],cte_names:BTreeSet::new(),cte_scopes:CteScopes::default(),unsupported:false};
+            let mut inventory=ScanInventory{relations:vec![],parameters:BTreeSet::new(),parameter_order:vec![],cte_names:BTreeSet::new(),cte_scopes:CteScopes::default(),unsupported:false,unnamed_placeholder:false};
             let _=query.visit(&mut inventory);inventory.relations
         }
         let forward=scan("WITH first AS (SELECT id FROM later), later AS (SELECT id FROM source) SELECT id FROM first");
@@ -1098,8 +1104,30 @@ mod query_input_tests {
         use sqlparser::{ast::Visit,dialect::PostgreSqlDialect,parser::Parser};
         let mut statements=Parser::parse_sql(&PostgreSqlDialect{},"SELECT id INTO created_table FROM source").unwrap();
         let Statement::Query(query)=statements.remove(0) else {panic!("expected query")};
-        let mut inventory=ScanInventory{relations:vec![],parameters:BTreeSet::new(),parameter_order:vec![],cte_names:BTreeSet::new(),cte_scopes:CteScopes::default(),unsupported:false};
+        let mut inventory=ScanInventory{relations:vec![],parameters:BTreeSet::new(),parameter_order:vec![],cte_names:BTreeSet::new(),cte_scopes:CteScopes::default(),unsupported:false,unnamed_placeholder:false};
         let _=query.visit(&mut inventory);
         assert!(inventory.unsupported);
+    }
+
+    #[test]
+    fn native_placeholders_without_colon_prefix_are_refused() {
+        use sqlparser::{ast::Visit,dialect::PostgreSqlDialect,parser::Parser};
+        fn scan(sql:&str)->(bool,bool,Vec<String>) {
+            let mut statements=Parser::parse_sql(&PostgreSqlDialect{},sql).unwrap();
+            let Statement::Query(query)=statements.remove(0) else {panic!("expected query")};
+            let mut inventory=ScanInventory{relations:vec![],parameters:BTreeSet::new(),parameter_order:vec![],cte_names:BTreeSet::new(),cte_scopes:CteScopes::default(),unsupported:false,unnamed_placeholder:false};
+            let _=query.visit(&mut inventory);
+            (inventory.unnamed_placeholder,inventory.unsupported,inventory.parameter_order)
+        }
+        for sql in [
+            "SELECT id FROM notes WHERE owner = :owner OR owner = $1",
+            "SELECT id FROM notes WHERE id = $2 AND owner = :owner",
+            "SELECT id FROM notes WHERE id = $x",
+        ] {
+            let (unnamed,_,_)=scan(sql);
+            assert!(unnamed,"{sql}");
+        }
+        let (_,_,order)=scan("SELECT id FROM notes WHERE owner = :owner AND id = :note_id");
+        assert_eq!(order,["owner","note_id"]);
     }
 }
