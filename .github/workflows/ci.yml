@@ -249,6 +249,8 @@ jobs:
         run: |
           wasm-bindgen --target nodejs --out-dir "$RUNNER_TEMP/weft-node" target/wasm32-unknown-unknown/debug/weft_wasm.wasm
           node tests/truss-host/pglite-copy.mjs "$RUNNER_TEMP/weft-node/weft_wasm.js"
+      - name: Lone surrogate transport refusal
+        run: node tests/truss-host/lone-surrogate-export-check.mjs "$RUNNER_TEMP/weft-node/weft_wasm.js"
       - run: bunx --bun playwright@1.62.1 install --with-deps chromium
       - name: Browser parity with the native reports
         run: |
