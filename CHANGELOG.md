@@ -6,7 +6,14 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 - The stored-record audit report keeps `verifiedFully` false unless the last
   accepted page carried a null continuation, so a partial or empty scan no
-  longer claims full verification.
+  longer claims full verification. The host must feed every page from the
+  first; the check looks only at the last page it was given.
+- Databricks action and bulk write plans compare string keys and values under
+  `COLLATE UTF8_BINARY`, so a key that differs only by case no longer matches
+  another row and a case-only edit no longer reads as unchanged.
+- Databricks approximate reads group string keys under `COLLATE UTF8_BINARY` in
+  `GROUP BY`, the matching projections and `approx_count_distinct` arguments,
+  keeping case variants in separate groups. Uniqueness checks stay uncollated.
 
 ## 0.4.63 - 2026-12-20
 

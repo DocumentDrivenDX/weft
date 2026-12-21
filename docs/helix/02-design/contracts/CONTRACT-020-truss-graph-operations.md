@@ -1769,7 +1769,8 @@ findings as absent. A clean sample reports as a sample only:
 so only a full scan claims full verification. It also stays false unless the
 session consumed a terminal page — one whose continuation was null — so a scan
 that stopped on a continuation token or never took a page cannot claim coverage
-of the whole store.
+of the whole store. The host must feed every page from the first; the check
+looks only at the last page it was given.
 
 #### 14.9 Normalized storage facts (`weft-storage-facts/0.1`, experimental)
 
