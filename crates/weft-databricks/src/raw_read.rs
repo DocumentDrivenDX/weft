@@ -1064,6 +1064,21 @@ mod tests {
             !page_sql.contains("`c`.`name` ASC NULLS LAST"),
             "{page_sql}"
         );
+        assert!(
+            page_sql.contains("(:p2 IS NOT NULL AND (`c`.`name` COLLATE UTF8_BINARY) > :p2)"),
+            "{page_sql}"
+        );
+        assert!(
+            page_sql.contains("((`c`.`name` COLLATE UTF8_BINARY) <=> :p2)"),
+            "{page_sql}"
+        );
+        assert!(
+            page_sql.contains("(:p3 IS NOT NULL AND (`o`.`id` COLLATE UTF8_BINARY) < :p3)"),
+            "{page_sql}"
+        );
+        assert!(!page_sql.contains("`c`.`name` > :p2"), "{page_sql}");
+        assert!(!page_sql.contains("`c`.`name` <=> :p2"), "{page_sql}");
+        assert!(!page_sql.contains("`o`.`id` < :p3"), "{page_sql}");
     }
     #[test]
     fn snapshot_is_compiler_owned_and_arguments_stay_bound() {

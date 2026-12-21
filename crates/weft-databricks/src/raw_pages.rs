@@ -139,6 +139,12 @@ mod tests {
   let mut snapshot=r;snapshot["snapshot"]=json!(true);assert_eq!(*child,output(snapshot));
   assert_eq!(live["cursorOutputs"][0]["nullable"],true);assert_eq!(live["cursorOutputs"][1]["nullable"],false);
   assert!(live["sql"].as_str().unwrap().contains("(`c`.`name` COLLATE UTF8_BINARY) ASC NULLS LAST, (`o`.`id` COLLATE UTF8_BINARY) DESC NULLS FIRST"));
+  assert!(live["sql"].as_str().unwrap().contains("(:p2 IS NOT NULL AND (`c`.`name` COLLATE UTF8_BINARY) > :p2)"));
+  assert!(live["sql"].as_str().unwrap().contains("((`c`.`name` COLLATE UTF8_BINARY) <=> :p2)"));
+  assert!(live["sql"].as_str().unwrap().contains("(:p3 IS NOT NULL AND (`o`.`id` COLLATE UTF8_BINARY) < :p3)"));
+  assert!(!live["sql"].as_str().unwrap().contains("`c`.`name` > :p2"));
+  assert!(!live["sql"].as_str().unwrap().contains("`c`.`name` <=> :p2"));
+  assert!(!live["sql"].as_str().unwrap().contains("`o`.`id` < :p3"));
   assert_eq!(live["nativeChecks"].as_array().unwrap().len(),2);
  }
  #[test]
