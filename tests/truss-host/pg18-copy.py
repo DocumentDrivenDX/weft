@@ -856,11 +856,13 @@ def audit_python_bridge_stale_continuation(connection):
             except ValueError as error:
                 assert str(error).startswith("RECORD_AUDIT_SCAN_POISONED"), error
 
-        # A fresh session still proves the good first page.
+        # A fresh session still proves the good first page, but stopping on its
+        # continuation token leaves the scan partial: it cannot claim full
+        # verification even though nothing was reported.
         fresh = audit.scan()
         fresh.feed_page(json.dumps(first))
         report = json.loads(fresh.finish())
-        assert report["verifiedFully"] is True and report["scanned"] == 1 and report["checked"] == 1
+        assert report["verifiedFully"] is False and report["scanned"] == 1 and report["checked"] == 1
         assert report["findingsTotal"] == 0 and report["findings"] == []
     finally:
         connection.execute("DROP SCHEMA truss CASCADE")
