@@ -2,7 +2,7 @@
 //! Bounded Delta4 set-based whole-candidate plan, never a Truss manifest.
 use serde_json::{json, Value};
 use sqlparser::ast::*;
-use weft_core::{raw_action::ActionField, raw_bulk};
+use weft_core::{raw_action::ActionField, raw_bulk, raw_read::Carrier};
 type Result<T> = std::result::Result<T, &'static str>;
 fn ident(s: &str) -> Result<String> {
     if s.is_empty() || s.len() > 255 || s.contains('\0') {
@@ -15,6 +15,13 @@ fn name(n: &Ident) -> String {
         n.value.clone()
     } else {
         n.value.to_ascii_lowercase()
+    }
+}
+fn key_cmp(left: &str, right: &str, c: &Carrier) -> String {
+    if *c == Carrier::String {
+        format!("({left} COLLATE UTF8_BINARY) <=> ({right} COLLATE UTF8_BINARY)")
+    } else {
+        format!("{left} <=> {right}")
     }
 }
 fn compile(raw: &str) -> Result<Value> { compile_selected(raw,None) }
@@ -138,7 +145,7 @@ fn compile_selected(raw: &str, catalog:Option<&str>) -> Result<Value> {
     let mut parameters=read["parameterOrder"].as_array().unwrap().iter().map(|name|{let p=r.selection.parameters.iter().find(|p|p.name==name.as_str().unwrap()).unwrap();json!({"source":{"bulkInput":p.name},"carrier":p.carrier})}).collect::<Vec<_>>();
     let selection=json!({"sql":read["sql"],"parameters":parameters});
     let mut assignments=Vec::new();
-    let key_join=effect.entity.key.fields.iter().map(|f|Ok(format!("selected.{} <=> rows.{}",ident(&f.logical)?,column(f)?))).collect::<Result<Vec<_>>>()?.join(" AND ");
+    let key_join=effect.entity.key.fields.iter().map(|f|Ok(key_cmp(&format!("selected.{}",ident(&f.logical)?),&format!("rows.{}",column(f)?),&f.carrier))).collect::<Result<Vec<_>>>()?.join(" AND ");
     for c in &table.columns{
         let native=ident(&c.native)?;
         if let Some((field,source))=effect.values.iter().find(|(f,_)|f.logical==c.logical){
@@ -154,12 +161,12 @@ fn compile_selected(raw: &str, catalog:Option<&str>) -> Result<Value> {
         let expected=if let Some((field,source))=effect.values.iter().find(|(f,_)|f.logical==c.logical){
             let source=if let Some(input)=source["input"].as_str(){json!({"bulkInput":r.action_inputs.get(input).ok_or("bulk input mapping absent")?})}else{source.clone()};
             verify_parameters.push(json!({"source":source,"carrier":field.carrier}));
-            let selected=effect.entity.key.fields.iter().map(|f|Ok(format!("s.{} <=> before.{}",ident(&f.logical)?,column(f)?))).collect::<Result<Vec<_>>>()?.join(" AND ");
+            let selected=effect.entity.key.fields.iter().map(|f|Ok(key_cmp(&format!("s.{}",ident(&f.logical)?),&format!("before.{}",column(f)?),&f.carrier))).collect::<Result<Vec<_>>>()?.join(" AND ");
             format!("CASE WHEN EXISTS (SELECT 1 FROM `__umf_delta_selected` s WHERE {selected}) THEN :p{} ELSE before.{native} END",verify_parameters.len())
         }else{format!("before.{native}")};
-        violations.push(format!("NOT (rows.{native} <=> {expected})"));
+        violations.push(format!("NOT ({})",key_cmp(&format!("rows.{native}"),&expected,&c.carrier)));
     }
-    let key_match=effect.entity.key.fields.iter().map(|f|Ok(format!("before.{} <=> rows.{}",column(f)?,column(f)?))).collect::<Result<Vec<_>>>()?.join(" AND ");
+    let key_match=effect.entity.key.fields.iter().map(|f|Ok(key_cmp(&format!("before.{}",column(f)?),&format!("rows.{}",column(f)?),&f.carrier))).collect::<Result<Vec<_>>>()?.join(" AND ");
     let first=column(&effect.entity.key.fields[0])?;
     let verify_sql=format!("SELECT COUNT(*) AS violations FROM `__umf_delta_before` before FULL OUTER JOIN `__umf_delta_stage` rows ON {key_match} WHERE before.{first} IS NULL OR rows.{first} IS NULL OR {}",violations.join(" OR "));
     let mut out=json!({"version":"weft.native-bulk/0.1","profile":"umf.actions.native-delta-bulk/0.1","status":"compiled","target":"spark-delta4","source":r.action.source,"binding":r.action.binding,"security":r.action.security,"action":action.action(),"roleMappings":r.action.role_mappings,"maxItems":r.max_items,"parameters":r.parameters,"actionInputs":r.action_inputs,"selectionFields":fields,"entity":effect.entity,"values":effect.values,"preview":selection,"selection":selection,"update":{"sql":sql,"parameters":parameters},"verification":{"sql":verify_sql,"parameters":verify_parameters},"keyCheck":template["keyCheck"],"obligations":template["obligations"],"actionTemplate":template,"readTemplate":read,"originalRequest":r});

@@ -13,10 +13,11 @@ impl Statement{
  fn slot(&mut self,source:Value,c:&Carrier)->String{self.slots.push(json!({"source":source,"carrier":c}));if *c==Carrier::Integer { format!("CAST(:p{} AS BIGINT)",self.slots.len()) } else { format!(":p{}",self.slots.len()) }}
  fn finish(self,sql:String)->Value{json!({"sql":sql,"parameters":self.slots})}
 }
+fn key_cmp(left:&str,right:&str,c:&Carrier)->String{if *c==Carrier::String{format!("({left} COLLATE UTF8_BINARY) <=> ({right} COLLATE UTF8_BINARY)")}else{format!("{left} <=> {right}")}}
 struct Lower<'a>{action:&'a AdmittedAction,binding:&'a Binding,stage:String}
 impl Lower<'_>{
  fn column(&self,f:&ActionField)->Result<String>{let t=self.binding.tables.iter().find(|t|t.logical==f.table).ok_or("action table absent")?;let c=t.columns.iter().find(|c|c.logical==f.logical).ok_or("action Field absent")?;ident(&c.native)}
- fn predicate(&self,e:&ActionEntity,s:&mut Statement)->Result<String>{e.key.fields.iter().zip(&e.components).map(|(f,v)|Ok(format!("{} <=> {}",self.column(f)?,s.slot(v.clone(),&f.carrier)))).collect::<Result<Vec<_>>>().map(|v|v.join(" AND "))}
+ fn predicate(&self,e:&ActionEntity,s:&mut Statement)->Result<String>{e.key.fields.iter().zip(&e.components).map(|(f,v)|Ok(key_cmp(&self.column(f)?,&s.slot(v.clone(),&f.carrier),&f.carrier))).collect::<Result<Vec<_>>>().map(|v|v.join(" AND "))}
  fn image(&self,name:&str,e:&ActionEntity,fields:&[ActionField])->Result<Value>{let mut s=Statement{slots:vec![]};let p=self.predicate(e,&mut s)?;let columns=fields.iter().enumerate().map(|(i,f)|Ok(format!("{} AS f{i}",self.column(f)?))).collect::<Result<Vec<_>>>()?.join(", ");Ok(json!({"name":name,"entity":e,"columns":fields,"statement":s.finish(format!("SELECT {columns} FROM {} WHERE {p}",self.stage))}))}
  fn rule(&self,e:&RuleExpression,s:&mut Statement)->Result<(String,String)>{
   let(value,error)=match &e.node{
@@ -53,7 +54,7 @@ fn compile_selected(source:&str,catalog:Option<&str>)->Result<Value>{
   "set"=>{if effect.values.is_empty()||effect.values.iter().any(|(f,_)|effect.entity.key.fields.iter().any(|k|k.reference==f.reference)){return Err("nonempty non-Key Delta SET required")};let mut columns=vec![];for c in &table.columns{let name=ident(&c.native)?;let expression=if let Some((_,v))=effect.values.iter().find(|(f,_)|f.logical==c.logical){let p=lower.predicate(&effect.entity,&mut s)?;let value=s.slot(v.clone(),&c.carrier);format!("CASE WHEN {p} THEN {value} ELSE {name} END AS {name}")}else{name};columns.push(expression)}format!("SELECT {} FROM `__umf_delta_stage`",columns.join(", "))},
   "delete"=>{let p=lower.predicate(&effect.entity,&mut s)?;format!("SELECT * FROM `__umf_delta_stage` WHERE NOT ({p})")},
   "create"=>{if effect.values.len()!=table.columns.len(){return Err("Delta CREATE requires every scalar member")};let mut values=vec![];for c in &table.columns{let(_,value)=effect.values.iter().find(|(f,_)|f.logical==c.logical).ok_or("complete Delta CREATE Field inventory required")?;values.push(format!("{} AS {}",s.slot(value.clone(),&c.carrier),ident(&c.native)?))};format!("SELECT * FROM `__umf_delta_stage` UNION ALL SELECT {}",values.join(", "))},_=>return Err("Delta effect unsupported")}};
-  let guard=if effect.kind=="set"{let mut g=Statement{slots:vec![]};let p=lower.predicate(&effect.entity,&mut g)?;let diff=effect.values.iter().map(|(f,v)|Ok(format!("NOT ({} <=> {})",lower.column(f)?,g.slot(v.clone(),&f.carrier)))).collect::<Result<Vec<_>>>()?.join(" OR ");g.finish(format!("SELECT ({diff}) AS changed FROM {stage} WHERE {p}"))}else{Value::Null};
+  let guard=if effect.kind=="set"{let mut g=Statement{slots:vec![]};let p=lower.predicate(&effect.entity,&mut g)?;let diff=effect.values.iter().map(|(f,v)|Ok(format!("NOT ({})",key_cmp(&lower.column(f)?,&g.slot(v.clone(),&f.carrier),&f.carrier)))).collect::<Result<Vec<_>>>()?.join(" OR ");g.finish(format!("SELECT ({diff}) AS changed FROM {stage} WHERE {p}"))}else{Value::Null};
   effects.push(json!({"guard":guard,"id":effect.id,"kind":effect.kind,"entity":effect.entity,"image":format!("effect:{i}"),"values":effect.values,"statement":s.finish(sql)}));
  }
  let key_columns=table.key.iter().map(|name|table.columns.iter().find(|c|&c.logical==name).ok_or("original complete native Key absent").and_then(|c|ident(&c.native))).collect::<Result<Vec<_>>>()?;
@@ -80,5 +81,36 @@ pub fn compile_managed_json(source:&str)->String {
  #[test]fn postgres_profile_never_lowers_as_delta(){let mut r=request();r["target"]=json!("postgresql18");let out:Value=serde_json::from_str(&compile_json(&r.to_string())).unwrap();assert_eq!(out["status"],"blocked");}
  #[test]fn managed_action_is_explicit_direct_dml_with_original_source(){let mut r=request();r["target"]=json!("databricks-managed-delta");r["binding"]["schema"]=json!("fixture");let wrapper=json!({"version":"weft.managed-action/0.1","catalog":"client_dev","action":r});let out:Value=serde_json::from_str(&compile_managed_json(&wrapper.to_string())).unwrap();assert_eq!(out["status"],"compiled","{out}");assert_eq!(out["profile"],"umf.actions.managed-delta/0.1");assert_eq!(out["source"],wrapper["action"]["source"]);assert_eq!(out["managedRequest"],wrapper);assert!(out["effects"][0]["statement"]["sql"].as_str().unwrap().starts_with("UPDATE `client_dev`.`fixture`."));assert!(!out.to_string().contains("__umf_delta_stage"));assert_eq!(out["obligations"]["noRetry"],true);}
  #[test]fn managed_target_cannot_use_local_or_postgres_entrypoints(){let mut r=request();r["binding"]["schema"]=json!("fixture");let wrapper=json!({"version":"weft.managed-action/0.1","catalog":"client_dev","action":r});let out:Value=serde_json::from_str(&compile_managed_json(&wrapper.to_string())).unwrap();assert_eq!(out["status"],"blocked");r["target"]=json!("databricks-managed-delta");let out:Value=serde_json::from_str(&compile_json(&r.to_string())).unwrap();assert_eq!(out["status"],"blocked");}
+ #[test]fn delta_write_path_string_comparisons_carry_utf8_binary(){
+  // Finding 1: key predicates and SET guards must compare under UTF8_BINARY,
+  // or a case-only variant of a stored key/value matches or reads unchanged.
+  let r=request();
+  let out:Value=serde_json::from_str(&compile_json(&r.to_string())).unwrap();assert_eq!(out["status"],"compiled","{out}");
+  assert!(out.to_string().contains("(`id` COLLATE UTF8_BINARY) <=> (:p1 COLLATE UTF8_BINARY)"),"{out}");
+  assert!(out["effects"][0]["statement"]["sql"].as_str().unwrap().contains("CASE WHEN (`id` COLLATE UTF8_BINARY) <=> (:p1 COLLATE UTF8_BINARY) THEN :p2 ELSE `status` END AS `status`"),"{out}");
+  let guard=out["effects"][0]["guard"]["sql"].as_str().unwrap();
+  assert!(guard.contains("NOT ((`status` COLLATE UTF8_BINARY) <=> (:p2 COLLATE UTF8_BINARY))"),"{guard}");
+  assert!(!guard.contains("`status` <=> :p2"),"{guard}");
+  let key_check=out["keyCheck"]["sql"].as_str().unwrap();
+  assert!(key_check.contains("GROUP BY `id` HAVING COUNT(*) > 1"),"{key_check}");
+  assert!(!key_check.contains("COLLATE"),"{key_check}");
+  let mut managed_request=r.clone();managed_request["target"]=json!("databricks-managed-delta");managed_request["binding"]["schema"]=json!("fixture");
+  let wrapper=json!({"version":"weft.managed-action/0.1","catalog":"client_dev","action":managed_request});
+  let managed:Value=serde_json::from_str(&compile_managed_json(&wrapper.to_string())).unwrap();assert_eq!(managed["status"],"compiled","{managed}");
+  let update=managed["effects"][0]["statement"]["sql"].as_str().unwrap();
+  assert!(update.starts_with("UPDATE `client_dev`.`fixture`.`orders` SET `status` = :p2 WHERE (`id` COLLATE UTF8_BINARY) <=> (:p1 COLLATE UTF8_BINARY)"),"{update}");
+  let guard=managed["effects"][0]["guard"]["sql"].as_str().unwrap();
+  assert!(guard.contains("NOT ((`status` COLLATE UTF8_BINARY) <=> (:p2 COLLATE UTF8_BINARY))"),"{guard}");
+  assert!(guard.contains("WHERE (`id` COLLATE UTF8_BINARY) <=> (:p1 COLLATE UTF8_BINARY)"),"{guard}");
+  let bulk=json!({"version":"weft.native-bulk/0.1","action":r,"selection":{"version":"weft.raw-read/0.1","target":"spark-delta4","binding":r["binding"],"sql":"SELECT o.id AS id, o.status AS status FROM sales.order AS o ORDER BY o.id ASC","parameters":[],"rowCap":11,"keyset":false},"maxItems":10,"actionInputs":{},"parameters":[]});
+  let bulk:Value=serde_json::from_str(&crate::raw_bulk::compile_json(&bulk.to_string())).unwrap();assert_eq!(bulk["status"],"compiled","{bulk}");
+  let update=bulk["update"]["sql"].as_str().unwrap();
+  assert!(update.contains("(selected.`id` COLLATE UTF8_BINARY) <=> (rows.`id` COLLATE UTF8_BINARY)"),"{update}");
+  let verify=bulk["verification"]["sql"].as_str().unwrap();
+  assert!(verify.contains("ON (before.`id` COLLATE UTF8_BINARY) <=> (rows.`id` COLLATE UTF8_BINARY)"),"{verify}");
+  assert!(verify.contains("(s.`id` COLLATE UTF8_BINARY) <=> (before.`id` COLLATE UTF8_BINARY)"),"{verify}");
+  assert!(verify.contains("NOT ((rows.`status` COLLATE UTF8_BINARY) <=> (CASE WHEN EXISTS (SELECT 1 FROM `__umf_delta_selected` s WHERE"),"{verify}");
+  assert!(verify.contains("ELSE before.`status` END COLLATE UTF8_BINARY))"),"{verify}");
+ }
 
 }
