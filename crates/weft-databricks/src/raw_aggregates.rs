@@ -37,7 +37,13 @@ pub(crate) fn lower(l: &Lower<'_>, s: &Select, original_shapes: bool) -> Result<
         if !grouped.insert(c.0.clone()) {
             return Err("duplicate grouping Field");
         };
-        group_sql.push(c.0);
+        // GROUP BY collates string keys under UTF8_BINARY; `grouped` keeps the
+        // bare expression so projected Fields and ordering still resolve.
+        group_sql.push(if c.1 == Carrier::String {
+            format!("{} COLLATE UTF8_BINARY", c.0)
+        } else {
+            c.0
+        });
     }
     let mut out = Projection {
         sql: vec![],
@@ -85,7 +91,11 @@ pub(crate) fn lower(l: &Lower<'_>, s: &Select, original_shapes: bool) -> Result<
                     "numeric approximate aggregate requires original native ColumnSet custody",
                 );
             }
-            let sql = format!("approx_count_distinct({}, 0.05)", c.0);
+            let sql = if c.1 == Carrier::String {
+                format!("approx_count_distinct({} COLLATE UTF8_BINARY, 0.05)", c.0)
+            } else {
+                format!("approx_count_distinct({}, 0.05)", c.0)
+            };
             out.sql.push(format!("{sql} AS {}", ident(&alias)?));
             out.order.insert(alias.clone(), sql);
             seen = true;
@@ -95,15 +105,13 @@ pub(crate) fn lower(l: &Lower<'_>, s: &Select, original_shapes: bool) -> Result<
             if !grouped.contains(&c.0) {
                 return Err("projected nonaggregate Field must be grouped");
             };
-            out.sql.push(format!("{} AS {}", c.0, ident(&alias)?));
-            out.order.insert(
-                alias.clone(),
-                if c.1 == Carrier::String {
-                    format!("{} COLLATE UTF8_BINARY", c.0)
-                } else {
-                    c.0
-                },
-            );
+            let projected = if c.1 == Carrier::String {
+                format!("{} COLLATE UTF8_BINARY", c.0)
+            } else {
+                c.0.clone()
+            };
+            out.sql.push(format!("{projected} AS {}", ident(&alias)?));
+            out.order.insert(alias.clone(), projected);
             out.outputs
                 .push(json!({"name":alias,"carrier":c.1,"nullable":c.2}));
         }

@@ -868,14 +868,17 @@ fn lower_inner(
                         .ok_or("aggregate ordering must name an original projected output")?,
                     e => {
                         let c = l.column(e)?;
-                        if !a.groups.contains(&c.0) {
-                            return Err("aggregate ordering Field must be grouped");
-                        };
-                        if c.1 == Carrier::String {
+                        // groups holds the same UTF8_BINARY-collated
+                        // comparison keys emitted into GROUP BY.
+                        let key = if c.1 == Carrier::String {
                             format!("{} COLLATE UTF8_BINARY", c.0)
                         } else {
-                            c.0
-                        }
+                            c.0.clone()
+                        };
+                        if !a.groups.contains(&key) {
+                            return Err("aggregate ordering Field must be grouped");
+                        };
+                        key
                     }
                 }
             } else {
@@ -1034,6 +1037,35 @@ mod tests {
             let mut r=request();r["parameters"]=json!([]);r["sql"]=json!(sql);let a=output(r.clone());assert_eq!(a["status"],"compiled","{a}");assert_eq!(a["sourceSql"],r["sql"]);let estimated=a["outputs"].as_array().unwrap().last().unwrap();assert_eq!(estimated["carrier"],"integer");assert_eq!(estimated["nullable"],false);assert_eq!(estimated["approximation"]["algorithm"],"HyperLogLog++");assert_eq!(estimated["approximation"]["error"],json!({"kind":"relative-standard-deviation","value":"0.05","hardBound":false}));assert!(a["sql"].as_str().unwrap().contains("approx_count_distinct("));assert!(!a["sql"].as_str().unwrap().contains("FROM (SELECT"));
         }
         for sql in ["SELECT o.id AS id, APPROX_COUNT_DISTINCT(o.status) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(DISTINCT o.id) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(o.id,0.01) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(o.id) FILTER(WHERE o.id IS NOT NULL) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(o.id) OVER() AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(other.id) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(o.id) AS estimated FROM sales.order o ORDER BY o.status"]{let mut r=request();r["parameters"]=json!([]);r["sql"]=json!(sql);assert_ne!(output(r)["status"],"compiled","{sql}");}
+    }
+    #[test]
+    fn aggregate_grouping_projection_and_approx_argument_collate_strings() {
+        // Finding 3: case variants of a UTF8_LCASE grouping key must stay
+        // separate groups, so grouping, its projection and the approximate
+        // argument all compare under UTF8_BINARY.
+        let mut r = request();
+        r["parameters"] = json!([]);
+        r["sql"] = json!("SELECT o.status AS status, APPROX_COUNT_DISTINCT(o.id) AS estimated FROM sales.order o GROUP BY o.status ORDER BY o.status DESC LIMIT 3");
+        let a = output(r);
+        assert_eq!(a["status"], "compiled", "{a}");
+        let sql = a["sql"].as_str().unwrap();
+        assert!(
+            sql.contains("GROUP BY `o`.`status` COLLATE UTF8_BINARY"),
+            "{sql}"
+        );
+        assert!(
+            sql.contains("`o`.`status` COLLATE UTF8_BINARY AS `status`"),
+            "{sql}"
+        );
+        assert!(
+            sql.contains("approx_count_distinct(`o`.`id` COLLATE UTF8_BINARY, 0.05)"),
+            "{sql}"
+        );
+        assert!(
+            sql.contains("`o`.`status` COLLATE UTF8_BINARY DESC NULLS LAST"),
+            "{sql}"
+        );
+        assert!(!sql.contains("GROUP BY `o`.`status` ORDER"), "{sql}");
     }
     #[test]
     fn ordinary_raw_reads_and_keyset_pages_emit_utf8_binary_string_comparison() {

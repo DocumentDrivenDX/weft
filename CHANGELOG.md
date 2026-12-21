@@ -4,6 +4,13 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+- Databricks action and bulk write plans compare string keys and values under
+  `COLLATE UTF8_BINARY`, so a key that differs only by case no longer matches
+  another row and a case-only edit no longer reads as unchanged.
+- Databricks approximate reads group string keys under `COLLATE UTF8_BINARY` in
+  `GROUP BY`, the matching projections and `approx_count_distinct` arguments,
+  keeping case variants in separate groups. Uniqueness checks stay uncollated.
+
 ## 0.4.63 - 2026-12-20
 
 The stored-record read and audit features below are experimental.
