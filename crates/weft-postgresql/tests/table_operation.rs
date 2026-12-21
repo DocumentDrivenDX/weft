@@ -492,6 +492,23 @@ fn module_operation_mapping_inputs_and_replay_are_source_checked() {
     assert_eq!(compile(read)["status"], "blocked");
 }
 #[test]
+fn page_string_keys_order_and_continue_under_c_collation() {
+    let first = compile(request("read_page"));
+    assert_eq!(first["status"], "compiled", "{first}");
+    let sql = first["sql"].as_str().unwrap();
+    assert!(sql.contains("ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC"));
+    assert!(sql.contains("(t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\""));
+    assert!(sql.contains("(t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM"));
+    let mut r = request("read_page");
+    r["call"]["after"] = json!([{"string":"n1"}]);
+    let next = compile(r);
+    assert_eq!(next["status"], "compiled", "{next}");
+    assert!(next["sql"]
+        .as_str()
+        .unwrap()
+        .contains("(t.\"id\" COLLATE pg_catalog.\"C\") >"));
+}
+#[test]
 fn keyset_continuation_uses_exact_original_key_tuple_and_lookahead() {
     let first = compile(request("read_page"));
     assert!(first["sql"].as_str().unwrap().contains("LIMIT 101)"));
@@ -890,7 +907,7 @@ fn read_frames_bound_uncompressed_bytes_and_preserve_unprojected_order() {
     assert_eq!(p["status"], "compiled", "{p}");
     assert_eq!(p["outputs"].as_array().unwrap().len(), 1);
     let sql = p["sql"].as_str().unwrap();
-    assert!(sql.contains("t.\"id\" AS \"umf_sort_0\""));
+    assert!(sql.contains("(t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\""));
     assert!(sql.ends_with("ORDER BY r.\"umf_sort_0\" ASC"));
     assert!(compile(request("create"))["result"]["nativeReadGuard"].is_null());
 }

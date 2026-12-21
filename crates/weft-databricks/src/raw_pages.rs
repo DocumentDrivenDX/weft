@@ -94,8 +94,9 @@ fn lower_mode(a:&AdmittedRead,snapshot:bool)->Result<Value>{
   cursor_ordering.push(json!({"table":table.logical,"field":key.1,"direction":direction,"nulls":nulls}));
   let parameter=format!("__umf_after_{i}");l.slots.push(parameter.clone());let slot=format!(":p{}",l.slots.len());cursor_parameters.push(json!({"name":parameter,"carrier":carrier,"nullable":true}));
   let output=format!("__umf_order_{i}");projection.push(format!("{sql} AS {}",ident(&output)?));if let Some(shapes)=&shapes{let mut meta=shapes.get(&key.0).and_then(|columns|columns.get(&key.1)).ok_or("ordered Field original shape absent")?.metadata.clone();meta["name"]=json!(output);meta["nullable"]=json!(nullable);cursor_outputs.push(meta)}else{cursor_outputs.push(json!({"name":output,"carrier":carrier,"nullable":nullable}));}
+  let key_sql=if carrier==Carrier::String{format!("({sql} COLLATE UTF8_BINARY)")}else{sql.clone()};
   let comparison=if direction=="ASC"{">"}else{"<"};let special=if nulls_first{format!("({slot} IS NULL AND {sql} IS NOT NULL)")}else{format!("({slot} IS NOT NULL AND {sql} IS NULL)")};
-  let strict=format!("(({slot} IS NOT NULL AND {sql} {comparison} {slot}) OR {special})");let prefix=if equal.is_empty(){String::new()}else{format!("{} AND ",equal.join(" AND "))};after.push(format!("({prefix}{strict})"));equal.push(format!("({sql} <=> {slot})"));ordering.push(format!("{sql} {direction} NULLS {nulls}"));
+  let strict=format!("(({slot} IS NOT NULL AND {key_sql} {comparison} {slot}) OR {special})");let prefix=if equal.is_empty(){String::new()}else{format!("{} AND ",equal.join(" AND "))};after.push(format!("({prefix}{strict})"));equal.push(format!("({key_sql} <=> {slot})"));ordering.push(format!("{key_sql} {direction} NULLS {nulls}"));
  }
  if root_table.key.iter().any(|key|!seen.contains(&(root_alias.clone(),key.clone()))){return Err("page ordering requires complete original root unique Key")};
  if l.used.len()!=r.parameters.len(){return Err("unused/duplicate page parameter inventory")};
@@ -137,7 +138,7 @@ mod tests {
   assert!(child["sql"].as_str().unwrap().contains("`customers` VERSION AS OF 2"));assert!(child["sql"].as_str().unwrap().contains("`orders` VERSION AS OF 1"));
   let mut snapshot=r;snapshot["snapshot"]=json!(true);assert_eq!(*child,output(snapshot));
   assert_eq!(live["cursorOutputs"][0]["nullable"],true);assert_eq!(live["cursorOutputs"][1]["nullable"],false);
-  assert!(live["sql"].as_str().unwrap().contains("`c`.`name` ASC NULLS LAST, `o`.`id` DESC NULLS FIRST"));
+  assert!(live["sql"].as_str().unwrap().contains("(`c`.`name` COLLATE UTF8_BINARY) ASC NULLS LAST, (`o`.`id` COLLATE UTF8_BINARY) DESC NULLS FIRST"));
   assert_eq!(live["nativeChecks"].as_array().unwrap().len(),2);
  }
  #[test]
