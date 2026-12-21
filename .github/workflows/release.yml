@@ -25,8 +25,7 @@ env:
   CARGO_TERM_COLOR: always
   MATURIN_VERSION: '1.9.6'
   RUST_TOOLCHAIN: '1.90.0'
-  # weft-wasm features. This is a subset of the Python wheel's [tool.maturin].features:
-  # the WASM module carries a smaller surface than the wheel.
+  # weft-wasm features: a subset of the Python wheel's [tool.maturin].features (no current-* candidates). The exports differ: the copy pair is WASM-only.
   WASM_FEATURES: raw-postgresql-reads,truss-postgresql-pg18,ashlar-sdk-ordered-page-candidate,ashlar-databricks-paths-keys,ashlar-databricks-qualified
 
 jobs:
