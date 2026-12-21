@@ -11,7 +11,7 @@ use super::program::{obligation, refusal, Cx, Entry, Flow, Spec};
 use super::reads::{self, native_stop, Site};
 use super::values::{decode_stored_cell, parse_decimal, EdgeType};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const OPERATION: &str = "feed.read_after";
 
@@ -190,6 +190,7 @@ fn edge_change(edge_type: &EdgeType, key: &str, edge_id: &str, revision: &Revisi
 struct Registry {
     by_record: BTreeMap<i64, (EdgeType, Association)>,
     by_relation: BTreeMap<i64, (EdgeType, Association)>,
+    omitted_records: BTreeSet<i64>,
 }
 
 fn register(cx: &mut Cx<'_>, catalog: &Catalog, selected: &[String]) -> Flow<Registry> {
@@ -228,6 +229,7 @@ fn register(cx: &mut Cx<'_>, catalog: &Catalog, selected: &[String]) -> Flow<Reg
     let mut registry = Registry {
         by_record: BTreeMap::new(),
         by_relation: BTreeMap::new(),
+        omitted_records: BTreeSet::new(),
     };
     for module in catalog
         .modules
@@ -250,6 +252,8 @@ fn register(cx: &mut Cx<'_>, catalog: &Catalog, selected: &[String]) -> Flow<Reg
                 registry
                     .by_relation
                     .insert(relation.relationship_id, (edge_type, found));
+            } else {
+                registry.omitted_records.insert(association_type_id);
             }
         }
     }
@@ -359,6 +363,9 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
                     false,
                     &fact.id,
                 );
+                continue;
+            }
+            if registry.omitted_records.contains(&type_id) {
                 continue;
             }
             if let Some(change) = node_change(&types, fact, &event)? {
@@ -679,6 +686,22 @@ mod tests {
     fn a_missing_pin_leaves_the_association_unregistered() {
         let mut db = edge_db();
         let facts = vec![fact("6", "e", "8", "12", "2", &knows_edge())];
+        let run = go(
+            json!({}),
+            &mut db,
+            page(vec![transaction("8110", facts)], "p"),
+            false,
+        );
+        assert_eq!(
+            run.outcome["value"]["transactions"][0]["changes"],
+            json!([])
+        );
+    }
+
+    #[test]
+    fn a_missing_pin_omits_an_association_object_fact() {
+        let mut db = edge_db();
+        let facts = vec![fact("5", "o", "5", "13", "2", &knows_object())];
         let run = go(
             json!({}),
             &mut db,

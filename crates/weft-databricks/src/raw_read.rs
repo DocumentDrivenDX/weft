@@ -226,7 +226,7 @@ impl Lower<'_> {
         op: &str,
         b: &(String, Carrier, bool),
     ) -> String {
-        if self.unity_current_binary_strings && a.1 == Carrier::String {
+        if a.1 == Carrier::String {
             format!("(({} COLLATE UTF8_BINARY) {op} ({} COLLATE UTF8_BINARY))", a.0, b.0)
         } else if self.exact_numeric(&a.1) {
             crate::raw_numeric::comparison(&a.0, op, &b.0)
@@ -282,7 +282,7 @@ impl Lower<'_> {
                 if a.1 != b.1 || a.1 != c.1 {
                     return Err("range carrier differs");
                 };
-                if self.exact_numeric(&a.1) {
+                if self.exact_numeric(&a.1) || a.1 == Carrier::String {
                     let range = format!(
                         "({} AND {})",
                         self.comparison(&a, ">=", &b),
@@ -871,11 +871,20 @@ fn lower_inner(
                         if !a.groups.contains(&c.0) {
                             return Err("aggregate ordering Field must be grouped");
                         };
-                        c.0
+                        if c.1 == Carrier::String {
+                            format!("{} COLLATE UTF8_BINARY", c.0)
+                        } else {
+                            c.0
+                        }
                     }
                 }
             } else {
-                l.column(&i.expr)?.0
+                let c = l.column(&i.expr)?;
+                if c.1 == Carrier::String {
+                    format!("{} COLLATE UTF8_BINARY", c.0)
+                } else {
+                    c.0
+                }
             };
             parts.push(format!(
                 "{} {} NULLS {}",
@@ -1025,6 +1034,51 @@ mod tests {
             let mut r=request();r["parameters"]=json!([]);r["sql"]=json!(sql);let a=output(r.clone());assert_eq!(a["status"],"compiled","{a}");assert_eq!(a["sourceSql"],r["sql"]);let estimated=a["outputs"].as_array().unwrap().last().unwrap();assert_eq!(estimated["carrier"],"integer");assert_eq!(estimated["nullable"],false);assert_eq!(estimated["approximation"]["algorithm"],"HyperLogLog++");assert_eq!(estimated["approximation"]["error"],json!({"kind":"relative-standard-deviation","value":"0.05","hardBound":false}));assert!(a["sql"].as_str().unwrap().contains("approx_count_distinct("));assert!(!a["sql"].as_str().unwrap().contains("FROM (SELECT"));
         }
         for sql in ["SELECT o.id AS id, APPROX_COUNT_DISTINCT(o.status) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(DISTINCT o.id) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(o.id,0.01) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(o.id) FILTER(WHERE o.id IS NOT NULL) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(o.id) OVER() AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(other.id) AS estimated FROM sales.order o", "SELECT APPROX_COUNT_DISTINCT(o.id) AS estimated FROM sales.order o ORDER BY o.status"]{let mut r=request();r["parameters"]=json!([]);r["sql"]=json!(sql);assert_ne!(output(r)["status"],"compiled","{sql}");}
+    }
+    #[test]
+    fn ordinary_raw_reads_and_keyset_pages_emit_utf8_binary_string_comparison() {
+        let a = output(request());
+        assert_eq!(a["status"], "compiled", "{a}");
+        assert_eq!(a["obligations"]["binaryStringCollation"], true);
+        let sql = a["sql"].as_str().unwrap();
+        assert!(
+            sql.contains("((`o`.`status` COLLATE UTF8_BINARY) = (:p1 COLLATE UTF8_BINARY))"),
+            "{sql}"
+        );
+        assert!(sql.contains("`o`.`id` COLLATE UTF8_BINARY ASC"), "{sql}");
+        assert!(!sql.contains("`o`.`status` = :p1"), "{sql}");
+        let page: J = serde_json::from_str(include_str!(
+            "../../../tests/spark-pages/read-request.json"
+        ))
+        .unwrap();
+        let compiled = output(page);
+        assert_eq!(compiled["status"], "compiled", "{compiled}");
+        assert_eq!(compiled["obligations"]["binaryStringCollation"], true);
+        let page_sql = compiled["sql"].as_str().unwrap();
+        assert!(page_sql.contains("COLLATE UTF8_BINARY"), "{page_sql}");
+        assert!(
+            page_sql.contains("(`c`.`name` COLLATE UTF8_BINARY) ASC NULLS LAST"),
+            "{page_sql}"
+        );
+        assert!(
+            !page_sql.contains("`c`.`name` ASC NULLS LAST"),
+            "{page_sql}"
+        );
+        assert!(
+            page_sql.contains("(:p2 IS NOT NULL AND (`c`.`name` COLLATE UTF8_BINARY) > :p2)"),
+            "{page_sql}"
+        );
+        assert!(
+            page_sql.contains("((`c`.`name` COLLATE UTF8_BINARY) <=> :p2)"),
+            "{page_sql}"
+        );
+        assert!(
+            page_sql.contains("(:p3 IS NOT NULL AND (`o`.`id` COLLATE UTF8_BINARY) < :p3)"),
+            "{page_sql}"
+        );
+        assert!(!page_sql.contains("`c`.`name` > :p2"), "{page_sql}");
+        assert!(!page_sql.contains("`c`.`name` <=> :p2"), "{page_sql}");
+        assert!(!page_sql.contains("`o`.`id` < :p3"), "{page_sql}");
     }
     #[test]
     fn snapshot_is_compiler_owned_and_arguments_stay_bound() {

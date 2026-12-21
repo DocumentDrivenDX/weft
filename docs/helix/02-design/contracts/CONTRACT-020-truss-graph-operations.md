@@ -1136,6 +1136,8 @@ Input:
      skipped.
    - `kind == "o"` and `typeId` ∈ `by_record`: touch (key = association key
      property `_cell(...).text`, side `object`, id).
+   - `kind == "o"` and `typeId` is an `associationTypeId` of a selected
+     relationship that was not registered: skip (R-9).
    - otherwise `types()[typeId]` (skip if absent): a **node change**
      `{type, key: [_cell of each primary propertyId or null], id: fact.id,
      operation, version: fact.version, values: [[name or decimal id, _cell]]

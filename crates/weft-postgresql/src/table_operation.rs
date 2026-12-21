@@ -44,6 +44,21 @@ impl<'a> Lower<'a> {
             q(&self.field(reference)?.native)?
         ))
     }
+    fn compared_column(&self, reference: &Value, alias: bool) -> Result<String> {
+        let column = self.column(reference, alias)?;
+        Ok(if self.field(reference)?.carrier == Carrier::String {
+            format!("({column} COLLATE pg_catalog.\"C\")")
+        } else {
+            column
+        })
+    }
+    fn collated_native(column: String, carrier: &Carrier) -> String {
+        if *carrier == Carrier::String {
+            format!("({column} COLLATE pg_catalog.\"C\")")
+        } else {
+            column
+        }
+    }
     fn slot(&mut self, source: Value, field: &OperationField) -> String {
         let identity = weft_core::mutation::canonical(&json!([source, field.reference]));
         let index = if let Some(index) = self.identities.get(&identity) {
@@ -126,9 +141,12 @@ impl<'a> Lower<'a> {
                 );
                 let mut parts = vec![];
                 for pair in node["matches"].as_array().ok_or("related matches absent")? {
-                    let source = self.column(&pair["source"], true)?;
+                    let source = self.compared_column(&pair["source"], true)?;
                     let target = self.operation.related_field(id, &pair["target"])?;
-                    let target = format!("{alias}.{}", q(&target.native)?);
+                    let target = Self::collated_native(
+                        format!("{alias}.{}", q(&target.native)?),
+                        &target.carrier,
+                    );
                     parts.push(format!("{source} = {target}"));
                 }
                 let previous = self.related_scope.replace((id.to_owned(), alias.clone()));
@@ -143,7 +161,7 @@ impl<'a> Lower<'a> {
 
             "isNull" => format!("({} IS NULL)", self.column(&node["field"], true)?),
             "in" => {
-                let column = self.column(&node["field"], true)?;
+                let column = self.compared_column(&node["field"], true)?;
                 let values = node["values"]
                     .as_array()
                     .unwrap()
@@ -153,7 +171,7 @@ impl<'a> Lower<'a> {
                 format!("({column} IN ({}))", values.join(", "))
             }
             _ => {
-                let column = self.column(&node["field"], true)?;
+                let column = self.compared_column(&node["field"], true)?;
                 let value = self.value(&node["value"], &node["field"])?;
                 if op == "startsWith" {
                     format!("pg_catalog.starts_with({column}, {value})")
@@ -271,7 +289,7 @@ impl<'a> Lower<'a> {
             "not" => format!("(NOT {})", self.row_predicate(&node["arg"])?),
             "isNull" => format!("({} IS NULL)", self.column(&node["field"], true)?),
             "in" => {
-                let column = self.column(&node["field"], true)?;
+                let column = self.compared_column(&node["field"], true)?;
                 let vals = node["values"]
                     .as_array()
                     .ok_or("row expression condition values absent")?
@@ -411,7 +429,7 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
             ) {
                 let columns = fields
                     .iter()
-                    .map(|f| lower.column(f, true))
+                    .map(|f| lower.compared_column(f, true))
                     .collect::<Result<Vec<_>>>()?;
                 let values = fields
                     .iter()
@@ -476,7 +494,7 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
                 .map(|o| {
                     Ok(format!(
                         "{} {}",
-                        lower.column(&o["field"], true)?,
+                        lower.compared_column(&o["field"], true)?,
                         if o["direction"] == "asc" {
                             "ASC"
                         } else {
@@ -489,7 +507,7 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
                 let label = format!("umf_sort_{index}");
                 projections.push(format!(
                     "{} AS {}",
-                    lower.column(&ordering["field"], true)?,
+                    lower.compared_column(&ordering["field"], true)?,
                     q(&label)?
                 ));
                 frame_order.push(format!(

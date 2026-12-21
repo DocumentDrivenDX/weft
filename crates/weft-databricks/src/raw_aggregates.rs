@@ -96,7 +96,14 @@ pub(crate) fn lower(l: &Lower<'_>, s: &Select, original_shapes: bool) -> Result<
                 return Err("projected nonaggregate Field must be grouped");
             };
             out.sql.push(format!("{} AS {}", c.0, ident(&alias)?));
-            out.order.insert(alias.clone(), c.0);
+            out.order.insert(
+                alias.clone(),
+                if c.1 == Carrier::String {
+                    format!("{} COLLATE UTF8_BINARY", c.0)
+                } else {
+                    c.0
+                },
+            );
             out.outputs
                 .push(json!({"name":alias,"carrier":c.1,"nullable":c.2}));
         }
