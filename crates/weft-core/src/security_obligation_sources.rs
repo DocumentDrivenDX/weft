@@ -91,36 +91,52 @@ pub(crate) struct FieldEvent<'a> {
 type FieldEvents<'a> = BTreeMap<String, FieldEvent<'a>>;
 type Events = BTreeMap<String, OwnerEventKind>;
 type Demands<'a> = BTreeMap<String, BTreeSet<&'a CoverageScope>>;
-#[allow(dead_code)]
 pub(crate) struct OwnerSourceDemands<'a, 'm, 'c, 's> {
+    #[cfg(test)]
     coverage: &'a OwnerCoverage<'m, 'c, 's>,
     demands: Demands<'a>,
     events: Events,
     rule_events: BTreeMap<String, &'a crate::security_ir::Rule>,
+    #[cfg(test)]
     field_events: FieldEvents<'a>,
+    #[cfg(test)]
     key_events: key_events::Events<'a>,
+    #[cfg(test)]
     query_events: query_events::Events<'a>,
+    #[cfg(test)]
     association_events: association_events::Events<'a>,
+    #[cfg(not(test))]
+    marker: std::marker::PhantomData<(&'m (), &'c (), &'s ())>,
 }
-#[allow(dead_code)]
 impl<'a, 'm, 'c, 's> OwnerSourceDemands<'a, 'm, 'c, 's> {
+    #[cfg(test)]
     pub(crate) fn coverage(&self) -> &'a OwnerCoverage<'m, 'c, 's> { self.coverage }
     pub(crate) fn rule_events(&self) -> &BTreeMap<String, &'a crate::security_ir::Rule> { &self.rule_events }
+    #[cfg(test)]
     pub(crate) fn field_events(&self) -> &FieldEvents<'a> { &self.field_events }
+    #[cfg(test)]
     pub(crate) fn key_events(&self) -> &key_events::Events<'a> { &self.key_events }
+    #[cfg(test)]
     pub(crate) fn association_events(&self) -> &association_events::Events<'a> { &self.association_events }
+    #[cfg(test)]
     pub(crate) fn query_events(&self) -> &query_events::Events<'a> { &self.query_events }
     pub(crate) fn events(&self) -> &Events { &self.events }
     pub(crate) fn demands(&self) -> &Demands<'a> { &self.demands }
+    #[cfg(test)]
     pub(crate) fn candidates(&self, scope: &CoverageScope) -> Option<&BTreeSet<String>> {
         self.coverage.assignments().get(scope)
     }
 }
-#[allow(dead_code)]
 pub(crate) fn issue_demands<'a, 'm, 'c, 's>(coverage: &'a OwnerCoverage<'m, 'c, 's>) -> Result<OwnerSourceDemands<'a, 'm, 'c, 's>> {
     let (_, demands, events, rule_events, field_events, key_events, query_events, association_events) = traverse(coverage.context(), Some(coverage.assignments()),
         &mut Budget { work: 1_000_000, text: 16_000_000 })?;
-    Ok(OwnerSourceDemands { coverage, demands, events, rule_events, field_events, key_events, query_events, association_events })
+    #[cfg(not(test))]
+    let _ = (field_events, key_events, query_events, association_events);
+    #[cfg(test)]
+    let result = OwnerSourceDemands { coverage, demands, events, rule_events, field_events, key_events, query_events, association_events };
+    #[cfg(not(test))]
+    let result = OwnerSourceDemands { demands, events, rule_events, marker: std::marker::PhantomData };
+    Ok(result)
 }
 struct SourceIssuer<'a, 'b> {
     ledger: &'b mut Budget,
@@ -260,7 +276,6 @@ impl<'a> SourceIssuer<'a, '_> {
 fn reference<'a>(r: &'a SecurityRef) -> [&'a str; 3] {
     [&r.document_id, &r.module_id, &r.element_id]
 }
-#[allow(dead_code)]
 pub(crate) fn derive(ctx: &SecurityBackendContext<'_>) -> Result<BTreeSet<String>> {
     derive_budget(
         ctx,

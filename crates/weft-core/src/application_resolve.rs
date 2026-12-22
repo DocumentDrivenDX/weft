@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use crate::{
     application_ir as ir,
-    application_model::{Descriptor, Shape},
     application_syntax as ast,
     error::{Diagnostic, Result},
-    exact,
     ir::{Family, Identity, LogicalType},
-    model::{Catalog, Record},
+    model::Catalog,
     syntax::{Column, Literal, LiteralKind, Name},
 };
 use serde::Deserialize;

@@ -59,9 +59,6 @@ impl Collector<'_>{
   }
  }Ok(())}
 }
-pub(crate) fn derive(query:&SecurityResolvedQuery,plan:&SecurityLogicalPlan,catalog:&Catalog,primary_action:&str,uses:&[(crate::security_query_uses::QueryUse,Option<String>)])->Result<Vec<ScanObligations>>{
- derive_with_actions(query,plan,catalog,primary_action,uses,&[])
-}
 pub(crate) fn derive_with_actions(query:&SecurityResolvedQuery,plan:&SecurityLogicalPlan,catalog:&Catalog,primary_action:&str,uses:&[(crate::security_query_uses::QueryUse,Option<String>)],extra:&[(String,String)])->Result<Vec<ScanObligations>>{
  if extra.len()>256||extra.iter().any(|(scan,_)|!query.scans().contains_key(scan)){return Err(fail());}
  query.require_sources(plan,catalog)?;let closure=SecurityOntologyClosure::read(plan.source(),catalog)?;let mut budget=Budget{remaining:1_000_000,text_remaining:16_000_000};let mut scans=Vec::new();

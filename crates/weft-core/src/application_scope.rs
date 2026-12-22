@@ -6,7 +6,7 @@ use crate::{
     application_syntax as ast,
     error::{Diagnostic, Result},
     exact,
-    ir::{Family, Identity, LogicalType},
+    ir::{Family, LogicalType},
     model::{Catalog, Record},
     syntax::{Column, Literal, LiteralKind, Name},
 };

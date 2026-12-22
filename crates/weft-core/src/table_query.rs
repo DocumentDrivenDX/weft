@@ -554,16 +554,6 @@ fn query_output_field(doc: &Value, module: &str, indexes:&ModuleIndexes, id: Str
         float_allowed_values:None,
     })
 }
-fn canonical_name(part: &sqlparser::ast::ObjectNamePart) -> Result<String> {
-    match part {
-        sqlparser::ast::ObjectNamePart::Identifier(i) => Ok(if i.quote_style.is_some() {
-            i.value.clone()
-        } else {
-            i.value.to_ascii_lowercase()
-        }),
-        _ => Err("dynamic query relation name refused"),
-    }
-}
 fn output_name(item: &SelectItem) -> Result<String> {
     let expression = match item {
         SelectItem::ExprWithAlias { alias, .. } => return Ok(alias.value.clone()),

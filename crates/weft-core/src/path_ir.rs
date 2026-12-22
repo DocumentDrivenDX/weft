@@ -117,11 +117,9 @@ impl PathRead {
     pub fn start_record(&self) -> &Identity {
         &self.hops[0].from
     }
+    #[cfg(test)]
     pub fn terminal_record(&self) -> &Identity {
         &self.hops[1].to
-    }
-    pub fn terminal_key(&self) -> &AuthoredKey {
-        &self.hops[1].target_key
     }
 }
 #[derive(Debug, Clone, Serialize)]
@@ -238,6 +236,7 @@ pub struct Plan {
     outer_join_scans: Vec<String>,
 }
 impl Plan {
+    #[cfg(test)]
     pub fn new(p: PlanParts) -> Result<Self> {
         Self::new_version(p, false, false)
     }

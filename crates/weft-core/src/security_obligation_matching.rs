@@ -16,12 +16,10 @@ pub(crate) struct RequiredPremise {
  pub(crate) selected_requirements:BTreeMap<String,BTreeSet<String>>,
  pub(crate) contracts:BTreeMap<String,Contract>,pub(crate) atoms:BTreeSet<Atom>,
 }
-#[allow(dead_code)]
 pub(crate) struct Correspondence<'a,'d,'m,'c,'s> {
- demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,custody:&'a ObligationCustody<'m>,required:&'a RequiredPremise,
+ demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,
  originals:Vec<ScopedDeclaration<'a>>,alternatives:BTreeMap<CoverageScope,BTreeSet<String>>,
 }
-#[allow(dead_code)]
 impl Correspondence<'_, '_, '_, '_, '_> {
  pub(crate) fn alternatives(&self)->&BTreeMap<CoverageScope,BTreeSet<String>> {&self.alternatives}
  pub(crate) fn originals(&self)->&[ScopedDeclaration<'_>] {&self.originals}
@@ -35,7 +33,6 @@ impl Budget {
  fn subject(&mut self,s:&Subject)->Result<()> {match s {Subject::Semantic{source,scope}=>{self.id(source)?;self.scope(scope)?;},Subject::SelectedCapability{requirement}=>self.id(requirement)?}Ok(())}
  fn atom(&mut self,a:&Atom)->Result<()> {self.id(&a.obligation)?;self.id(&a.origin)?;self.subject(&a.subject)?;self.id(&a.site)?;self.id(&a.case)}
 }
-#[allow(dead_code)]
 pub(crate) fn match_required<'a,'d,'m,'c,'s>(demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,custody:&'a ObligationCustody<'m>,required:&'a RequiredPremise)->Result<Correspondence<'a,'d,'m,'c,'s>> {
  match_budget(demands,custody,required,&mut Budget{work:1_000_000,text:16_000_000})
 }
@@ -102,7 +99,7 @@ fn match_budget<'a,'d,'m,'c,'s>(demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,cust
   }
   if complete.is_empty(){return Err(fail());}alternatives.insert(scope.clone(),complete);
  }
- Ok(Correspondence{demands,custody,required:r,originals,alternatives})
+ Ok(Correspondence{demands,originals,alternatives})
 }
 
 #[cfg(test)]
@@ -120,12 +117,10 @@ pub(crate) struct InstancePremise {
  pub(crate) version:String,pub(crate) base:RequiredPremise,
  pub(crate) instances:BTreeMap<DemandInstance,BTreeMap<String,BTreeSet<Atom>>>,
 }
-#[allow(dead_code)]
 pub(crate) struct InstanceCorrespondence<'a,'d,'m,'c,'s> {
- source:Correspondence<'a,'d,'m,'c,'s>,required:&'a InstancePremise,
+ source:Correspondence<'a,'d,'m,'c,'s>,
  alternatives:BTreeMap<CoverageScope,BTreeSet<String>>,
 }
-#[allow(dead_code)]
 impl InstanceCorrespondence<'_, '_, '_, '_, '_> {
  pub(crate) fn alternatives(&self)->&BTreeMap<CoverageScope,BTreeSet<String>> {&self.alternatives}
  pub(crate) fn check_candidate(&self,candidate:&crate::security_lowering::SecurityLowering)->Result<()> {
@@ -178,7 +173,6 @@ impl InstanceCorrespondence<'_, '_, '_, '_, '_> {
   Ok(())
  }
 }
-#[allow(dead_code)]
 pub(crate) fn match_instances<'a,'d,'m,'c,'s>(demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,custody:&'a ObligationCustody<'m>,required:&'a InstancePremise)->Result<InstanceCorrespondence<'a,'d,'m,'c,'s>> {
  instance_budget(demands,custody,required,&mut Budget{work:1_000_000,text:16_000_000})
 }
@@ -216,7 +210,7 @@ fn instance_budget<'a,'d,'m,'c,'s>(demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,c
   }
   if complete.is_empty(){return Err(fail());}alternatives.insert(scope.clone(),complete);
  }
- Ok(InstanceCorrespondence{source,required:r,alternatives})
+ Ok(InstanceCorrespondence{source,alternatives})
 }
 #[cfg(test)]
 pub(crate) fn test_instance_budget(demands:&OwnerSourceDemands<'_, '_, '_, '_>,custody:&ObligationCustody<'_>,required:&InstancePremise,work:usize,text:usize)->Result<(usize,usize)> {

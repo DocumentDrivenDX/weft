@@ -5,11 +5,35 @@ use crate::{error::{Diagnostic,Result},security_ir::{Rule,Expression,Term,Dispos
 fn fail()->Diagnostic{Diagnostic::new("WFT-SECURITY-LOWERING-UNSUPPORTED","capability","Rule occurrence issuance refused")}
 #[derive(Clone,Debug,PartialEq,Eq,PartialOrd,Ord)]
 pub(crate) enum RulePath {Rule,Condition(Vec<usize>),Operand(Vec<usize>,u8),Disclosure(usize)}
+#[cfg(test)]
 #[derive(Debug)]
 pub(crate) enum RulePayload<'a>{Rule(&'a Rule),Condition(&'a Expression),Operand(&'a Term),Disclosure{field:&'a SecurityRef,disposition:&'a Disposition}}
-#[allow(dead_code)]
+#[cfg(not(test))]
+#[derive(Debug)]
+pub(crate) struct RulePayload<'a>{marker:std::marker::PhantomData<&'a ()>}
+impl<'a> RulePayload<'a>{
+ #[cfg(test)]
+ fn rule(rule:&'a Rule)->Self{Self::Rule(rule)}
+ #[cfg(test)]
+ fn condition(expression:&'a Expression)->Self{Self::Condition(expression)}
+ #[cfg(test)]
+ fn operand(term:&'a Term)->Self{Self::Operand(term)}
+ #[cfg(test)]
+ fn disclosure(field:&'a SecurityRef,disposition:&'a Disposition)->Self{Self::Disclosure{field,disposition}}
+ #[cfg(not(test))]
+ fn rule(_:&'a Rule)->Self{Self{marker:std::marker::PhantomData}}
+ #[cfg(not(test))]
+ fn condition(_:&'a Expression)->Self{Self{marker:std::marker::PhantomData}}
+ #[cfg(not(test))]
+ fn operand(_:&'a Term)->Self{Self{marker:std::marker::PhantomData}}
+ #[cfg(not(test))]
+ fn disclosure(_:&'a SecurityRef,_:&'a Disposition)->Self{Self{marker:std::marker::PhantomData}}
+}
+#[cfg(test)]
 pub(crate) struct RuleOccurrences<'a,'d,'m,'c,'s>{owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,entries:BTreeMap<(&'a str,RulePath),RulePayload<'a>>}
-#[allow(dead_code)]
+#[cfg(not(test))]
+pub(crate) struct RuleOccurrences<'a,'d,'m,'c,'s>{marker:std::marker::PhantomData<(&'a OwnerSourceDemands<'d,'m,'c,'s>,)>}
+#[cfg(test)]
 impl<'a,'d,'m,'c,'s> RuleOccurrences<'a,'d,'m,'c,'s>{
  pub(crate) fn owner(&self)->&'a OwnerSourceDemands<'d,'m,'c,'s>{self.owner}
  pub(crate) fn entries(&self)->&BTreeMap<(&'a str,RulePath),RulePayload<'a>>{&self.entries}
@@ -27,21 +51,20 @@ impl<'a> Builder<'a>{
   if path.len()>=64{return Err(fail());}self.budget.charge(std::mem::size_of::<usize>())?;path.push(position);self.expression(source,e,path)?;path.pop();Ok(())
  }
  fn expression(&mut self,source:&'a str,e:&'a Expression,path:&mut Vec<usize>)->Result<()>{
-  let owned=self.path(path)?;self.insert(source,RulePath::Condition(owned),RulePayload::Condition(e))?;
+  let owned=self.path(path)?;self.insert(source,RulePath::Condition(owned),RulePayload::condition(e))?;
   match e {
    Expression::Literal(_)=>{},
-   Expression::Equal(left,right)=>{for (position,term) in [(0,left),(1,right)]{let owned=self.path(path)?;self.insert(source,RulePath::Operand(owned,position),RulePayload::Operand(term))?;}},
+   Expression::Equal(left,right)=>{for (position,term) in [(0,left),(1,right)]{let owned=self.path(path)?;self.insert(source,RulePath::Operand(owned,position),RulePayload::operand(term))?;}},
    Expression::And(args)|Expression::Or(args)=>{for (i,arg) in args.iter().enumerate(){self.child(source,arg,path,i)?;}},
    Expression::Not(arg)=>self.child(source,arg,path,0)?,
    Expression::Exists{condition,..}=>self.child(source,condition,path,0)?,
   }Ok(())
  }
  fn rule(&mut self,source:&'a str,rule:&'a Rule)->Result<()>{
-  self.insert(source,RulePath::Rule,RulePayload::Rule(rule))?;self.expression(source,&rule.condition,&mut Vec::new())?;
-  for (i,(field,disposition)) in rule.disclosure.iter().enumerate(){self.budget.charge(std::mem::size_of::<usize>())?;self.insert(source,RulePath::Disclosure(i),RulePayload::Disclosure{field,disposition})?;}Ok(())
+  self.insert(source,RulePath::Rule,RulePayload::rule(rule))?;self.expression(source,&rule.condition,&mut Vec::new())?;
+  for (i,(field,disposition)) in rule.disclosure.iter().enumerate(){self.budget.charge(std::mem::size_of::<usize>())?;self.insert(source,RulePath::Disclosure(i),RulePayload::disclosure(field,disposition))?;}Ok(())
  }
 }
-#[allow(dead_code)]
 pub(crate) fn issue<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>)->Result<RuleOccurrences<'a,'d,'m,'c,'s>>{issue_budget(owner,1_000_000,16_000_000).map(|(out,_,_)|out)}
 fn issue_budget<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,work:usize,text:usize)->Result<(RuleOccurrences<'a,'d,'m,'c,'s>,usize,usize)>{
  let mut b=Builder{budget:Budget{work,text},entries:BTreeMap::new()};
@@ -51,7 +74,12 @@ fn issue_budget<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,work:u
   if owner.events().get(source)!=Some(&OwnerEventKind::Rule)||!owner.demands().get(source).is_some_and(|scopes|!scopes.is_empty()){return Err(fail());}
   b.rule(source,rule)?;
  }
- let work=b.budget.work;let text=b.budget.text;Ok((RuleOccurrences{owner,entries:b.entries},work,text))
+ let work=b.budget.work;let text=b.budget.text;
+ #[cfg(test)]
+ let out=RuleOccurrences{owner,entries:b.entries};
+ #[cfg(not(test))]
+ let out={let _=b.entries;RuleOccurrences{marker:std::marker::PhantomData}};
+ Ok((out,work,text))
 }
 #[cfg(test)]
 pub(crate) fn test_budget<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,work:usize,text:usize)->Result<(usize,usize)>{issue_budget(owner,work,text).map(|(_,w,t)|(w,t))}

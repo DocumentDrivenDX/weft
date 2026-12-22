@@ -21,24 +21,19 @@ pub(crate) struct Profile {
  pub(crate) capabilities:BTreeMap<String,BTreeSet<String>>,
  pub(crate) cases:BTreeSet<String>,
 }
-#[allow(dead_code)]
-pub(crate) struct Issued<'a,'d,'m,'c,'s> {
- owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,required:InstancePremise,
+pub(crate) struct Issued {
+ required:InstancePremise,
 }
-#[allow(dead_code)]
-impl Issued<'_, '_, '_, '_, '_> {
+impl Issued {
  pub(crate) fn required(&self)->&InstancePremise {&self.required}
 }
-#[allow(dead_code)]
-pub(crate) struct CatalogIssued<'a,'d,'m,'c,'s>{issued:Issued<'a,'d,'m,'c,'s>,catalog:&'a crate::security_case_catalog::CaseCatalog}
-#[allow(dead_code)]
-impl CatalogIssued<'_, '_, '_, '_, '_>{
+pub(crate) struct CatalogIssued<'a>{issued:Issued,catalog:&'a crate::security_case_catalog::CaseCatalog}
+impl CatalogIssued<'_>{
  pub(crate) fn required(&self)->&InstancePremise{self.issued.required()}
  pub(crate) fn pending_cases(&self)->&BTreeSet<String>{self.catalog.required()}
  pub(crate) fn original_case(&self,id:&str)->Result<&serde_json::Value>{self.catalog.original_case(id)}
 }
-#[allow(dead_code)]
-pub(crate) fn issue_catalog_bound<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,catalog:&'a crate::security_case_catalog::CaseCatalog)->Result<CatalogIssued<'a,'d,'m,'c,'s>>{
+pub(crate) fn issue_catalog_bound<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,catalog:&'a crate::security_case_catalog::CaseCatalog)->Result<CatalogIssued<'a>>{
  catalog_preflight(owner,profile,catalog)?;
  Ok(CatalogIssued{issued:issue(owner,profile)?,catalog})
 }
@@ -46,17 +41,14 @@ fn catalog_preflight(owner:&OwnerSourceDemands<'_, '_, '_, '_>,profile:&Profile,
  let actual=owner.coverage().declaration().manifest_json();
  if actual.len()>1024*1024||profile.registration_json!=actual||crate::json::sha256(actual.as_bytes())!=catalog.registration_sha256()||profile.cases!=*catalog.required(){return Err(fail());}Ok(())
 }
-#[allow(dead_code)]
-pub(crate) struct DeploymentIssued<'a,'d,'m,'c,'s>{catalog:CatalogIssued<'a,'d,'m,'c,'s>}
-#[allow(dead_code)]
-impl DeploymentIssued<'_, '_, '_, '_, '_>{
+pub(crate) struct DeploymentIssued<'a>{catalog:CatalogIssued<'a>}
+impl DeploymentIssued<'_>{
  pub(crate) fn deployment_version(&self)->&'static str{crate::security_deployment_catalog::VERSION}
  pub(crate) fn required(&self)->&InstancePremise{self.catalog.required()}
  pub(crate) fn pending_cases(&self)->&BTreeSet<String>{self.catalog.pending_cases()}
  pub(crate) fn original_case(&self,id:&str)->Result<&serde_json::Value>{self.catalog.original_case(id)}
 }
-#[allow(dead_code)]
-pub(crate) fn issue_deployment_bound<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,catalog:&'a crate::security_case_catalog::CaseCatalog)->Result<DeploymentIssued<'a,'d,'m,'c,'s>>{
+pub(crate) fn issue_deployment_bound<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,catalog:&'a crate::security_case_catalog::CaseCatalog)->Result<DeploymentIssued<'a>>{
  catalog_preflight(owner,profile,catalog)?;
  let issued=issue_budget_deployment(owner,profile,1_000_000,16_000_000,Some(catalog))?.0;
  Ok(DeploymentIssued{catalog:CatalogIssued{issued,catalog}})
@@ -157,12 +149,11 @@ impl crate::security_payload_applicability::Sink for PayloadDispatcher<'_, '_, '
   for scope in self.owner.demands().get(source).ok_or_else(fail)?{self.builder.emit(Selector::Payload(selector),source,scope,&occurrence,self.owner.candidates(scope).ok_or_else(fail)?)?;}Ok(())
  }
 }
-#[allow(dead_code)]
-pub(crate) fn issue<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile)->Result<Issued<'a,'d,'m,'c,'s>>{issue_budget(owner,profile,1_000_000,16_000_000).map(|(out,_,_)|out)}
-fn issue_budget<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,work:usize,text:usize)->Result<(Issued<'a,'d,'m,'c,'s>,usize,usize)> {
+pub(crate) fn issue<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile)->Result<Issued>{issue_budget(owner,profile,1_000_000,16_000_000).map(|(out,_,_)|out)}
+fn issue_budget<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,work:usize,text:usize)->Result<(Issued,usize,usize)> {
  issue_budget_deployment(owner,profile,work,text,None)
 }
-fn issue_budget_deployment<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,work:usize,text:usize,deployment:Option<&crate::security_case_catalog::CaseCatalog>)->Result<(Issued<'a,'d,'m,'c,'s>,usize,usize)> {
+fn issue_budget_deployment<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,work:usize,text:usize,deployment:Option<&crate::security_case_catalog::CaseCatalog>)->Result<(Issued,usize,usize)> {
  let mut budget=Budget{work,text};validate(profile,&mut budget)?;
  if let Some(catalog)=deployment{crate::security_deployment_catalog::validate_charged(profile,catalog,&mut |bytes|budget.charge(bytes))?;}
  let coverage=owner.coverage();budget.charge(coverage.declaration().manifest_json().len())?;
@@ -183,7 +174,7 @@ fn issue_budget_deployment<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c
  }
  if matches!(profile.version.as_str(),"weft.security.requirement-templates/0.2.0"|"weft.security.requirement-templates/0.3.0"){crate::security_payload_applicability::visit(owner,&mut PayloadDispatcher{owner,builder:&mut b})?;}
  for cap in coverage.selected_capabilities(){b.budget.id(cap)?;b.emit(Selector::Selected,cap,&CoverageScope::Application,"deployment",&BTreeSet::from([cap.clone()]))?;}
- let remaining=(b.budget.work,b.budget.text);Ok((Issued{owner,profile,required:b.result},remaining.0,remaining.1))
+ let remaining=(b.budget.work,b.budget.text);Ok((Issued{required:b.result},remaining.0,remaining.1))
 }
 #[cfg(test)]
 pub(crate) fn test_budget(owner:&OwnerSourceDemands<'_, '_, '_, '_>,p:&Profile,work:usize,text:usize)->Result<(usize,usize)>{issue_budget(owner,p,work,text).map(|(_,w,t)|(w,t))}

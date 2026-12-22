@@ -834,6 +834,7 @@ pub(crate) fn resolve(
     })
 }
 
+#[cfg(test)]
 #[jsonschema::validator(path = "../../docs/helix/02-design/contracts/logical-plan-v0.3.schema.json")]
 struct PlanSchema03;
 #[cfg(test)]

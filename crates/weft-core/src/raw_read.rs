@@ -191,10 +191,6 @@ pub(crate) fn prepare_operation_model(
 pub(crate) fn prepare_seed_model(binding: &Binding) -> Result<AdmittedModel> {
     prepare_native_model(binding, None, true, false)
 }
-pub(crate) fn prepare_administrative_seed_model(binding: &Binding) -> Result<AdmittedModel> {
-    let doc = crate::json::checked_json(&binding.model_json).map_err(|_| "model JSON refused")?;
-    prepare_native_document(binding, doc, None, true, true, NativeDocumentMode::Administrative)
-}
 fn prepare_native_model(
     binding: &Binding,
     operation: Option<&str>,
@@ -219,13 +215,6 @@ pub(crate) fn prepare_operation_document020(
     prepare_native_document_with_module020(
         binding, doc, operation, false, false, NativeDocumentMode::Runtime, true,
     )
-}
-pub(crate) fn prepare_administrative_operation_document(
-    binding: &Binding,
-    doc: Json,
-    operation: &str,
-) -> Result<AdmittedModel> {
-    prepare_native_document(binding, doc, Some(operation), false, true, NativeDocumentMode::Administrative)
 }
 fn prepare_native_document(
     binding: &Binding,

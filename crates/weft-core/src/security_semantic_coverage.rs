@@ -63,36 +63,47 @@ impl<'a> OwnerIndex<'a>{
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum CoverageScope { ScanAction { scan: String, action: String }, Application }
 type Assignments = BTreeMap<CoverageScope, BTreeSet<String>>;
-#[allow(dead_code)]
 pub(crate) struct OwnerCoverage<'m, 'c, 's> {
+ #[cfg(test)]
  declaration: crate::security_backend::RegisteredSecurityDeclaration<'m>,
  context: &'c SecurityBackendContext<'s>,
  assignments: Assignments,
+ #[cfg(test)]
  selected: BTreeSet<String>,
+ #[cfg(not(test))]
+ marker: std::marker::PhantomData<&'m ()>,
 }
-#[allow(dead_code)]
 impl OwnerCoverage<'_, '_, '_> {
  pub(crate) fn assignments(&self)->&Assignments { &self.assignments }
+ #[cfg(test)]
  pub(crate) fn selected_capabilities(&self)->&BTreeSet<String> { &self.selected }
  pub(crate) fn context(&self)->&SecurityBackendContext<'_> { self.context }
+ #[cfg(test)]
  pub(crate) fn declaration(&self)->&crate::security_backend::RegisteredSecurityDeclaration<'_> { &self.declaration }
 }
-#[allow(dead_code)]
 pub(crate) fn issue<'m,'c,'s>(ctx:&'c SecurityBackendContext<'s>,declaration:crate::security_backend::RegisteredSecurityDeclaration<'m>,ids:&[String],allow:bool)->Result<OwnerCoverage<'m,'c,'s>> {
  let mut b=Budget{work:1_000_000,text:16_000_000};
  b.text(declaration.manifest_json())?;
  if declaration.target().id!=ctx.target_profile(){return Err(fail());}
  let assignments=assign_with_budget(ctx,declaration.manifest(),ids,allow,&mut b)?;
- let mut selected=BTreeSet::new();for id in ids{b.text(id)?;selected.insert(id.clone());}
- Ok(OwnerCoverage{declaration,context:ctx,assignments,selected})
+ #[cfg(test)]
+ let selected={let mut selected=BTreeSet::new();for id in ids{b.text(id)?;selected.insert(id.clone());}selected};
+ #[cfg(not(test))]
+ for id in ids{b.text(id)?;}
+ #[cfg(test)]
+ let coverage=OwnerCoverage{declaration,context:ctx,assignments,selected};
+ #[cfg(not(test))]
+ let coverage=OwnerCoverage{context:ctx,assignments,marker:std::marker::PhantomData};
+ Ok(coverage)
 }
 fn retain(assignments:&mut Assignments,scope:CoverageScope,candidates:BTreeSet<String>,edges:&mut usize,b:&mut Budget)->Result<()> {
  b.step()?;if candidates.is_empty()||assignments.len()>=4096{return Err(fail());}
  *edges=edges.checked_add(candidates.len()).ok_or_else(fail)?;
  if *edges>4096||assignments.insert(scope,candidates).is_some(){return Err(fail());}Ok(())
 }
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn check_selected(ctx:&SecurityBackendContext<'_>,m:&SecurityManifest,ids:&[String],allow:bool)->Result<()>{check_with_budget(ctx,m,ids,allow,&mut Budget{work:1_000_000,text:16_000_000})}
+#[cfg(test)]
 fn check_with_budget(ctx:&SecurityBackendContext<'_>,m:&SecurityManifest,ids:&[String],allow:bool,b:&mut Budget)->Result<()>{assign_with_budget(ctx,m,ids,allow,b).map(|_|())}
 fn assign_with_budget(ctx:&SecurityBackendContext<'_>,m:&SecurityManifest,ids:&[String],allow:bool,b:&mut Budget)->Result<Assignments>{
  b.step()?;

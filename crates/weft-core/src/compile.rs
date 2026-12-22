@@ -422,6 +422,7 @@ impl Compiler {
                 }
                 #[cfg(feature="engine-ordered-page-candidate")]
                 if sdk_order_key.is_some(){query.order.clear();query.order_nulls.clear();}
+                #[cfg(feature="engine-ordered-page-candidate")]
                 let sdk_read_parameters=req.parameters.clone().unwrap_or_default();
                 let page_plan = if let Some((size, after, typed, decimal12)) = page {
                     if decimal12 && !matches!(req.interface_version.as_str(),"weft-compile/0.2.6"|"weft-compile/0.2.7"|"weft-compile/0.2.8") { return Err(Diagnostic::new("WFT-PROFILE","input","Decimal12 page requires explicit compile0.2.6 context")); }

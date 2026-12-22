@@ -58,7 +58,6 @@ fn case_id(backend:&str,suffix:&str)->String{if suffix.starts_with('S'){suffix.i
 fn template_id(backend:&str,suffix:&str)->String{format!("deployment:{backend}:{suffix}")}
 /// Fixed-size compiler-authored candidate map. Four homes use the same duty
 /// interfaces; their implementations/procedures/evidence remain backend-owned.
-#[allow(dead_code)]
 pub(crate) fn authored(catalog:&CaseCatalog)->Result<BTreeMap<String,Template>>{
  let backend=catalog.backend();let mut out=BTreeMap::new();let mut cases=BTreeSet::new();
  for (suffix,kind,host,dependencies) in SEMANTIC.iter().map(|(s,k,d)|(*s,*k,true,*d)).chain(BACKEND.iter().copied()){
@@ -74,7 +73,6 @@ pub(crate) fn authored(catalog:&CaseCatalog)->Result<BTreeMap<String,Template>>{
 /// Every authored capability, including unchosen/zero-edge entries, must retain
 /// all exact Selected duties. Semantic templates remain separate trusted inputs.
 /// Adding agreeing manifest obligations cannot weaken this independent map.
-#[allow(dead_code)]
 pub(crate) fn validate(profile:&Profile,catalog:&CaseCatalog)->Result<()> {
  let mut visits=1_000_000usize;let mut text=16_000_000usize;
  validate_charged(profile,catalog,&mut |bytes|{if visits==0||text<bytes{return Err(fail());}visits-=1;text-=bytes;Ok(())})

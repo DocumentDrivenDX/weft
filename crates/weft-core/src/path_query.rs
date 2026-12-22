@@ -21,6 +21,7 @@ pub(crate) enum Output {
     },
     CountDistinctPathTargets {
         alias: Name,
+        #[cfg(test)]
         span: Span,
     },
 }
@@ -84,6 +85,7 @@ fn projection(p: &mut Parser, budget: &mut Budget, sql: &str, implicit_arithmeti
         },
         path_syntax::Kind::CountDistinctPathTargets { alias } => Output::CountDistinctPathTargets {
             alias,
+            #[cfg(test)]
             span: expression.span,
         },
         path_syntax::Kind::ExpandPaths { .. } => unreachable!("projection function selected above"),

@@ -245,6 +245,7 @@ pub(crate) fn prepare_source(catalog:&Catalog,sql:&str,parameters:Parameters,sel
     base.order=ordered.sort_slots.iter().map(|s|crate::application_ir::Field{scan:base.source.occurrence.clone(),identity:s.identity.clone(),logical_type:s.logical_type.clone(),span:Span{start:0,end:0}}).collect();
     Ok((base,ordered.sort_slots.iter().map(crate::application_ir::ReadSortSlot::from_page).collect()))
 }
+#[cfg(feature="engine-ordered-page-candidate")]
 pub(crate) fn prepare_read(catalog:&Catalog,sql:&str,parameters:Parameters,selected:&SelectedKey)->Result<Plan>{
  let query=ast::parse_security(sql)?.0;
  if !query.joins.is_empty(){return Err(Diagnostic::new("WFT-ORDERED-READ","resolve","Ordered joined result requires an original unique result tuple Key profile"));}

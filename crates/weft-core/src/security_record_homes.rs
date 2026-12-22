@@ -509,7 +509,6 @@ fn parse_binding(raw: &str, b: &mut Budget) -> Result<Value> {
     Ok(value)
 }
 /// Correspondence only. The return value is not a native/authorization receipt.
-#[allow(dead_code)]
 pub(crate) fn check(ctx: &SecurityBackendContext<'_>, m: &SecurityManifest) -> Result<()> {
     check_budget(
         ctx,

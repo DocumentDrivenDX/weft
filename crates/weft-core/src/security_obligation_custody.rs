@@ -55,19 +55,16 @@ impl Budget {
         self.value(&o.parameters, 0)
     }
 }
-#[allow(dead_code)]
 pub(crate) struct ObligationCustody<'a> {
     declaration: RegisteredSecurityDeclaration<'a>,
     entries: BTreeMap<&'a str, Entry<'a>>,
     selected: BTreeSet<&'a str>,
 }
-#[allow(dead_code)]
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum ScopedSubject<'a> {
     Semantic { source: &'a str, scope: crate::security_semantic_coverage::CoverageScope },
     SelectedCapability { profile_requirement_id: &'a str },
 }
-#[allow(dead_code)]
 pub(crate) struct ScopedDeclaration<'a> {
     pub(crate) original: &'a Obligation,
     pub(crate) origins: &'a [&'a str],
@@ -80,7 +77,6 @@ struct Entry<'a> {
     original: &'a Obligation,
     capabilities: Vec<&'a str>,
 }
-#[allow(dead_code)]
 impl<'a> ObligationCustody<'a> {
     pub(crate) fn collect(
         declaration: RegisteredSecurityDeclaration<'a>,
