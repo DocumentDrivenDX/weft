@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed compiler-free required to-one inner-join issuer for generated read v8.
 use super::{Request, field_key, identity_component, native_type_carrier_oid};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -19,8 +18,6 @@ struct RequestV8 {
     document: std::cell::OnceCell<Option<Value>>,
 }
 impl RequestV8 {
-    /// The request's model, parsed on first use. Each caller keeps its own
-    /// refusal; the request is not changed after it is deserialized.
     fn original_model(&self, error: &'static str) -> Result<&Value> {
         self.document.get_or_init(|| serde_json::from_str(&self.binding.model_json).ok()).as_ref().ok_or(error)
     }
@@ -165,7 +162,6 @@ fn verify_source3(request: &RequestV8) -> Result<()> {
     {
         return Err("generated read v8 nativeSource3 inventories differ");
     }
-    // Check every emitted native table/column against the exact original binding.
     let mut table_ids = BTreeSet::new();
     for table in catalog["tables"].as_array().unwrap() {
         obj(
@@ -925,7 +921,6 @@ fn eligible_descriptor(
         "orders":orders,
         "statement":{"profile":"weft.generated-required-inner-join-statement/1","terminal":"all","sourceSqlTemplate":statement_source,"sqlTemplate":sql_template,"templateSha256":template_sha,"parameterSlots":{"projection":"PROJECTION","filter":"FILTER","order":"ORDER_BY","limit":"%s"},"projectionSlot":{"name":"PROJECTION","emptyValue":"","nonemptyPrefix":", "},"ordinalOutput":{"name":"__weft_ordinal","carrier":"integer","nullable":false,"nativeType":{"kind":"int8"},"oid":20},"parameterOrder":["predicateValues","limit"],"predicateValueOrder":"owner-qualified-expression-depth-first-left-to-right","maxRows":1000,"limit":{"minimum":1,"maximum":1000,"nullMeans":1000},"serverByteGuard":true,"byteGuard":{"profile":root["nativeReadGuard"]["profile"],"byteMetric":root["nativeReadGuard"]["byteMetric"],"maxNativeBytes":root["nativeReadGuard"]["maxNativeBytes"],"sqlstate":root["nativeReadGuard"]["sqlstate"],"partialFrames":root["nativeReadGuard"]["partialFrames"],"templateSha256":root["nativeReadGuard"]["template"]["sha256"]},"rootKeyTieOrder":primary_key_ties,"visibleTargetSemantics":"only-visible-matching-target-rows"}
     });
-    // Validate a closed representative expansion with the PostgreSQL parser.
     let probe = statement_source
         .replace("{{ORDER_BY}}", "\"r\".\"id\" ASC NULLS LAST")
         .replace("{{PROJECTION}}", ", \"r\".\"id\" AS \"__weft_field_0\"")
@@ -938,7 +933,6 @@ fn eligible_descriptor(
         .replace("{{FILTER}}", "TRUE")
         .replace("LIMIT %s", "LIMIT 1");
     let _ = super::parse_compiled(&empty_probe)?;
-    // Output fields retain issuer ordinals; no call-supplied owner or native metadata is trusted.
     if descriptor["fields"]
         .as_array()
         .is_none_or(|values| values.is_empty())
@@ -1113,7 +1107,6 @@ fn build_v8(request: RequestV8, binding_digest: String) -> Result<Value> {
     output["version"] = json!("weft.generated-read-algebra/8");
     output["readiness"] = json!("weft.generated-read-executable/8");
     output["executorAbi"] = json!({"major":1,"minor":8});
-    // Rebind only the inherited Page feedback slot over the complete `/8` root.
     for root in output["roots"].as_object_mut().unwrap().values_mut() {
         if root["ordinaryPage"]["status"] == "eligible" {
             let mut preimage = root.clone();

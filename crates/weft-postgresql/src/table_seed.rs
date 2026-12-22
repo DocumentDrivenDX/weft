@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Administrative source-selected seed SQL. Hosts retain transaction/authority.
 use serde_json::{Value,json};
 use weft_core::{raw_read::Carrier,table_seed::{AdmittedSeed,SeedRow,admit_json}};
 type Result<T> = std::result::Result<T,&'static str>;

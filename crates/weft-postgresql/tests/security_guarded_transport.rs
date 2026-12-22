@@ -212,7 +212,6 @@ fn original_query_action_is_exact_and_missing_grant_refuses_before_query_filters
   with_security_mapping_context(&raw,|ctx|{
    let source:GraphSource=serde_json::from_str(ctx.binding_json()).unwrap();let guards=prepare_graph_query_use_guards(ctx,&source)?;let scan=&guards.scans()[0];assert!(scan.actions().iter().any(|a|a=="query-original"));assert_eq!(scan.uses()[0].original_action(),Some("query-original"));
    if granted {assert_eq!(scan.rule_truths().len(),3);assert!(scan.refusal_expression().contains("IS DISTINCT FROM 'permit'"));}else{assert_eq!(scan.rule_truths().len(),2);assert!(scan.refusal_expression().contains("THEN (TRUE)"));}
-   // Guard derivation cannot activate the still-unsupported relational candidate.
    assert!(prepare_guarded_graph_candidate(&raw).is_err());Ok(())
   }).unwrap();
  }
@@ -285,7 +284,6 @@ fn relational_parameters_keep_repeated_named_values_distinct_from_policy_and_sub
  let source:GraphSource=serde_json::from_str(ctx.binding_json()).unwrap();let bindings=prepare_relational_graph_parameters(ctx,&source)?;bindings.require_context(ctx)?;
  assert_eq!(bindings.graph().policy().len(),1);assert_eq!(bindings.policy_values(),&[json!(true)]);assert_eq!(bindings.graph().subject().ordinal(),2);assert_eq!(bindings.query().len(),2);
  for (i,p) in bindings.query().iter().enumerate(){assert_eq!(p.ordinal(),3+i);assert_eq!(p.codec(),RelationalQueryParameterCodec::Text);assert_eq!(p.source_path(),format!("filters/{i}/right"));assert!(matches!(p.value(),QueryValue::Parameter{name,value,..} if name=="id"&&value==hostile));}
- // Old direct graph producer still refuses query slots, not reclassifying them.
  assert!(prepare_guarded_graph_candidate(&raw.to_string()).is_err());
  with_security_mapping_context(&raw.to_string(),|other|{assert!(bindings.require_context(other).is_err());Ok(())})?;
  Ok(())

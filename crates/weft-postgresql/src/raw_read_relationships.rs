@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original authored FK relationship operations; no engine graph substitution.
 use super::*;
 pub(super) fn index_profile(index:&str,table:&str,nonnull:bool)->String{
  let required=if nonnull{"a.attnotnull AND "}else{""};
@@ -82,7 +81,6 @@ fn resolve<'a>(l:&Lower<'a>,field:&Expr,forced_inverse:bool,identity:Option<(&st
 }
 fn operand<'a>(l:&mut Lower<'a>,field:&Expr,forced_inverse:bool,identity:Option<(&str,&str)>)->Result<Relation<'a>>{
  let mut r=resolve(l,field,forced_inverse,identity)?;
- // Reuse the registration selected before projection/native admission.
  if let Some((alias,_))=l.scans.iter().find(|(a,(t,_))|l.internal_scans.contains(*a)&&t.logical==r.target.logical){r.target_alias=alias.clone()}else{l.scans.insert(r.target_alias.clone(),(r.target,false));l.internal_scans.insert(r.target_alias.clone());}
  let original=admission(l.admitted,r.binding)?;l.relationship_admissions.insert(weft_core::mutation::canonical(&json!([original["module"],original["id"]])),original);
  if r.fields!=r.target.key{let key=relationship_key_metadata(r.target,&r.fields,&l.request.binding.schema)?;l.relationship_keys.insert(weft_core::mutation::canonical(&r.decoder["key"]),key);}

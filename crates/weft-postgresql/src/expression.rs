@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Shared expression traversal. Registered backends own every native meaning.
 use crate::Parameters;
 use weft_core::{error::Result, ir::Expression};
-/// The callback receives the original typed node and ordered rendered operands.
-/// It owns field access, literal conversion and qualified operator selection.
-/// No source/model content loads a callback. Parameters commit only on success.
 pub fn render(
     root: &Expression,
     parameters: &mut Parameters,

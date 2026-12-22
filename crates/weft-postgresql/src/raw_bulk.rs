@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded native set-based UPDATE program, separate from manifest mutation.
 use serde_json::{Value, json};
 use sqlparser::ast::*;
 use weft_core::{raw_action::ActionField, raw_bulk, raw_read::Carrier};
@@ -239,8 +238,6 @@ fn compile(raw: &str) -> Result<Value> {
     let action_exact=template["obligations"]["nativeProjection"]["verificationProfile"]=="source-exact/0.1";
     if read_exact!=action_exact{return Err("bulk action/selection source verification profiles differ")}
     if read_exact {
-        // The bulk host owns the same original search-path context as action SQL;
-        // no read-host appSchema parameter is invented or bound by the SDK.
         let selected=admitted.selection();let table=selected.request().binding.tables.iter().find(|t|t.logical==effect.entity.key.table).ok_or("bulk original selection table absent")?;
         let columns=crate::raw_read::native_projection::columns(selected,table,"0.10.0")?;
         let mut selected_admissions=columns.values().map(|c|json!({"nativeAdmission":crate::raw_read::native_projection::action_admission(c,table,&r.selection.binding.schema)})).collect::<Vec<_>>();
@@ -289,10 +286,6 @@ mod tests {
             let p=result(&r);assert_eq!(p["status"],"compiled","{p}");
             if let Ok(dir)=std::env::var("WEFT_COMPOSED_TERM_OUTPUT") {std::fs::write(format!("{dir}/bulk-{}.json",if neutral{"neutral"}else{"qualified"}),p.to_string()).unwrap();}
             if !neutral {
-                // Compare the composed read against an independent compile of
-                // the same current 0.10 source selection. The checked-in r20
-                // snapshot is historical UMF 0.8 and cannot be used as a
-                // positive oracle for this current-source composition.
                 let mut selection = r["selection"].clone();
                 selection["verificationProfile"] = json!("source-exact/0.1");
                 let independent: Value = serde_json::from_str(

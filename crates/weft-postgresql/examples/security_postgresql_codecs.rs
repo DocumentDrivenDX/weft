@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original PostgreSQL18.6 value codec correspondence, never native session/source authority.
 use std::io::{Read,Write};use serde_json::json;use weft_core::error::{Diagnostic,Result};
 fn fail()->Diagnostic{Diagnostic::new("WFT-SECURITY-CODEC-INPUT","input","Bounded original codec input required")}
 fn run()->Result<String>{let mut bytes=Vec::new();std::io::stdin().take(16_000_001).read_to_end(&mut bytes).map_err(|_|fail())?;if bytes.len()>16_000_000{return Err(fail());}let v=weft_core::json::checked_json(std::str::from_utf8(&bytes).map_err(|_|fail())?).map_err(|_|fail())?;let o=v.as_object().ok_or_else(fail)?;if !o.contains_key("requestJson")||o.keys().any(|k|!matches!(k.as_str(),"requestJson"|"operandBatchJson")){return Err(fail());}let request=v["requestJson"].as_str().ok_or_else(fail)?;

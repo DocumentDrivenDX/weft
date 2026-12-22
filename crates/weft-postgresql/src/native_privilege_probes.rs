@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original raw-read privilege analysis probes. No SQL is executed here.
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -32,7 +31,6 @@ struct Hole {
     position: usize,
     target: String,
 }
-/// Scan only compiler-emitted parameter holes. Quoted SQL bytes stay untouched.
 #[cfg(test)]
 fn holes(sql: &str) -> Result<Vec<Hole>> {
     holes_with_native_types(sql, &BTreeMap::new())
@@ -206,8 +204,6 @@ fn alternatives(parameter: &Value, target: &str) -> Result<Vec<(u32, String)>> {
         ],
         _ => unreachable!(),
     };
-    // Unknown/NULL and empty arrays infer the explicit original cast target. Their
-    // actual native protocol and type input/receive closure still need evidence.
     let mut result = vec![];
     if carrier == "string" || list || parameter["nullable"] == true {
         result.push((0, target.to_string()));
@@ -289,8 +285,6 @@ fn statement_with_native_types(
         .map(|d| d.3[0].clone())
         .collect::<Vec<_>>();
     let mut variants = vec![baseline.clone()];
-    // Every occurrence is explicitly cast to its fixed owner type. Vary only the
-    // pre-cast protocol type: all business operators see the same post-cast type.
     for (i, definition) in definitions.iter().enumerate() {
         for alternative in definition.3.iter().skip(1) {
             let mut types = baseline.clone();

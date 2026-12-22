@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Context-admitted physical access planning; codec/result and relational emission follow.
 use crate::{
     comparator_requirements::{admit_context, registration_key},
     native_comparator_definition::Definition,
@@ -47,8 +46,6 @@ impl Access<'_> {
 fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "lower", message)
 }
-/// Exact outer-scan accesses, preserving occurrence identity in self-joins.
-/// Relationship target subqueries need their separately scoped access plan.
 pub fn requests(plan: Plan<'_>) -> Result<Vec<Request>> {
     use weft_core::{application_ir as app, ir::Expression};
     let mut fields: Vec<(String, Identity)> = Vec::new();
@@ -195,8 +192,6 @@ pub fn lower_plan<'a>(
     let selected = requests(context.plan)?;
     lower(context, properties, comparators, &selected, parameters)
 }
-/// Requests are backend-owned relational access choices, never SQL/model plugins.
-/// All property/context/comparator gates complete before parameters are committed.
 pub fn lower<'a>(
     context: &Context<'_>,
     properties: &'a BTreeMap<String, PropertyAdmission>,
@@ -349,7 +344,7 @@ fn lower_with_owners<'a>(
         };
         let scalar_storage = match &location {
             Location::Props(location) => property.value.props_scalar_storage(location)?,
-            Location::Row(_) => None, // Row source/native codec correspondence is separate.
+            Location::Row(_) => None,
         };
         let value_layout = if let Some(layout) = layouts.get(&key) {
             std::sync::Arc::clone(layout)
@@ -373,8 +368,6 @@ fn lower_with_owners<'a>(
     *parameters = staged;
     Ok(result)
 }
-/// Complete Record/property source preparation. Execution and value-result
-/// realization remain host/backend obligations, independently of this plan.
 #[derive(Debug)]
 pub struct Prepared<'a> {
     context_pin: String,
@@ -427,8 +420,6 @@ pub fn prepare<'a>(
 ) -> Result<Prepared<'a>> {
     prepare_scoped(context, records, properties, comparators, parameters, None)
 }
-/// A trusted compiler-assigned subquery scope; no SQL or alias names enter from
-/// model content. Each scope has a disjoint owner and row-home alias inventory.
 pub fn prepare_relationship_target<'a>(
     context: &Context<'_>,
     records: &BTreeMap<String, crate::record_definition::RecordAdmission>,
@@ -522,14 +513,10 @@ fn prepare_scoped<'a>(
         parameter_pin,
     })
 }
-/// Physical scan assembly, with integrity prerequisites deliberately separate.
 #[derive(Debug)]
 pub struct PhysicalScan {
     pub source: crate::relational::Source,
     pub structural_integrity: Vec<String>,
-    /// Must observe zero violations before query execution/publication under the
-    /// same admitted complete visibility and transaction context. These inspect
-    /// all selected owners independently of query joins/filters/limits.
     pub structural_check_sql: Vec<String>,
 }
 pub fn scan_source(node: &Node, accesses: &[Access<'_>]) -> Result<PhysicalScan> {
@@ -572,8 +559,6 @@ pub fn scan_source(node: &Node, accesses: &[Access<'_>]) -> Result<PhysicalScan>
     }
     Ok(physical_scan(&first.owner_source, &locations))
 }
-/// Trusted physical composition reused by admitted owner and row-home controls.
-/// Original occurrence/owner checks are performed by scan_source before this.
 pub(crate) fn physical_scan(
     owner: &crate::property_definition::OwnerSource,
     locations: &[&Location],
@@ -611,10 +596,6 @@ pub(crate) fn physical_scan(
         structural_check_sql,
     }
 }
-/// Render a typed expression with exact occurrence-qualified physical accesses.
-/// The trusted native callback still owns codecs, literals and operations. A
-/// field cannot use another self-join occurrence's location or an unselected
-/// access. This does not certify stored domains or result publication.
 pub fn render_expression<'a>(
     expression: &weft_core::ir::Expression,
     accesses: &[Access<'a>],

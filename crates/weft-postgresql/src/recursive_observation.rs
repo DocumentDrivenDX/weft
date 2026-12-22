@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original-topology JSONB storage observation. Logical decoding is separate.
 use crate::{
     property_definition::{PropertyAdmission, PropsLocation},
     value_definition::LayoutShape,
@@ -13,7 +12,6 @@ use weft_core::{
 };
 pub struct Encoded {
     pub integrity: String,
-    /// Logical JSONB body. Publish only after integrity/owner prerequisites pass.
     pub body: String,
 }
 pub fn props(
@@ -23,8 +21,6 @@ pub fn props(
 ) -> Result<String> {
     Ok(encode(property, leaf, parameters)?.integrity)
 }
-/// Per-value physical prerequisite. Parameters commit only after every original
-/// graph, member-presence and leaf-codec correspondence check succeeds.
 pub fn encode(
     property: &PropertyAdmission,
     leaf: &str,
@@ -159,8 +155,6 @@ pub fn encode(
     })
 }
 
-/// Complete-owner physical prerequisite from an admitted props home. No query
-/// filter/order/limit participates in this observation.
 pub fn props_owner(
     property: &PropertyAdmission,
     namespace: &crate::Identifier,

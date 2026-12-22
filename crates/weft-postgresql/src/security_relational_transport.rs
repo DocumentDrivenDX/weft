@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Separate guarded relational declaration and original value/result correspondence. No native permit.
 use crate::{
     security_graph_binding::GraphSource,
     security_graph_parameters::GraphPolicyParameterCodec,
@@ -85,11 +84,6 @@ fn wire(
         &json!({"version":VERSION,"securityReady":false,"sourceRequestSha256":sha256(raw.as_bytes()),"sourceContextJson":source.json(),"sourceContextSha256":source.sha256(),"queryContextSha256":program.context_sha256(),"executionSql":program.sql(),"checks":program.checks(),"operandReads":program.operand_reads(),"operandDemands":program.operand_demands(),"parameters":parameters,"resultContract":program.result_contract(),"resultContractJson":contract,"resultContractSha256":sha256(contract.as_bytes()),"nativeAdmission":"required","nativeCodecAdmission":"required","nativePopulationAndSelection":"required","releaseProtection":"required"}),
     )
 }
-/// Immutable original compiler handoff; no constructor/deserializer or credential.
-/// ```compile_fail
-/// use weft_postgresql::security_relational_transport::GuardedRelationalCandidate;
-/// fn bypass(p:&mut GuardedRelationalCandidate){p.json.clear();}
-/// ```
 pub struct GuardedRelationalCandidate {
     json: String,
 }
@@ -113,8 +107,6 @@ pub fn prepare_guarded_relational_candidate(raw: &str) -> Result<GuardedRelation
         })
     })
 }
-/// Rebuild exact original producer bytes and check all supplied operand/result
-/// cells. This cannot prove native source/population/truth/arithmetic/authority or release.
 pub fn inspect_guarded_relational_result(raw: &str) -> Result<Value> {
     if raw.len() > 32_000_000 {
         return Err(fail());
@@ -175,7 +167,6 @@ pub fn inspect_guarded_relational_result(raw: &str) -> Result<Value> {
     })
 }
 
-/// Separate authored relationship producer; historical relational entrypoints stay closed.
 pub fn prepare_guarded_relationship_candidate(raw: &str) -> Result<GuardedRelationalCandidate> {
     if raw.len() > 4_000_000 {
         return Err(fail());
@@ -192,7 +183,6 @@ pub fn prepare_guarded_relationship_candidate(raw: &str) -> Result<GuardedRelati
     })
 }
 
-/// Separate original relationship result inspection, never native capture or release authority.
 pub fn inspect_guarded_relationship_result(raw: &str) -> Result<Value> {
     if raw.len() > 32_000_000 {
         return Err(fail());

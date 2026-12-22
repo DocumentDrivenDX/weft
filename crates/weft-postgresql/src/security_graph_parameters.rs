@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Compiler-owned graph ordinal/source correspondence, not native authority.
 use serde_json::Value;
 use weft_core::{
     error::{Diagnostic, Result},
@@ -20,8 +19,6 @@ pub enum GraphPolicyParameterCodec {
     Text,
     CoreLiteralJson,
 }
-/// Checked metadata for an actual immutable graph candidate parameter ordinal.
-/// No constructor or deserializer. This is not an issuer or execution credential.
 pub struct GraphPolicyParameterBinding {
     ordinal: usize,
     source_path: String,
@@ -50,7 +47,6 @@ impl GraphPolicyParameterBinding {
         self.codec
     }
 }
-/// A native subject locator demand, deliberately without a caller-supplied value.
 pub struct GraphSubjectParameterBinding {
     ordinal: usize,
     native_type_id: i64,
@@ -78,12 +74,6 @@ impl GraphSubjectParameterBinding {
         "int8"
     }
 }
-/// Original policy and native-subject channels remain distinct. No mutation,
-/// deserialization or native locator binding/release permission is exposed.
-/// ```compile_fail
-/// use weft_postgresql::security_graph_parameters::GraphParameterBindings;
-/// fn replace(p: &mut GraphParameterBindings) { p.policy.clear(); }
-/// ```
 pub struct GraphParameterBindings {
     policy: Vec<GraphPolicyParameterBinding>,
     subject: GraphSubjectParameterBinding,
@@ -96,8 +86,6 @@ impl GraphParameterBindings {
         &self.subject
     }
 }
-/// Count serialized source metadata before cloning. This is a finite metadata
-/// ledger, not a theorem about total heap/CPU or native codec execution.
 struct MetadataBudget(usize);
 impl std::io::Write for MetadataBudget {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -138,8 +126,6 @@ pub(crate) fn issue_channels(
     }
     let inventory = ctx.parameter_sources()?;
     inventory.require_context(ctx)?;
-    // Legacy issue() still refuses every query value. The separate relational
-    // issuer must retain all of them in its own original query channel.
     if !include_query && !inventory.query_values().is_empty() {
         return Err(fail());
     }

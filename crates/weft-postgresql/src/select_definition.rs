@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original-profile SELECT assembly; native operator meaning stays backend-owned.
 use crate::{
     registered_access::{Access, Prepared},
     Parameters,
@@ -17,7 +16,6 @@ pub struct Select {
     pub structural_checks: Vec<String>,
     pub payload_checks: Vec<crate::result_definition::ReadPayloadObservation>,
 }
-/// Complete original-profile lowering output. Execution stays in the host.
 #[derive(Debug)]
 pub struct Compilation {
     pub select: Select,
@@ -142,8 +140,6 @@ pub fn compile_with_relationships<'a>(
     )
 }
 
-/// Assemble from exact registered original definitions in one operation. No
-/// caller-owned parameter state or detached preparation can escape on failure.
 pub fn compile_with_registry<'a>(
     context: &Context<'_>,
     records: &BTreeMap<String, crate::record_definition::RecordAdmission>,
@@ -449,9 +445,6 @@ fn compile_registry<'a>(
         parameters: parameters.into_slots(),
     })
 }
-/// Parameters commit only after source, projection and prerequisite assembly.
-/// Returned checks must run under the selected host contract before publication.
-/// This does not qualify a native operator callback or a source/codec procedure.
 pub fn assemble<'a>(
     context: &Context<'_>,
     prepared: &Prepared<'a>,
@@ -603,8 +596,6 @@ fn assemble_internal<'a>(
     })
 }
 
-/// Original-definition V02 field projections and string-grouped COUNT. Other stages require
-/// their selected lowering procedures and must never be silently discarded.
 fn assemble_application<'a>(
     context: &Context<'_>,
     prepared: &Prepared<'a>,
@@ -738,8 +729,6 @@ fn assemble_application<'a>(
     }
     let mut groups = BTreeMap::new();
     for field in &plan.groups {
-        // This selected bridge preserves string carriers; numeric grouping
-        // needs its canonical result-correspondence procedure.
         if field.logical_type.family != weft_core::ir::Family::String || field.logical_type.nullable
         {
             return Err(fail(

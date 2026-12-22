@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Relational source staging over backend-owned scan and expression meanings.
 use crate::Parameters;
 use weft_core::{
     error::{Diagnostic, Result},
@@ -15,8 +14,6 @@ pub struct Source {
 fn unsupported(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-CAPABILITY", "lower", message)
 }
-/// Source callbacks own physical mapping. Integrity prerequisites stay outside
-/// filters. Native expression callbacks own qualified operator/literal meaning.
 pub fn assemble(
     root: &Node,
     parameters: &mut Parameters,
@@ -37,8 +34,6 @@ pub fn assemble(
         expression,
     )
 }
-/// Scan callbacks retain physical owner-selection filters. Integrity
-/// prerequisites must be retained separately by the registered backend.
 pub fn assemble_sources(
     root: &Node,
     parameters: &mut Parameters,

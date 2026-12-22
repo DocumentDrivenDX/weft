@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Trusted registration of original UMF/storage definitions through Backend.
 use crate::{registered_access::Access, Parameters};
 use std::collections::BTreeMap;
 use weft_core::{
@@ -28,8 +27,6 @@ fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "binding", message)
 }
 impl OriginalBackend {
-    /// Definitions are statically registered executable-host inputs, never
-    /// loaded from model content. Every compilation rechecks original custody.
     pub fn new(
         binding: &BindingInput,
         records: BTreeMap<String, crate::record_definition::RecordAdmission>,
@@ -88,8 +85,6 @@ impl OriginalBackend {
             relationships: BTreeMap::new(),
         })
     }
-    /// Host-selected PG18 live projection target. This is a new candidate
-    /// declaration; historical PG17 evidence is never relabelled as PG18.
     pub(crate) fn with_pg18_target(mut self) -> Self {
         self.manifest.backend_version="0.2.0".into();
         self.manifest.target_profiles=vec![TargetProfile{

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Production transport for host-selected original storage definitions on PG18.
-//! Compilation establishes static admissions, never database or authorization facts.
 use weft_core::{
     backend::{BindingInput, Registry},
     compile::CompositionInput,
@@ -41,9 +39,6 @@ fn registry(
     registry.register(selected.backend(catalog, &binding)?.with_pg18_target())?;
     Ok(registry)
 }
-/// The host supplies data-only storage declarations separately from SQL/models.
-/// Only the statically selected Rust scalar procedure is executable. Candidate
-/// opt-in and all emitted host obligations remain mandatory; there is no fallback.
 pub fn compile_json(request: &str, composition: &str) -> String {
     let mut factory =
         |catalog: &Catalog, _: weft_core::backend::Plan<'_>, target: CompositionInput<'_>| {
@@ -58,7 +53,6 @@ mod tests {
     use serde_json::{json, Value};
     #[test]
     fn explicit_pg18_transport_compiles_original_scalar_filter() {
-        // Static owner fixture bytes exercise admission, not native runtime evidence.
         let inputs: Value = serde_json::from_str(include_str!(
             "../../../tests/truss-postgresql/fixtures/original-boolean-inputs.json"
         ))

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Parameter transport for compiler-emitted PostgreSQL; no value interpolation.
 use serde_json::{json, Value};
 use sqlparser::dialect::PostgreSqlDialect;
 use sqlparser::tokenizer::{Token, Tokenizer};
@@ -20,8 +19,6 @@ fn render(sql: &str, slots: &[Value]) -> Result<(String, Vec<Value>)> {
         let index = digits.parse::<usize>().map_err(|_| "DBAPI placeholder slot overflow")?;
         let name = slots.get(index - 1).filter(|v| v.as_str().is_some())
             .ok_or("DBAPI placeholder has no original parameter slot")?;
-        // Token locations count Unicode scalars, not UTF-8 bytes. Walk the
-        // original string once; never reconstruct SQL from token Display text.
         let location = (token.span.start.line, token.span.start.column);
         while (line, column) < location {
             let (_, ch) = characters.next().ok_or("DBAPI placeholder location exceeds SQL")?;

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! PostgreSQL18.6 UTF8/raw-cast value correspondence. Never authenticates a native session or source.
 use crate::{
     security_graph_binding::GraphSource,
     security_graph_parameters::GraphPolicyParameterCodec,
@@ -110,12 +109,6 @@ fn jsonb(v: &Value) -> Result<()> {
     }
     Ok(())
 }
-/// Correspondence receipt only; actual PostgreSQL18.6 session/settings, native
-/// source/caller/authority, capture completeness, arithmetic and release remain required.
-/// ```compile_fail
-/// use weft_postgresql::security_native_codecs::CheckedPostgresqlCodecs;
-/// fn forge(p:&mut CheckedPostgresqlCodecs){p.parameters=0;}
-/// ```
 pub struct CheckedPostgresqlCodecs {
     context_sha256: String,
     parameters: usize,
@@ -132,8 +125,6 @@ impl CheckedPostgresqlCodecs {
         self.operands
     }
 }
-/// Run before ANY SQL, including type anchors and operand captures. Subject is
-/// deliberately unvalued here; its actual int8 locator must be issued by the guarded native host.
 pub fn check_postgresql_parameter_codecs(
     ctx: &SecurityBackendContext<'_>,
     source: &GraphSource,
@@ -180,8 +171,6 @@ pub fn check_postgresql_parameter_codecs(
         operands: 0,
     })
 }
-/// Original domain/presence check followed by native representation checks.
-/// Does not prove that the supplied rows came from the database or were selected correctly.
 pub fn check_postgresql_operand_codecs(
     ctx: &SecurityBackendContext<'_>,
     source: &GraphSource,

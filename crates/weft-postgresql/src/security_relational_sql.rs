@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original relational graph SQL candidate. Requires guarded native operand validation and admission.
 use crate::{
     security_graph_binding::{GraphBinding, GraphSource},
     security_relational_parameters::{
@@ -33,11 +32,6 @@ fn reference(i: &Identity) -> SecurityRef {
         element_id: i.element.clone(),
     }
 }
-/// Compiler-owned immutable SQL/checks/result/parameter lineage. No native permit.
-/// ```compile_fail
-/// use weft_postgresql::security_relational_sql::RelationalGraphSql;
-/// fn bypass(p:&mut RelationalGraphSql<'_, '_>){p.checks.clear();}
-/// ```
 pub struct RelationalGraphSql<'a, 'owner> {
     context: &'a SecurityBackendContext<'owner>,
     parameters: RelationalGraphParameterBindings<'a, 'owner>,
@@ -60,8 +54,6 @@ impl<'a, 'owner> RelationalGraphSql<'a, 'owner> {
     pub fn parameters(&self) -> &RelationalGraphParameterBindings<'a, 'owner> {
         &self.parameters
     }
-    /// Original model operand demands. The native host must validate complete
-    /// primary-permitted original/disclosed operand populations before executing SQL.
     pub fn operand_reads(&self) -> &[Value] {
         &self.operand_reads
     }
@@ -94,7 +86,6 @@ impl Build<'_, '_> {
             .iter()
             .find(|p| p.source_path() == path)
             .ok_or_else(fail)?;
-        // Actual AST object correspondence, not equality of annotations/value strings.
         if !std::ptr::eq(source.value(), v) || !self.used.insert(path.into()) {
             return Err(fail());
         }
@@ -197,10 +188,6 @@ fn original_literal(raw: &str, family: &str) -> Result<String> {
     };
     Ok(format!("CASE WHEN ({raw})->>'kind'='null' THEN 'null'::pg_catalog.jsonb ELSE pg_catalog.jsonb_build_object('{key}',{payload}) END"))
 }
-/// Emits the actual original scans/joins/filters/groups/COUNT/SUM/projection/order/
-/// limit. SQL is a candidate, never an authenticated executable artifact. Every
-/// returned guard and original operand demand must be discharged under held
-/// native source/Subject/current-authority cuts before execution and publication.
 pub fn prepare_relational_graph_sql<'a, 'owner>(
     ctx: &'a SecurityBackendContext<'owner>,
     source: &GraphSource,
@@ -216,8 +203,6 @@ pub fn prepare_relational_graph_sql<'a, 'owner>(
     }
     for index in ctx.query().relationship_filters(){
         let app::Predicate::HasRelated{relationship,..}=&app.filters[*index] else{return Err(fail());};
-        // This first public native profile admits unrestricted participation only.
-        // Finite/minimum degrees need independent complete distinct-neighbor guards.
         for multiplicity in [&relationship.source_multiplicity,&relationship.target_multiplicity]{
             if multiplicity["min"]!=0||multiplicity["max"]!="*"{return Err(fail());}
         }

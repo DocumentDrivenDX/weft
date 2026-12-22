@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Admission of private native scalar observations, before semantic decoding.
 use weft_core::{
     error::{Diagnostic, Result},
     ir::Family,
@@ -20,7 +19,6 @@ pub enum Payload {
 }
 #[derive(Debug, PartialEq, Eq)]
 pub enum Observation {
-    /// Physical absence only; original presence meaning must decide legality.
     NoScalar,
     Scalar {
         payload: Payload,
@@ -28,14 +26,11 @@ pub enum Observation {
         source_bytes: Vec<u8>,
     },
 }
-/// Original-property custody, still awaiting its selected semantic decoder.
 #[derive(Debug)]
 pub struct SelectedObservation<'a> {
     pub observation: Observation,
     pub presence_bytes: &'a [u8],
 }
-/// Derive family/codec from the original property; observations cannot select
-/// their own logical type. Physical absence remains uninterpreted here.
 pub fn admit_property<'a>(
     property: &'a crate::property_definition::PropertyAdmission,
     access: &crate::registered_access::Access<'_>,
@@ -53,7 +48,6 @@ pub fn admit_property<'a>(
             "Native scalar observation requires its original row home",
         ));
     }
-    // Checks graph custody and full descriptor closure, without granting a codec.
     crate::result_definition::property_column(property, 1, "weft_native_custody")?;
     let descriptor = property
         .value
@@ -105,15 +99,11 @@ fn hex(raw: &str) -> Result<Vec<u8>> {
         .map(|pair| digit(pair[0]) * 16 + digit(pair[1]))
         .collect())
 }
-/// Private complete-state row. Native text and decoded byte custody coexist;
-/// topology, selected codecs and source meanings must be admitted separately.
 #[derive(Debug, PartialEq, Eq)]
 pub struct TreeRow {
     pub cells: [Option<String>; 23],
     pub bytes: std::collections::BTreeMap<usize, Vec<u8>>,
 }
-/// Admit a host-framed 23-cell bag with a whole-input allocation reservation.
-/// Duplicate/orphan rows remain intact for the subsequent structural gate.
 pub fn admit_tree_rows(rows: &[Vec<Option<&str>>], budget: &mut Budget) -> Result<Vec<TreeRow>> {
     const BYTE_CELLS: [usize; 7] = [7, 8, 9, 19, 20, 21, 22];
     if rows.iter().any(|row| row.len() != 23) {
@@ -172,8 +162,6 @@ pub fn admit_tree_rows(rows: &[Vec<Option<&str>>], budget: &mut Budget) -> Resul
     }
     Ok(admitted)
 }
-/// Physical complete-tree index. Original UMF shape/identity/codec admission
-/// remains required before interpreting a node as a logical value.
 pub struct TreeIndex<'a> {
     pub root: &'a TreeRow,
     pub children: std::collections::BTreeMap<&'a str, Vec<&'a TreeRow>>,
@@ -345,10 +333,6 @@ pub fn index_tree<'a>(
         children,
     })
 }
-/// Eight cells in custody_projection order; SQL NULL is None, never empty text.
-/// The host must separately admit framing, structural/payload preflight, complete
-/// visibility and source/native codec procedures. Numeric text is not parsed here.
-/// The full input/copy bound is charged before processing; failed work is charged.
 pub fn admit(
     cells: &[Option<&str>],
     family: Family,

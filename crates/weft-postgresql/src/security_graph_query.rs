@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Compiler-owned direct projection from the original resolved query and graph source.
 use serde_json::{Value,json};
 use weft_core::{error::{Diagnostic,Result},security_backend::SecurityBackendContext,security_lowering::SecurityResultContract,security_ontology::{SecurityRef,SecurityOntologyClosure}};
 use crate::security_graph_binding::{GraphBinding,GraphSource};
@@ -40,8 +39,6 @@ pub(crate) fn column(input:&serde_json::Value,output:&serde_json::Value,probe:&s
  for (id,(transform,domain,disposition_sources)) in classes{outcomes.push(SecurityResultOutcome::Transformed{id,transform,domain,disposition_sources});}
  Ok(SecurityResultColumn{position,output_name:probe["outputName"].as_str().ok_or_else(fail)?.into(),source_fields:vec![field],outcomes})
 }
-/// Original owner-checked graph query declaration. No constructor/deserializer
-/// or native release authority is exposed.
 pub struct GraphQueryCandidate {value:Value,contract:SecurityResultContract,parameter_bindings:crate::security_graph_parameters::GraphParameterBindings}
 impl GraphQueryCandidate {
  pub fn value(&self)->&Value {&self.value}
@@ -49,8 +46,6 @@ impl GraphQueryCandidate {
  pub fn parameter_bindings(&self)->&crate::security_graph_parameters::GraphParameterBindings {&self.parameter_bindings}
 }
 pub fn prepare_graph_query(ctx:&SecurityBackendContext<'_>,source:&GraphSource)->Result<Value>{Ok(prepare_graph_query_checked(ctx,source)?.value)}
-/// Source-only candidate. Subject locator values must come from the authenticated
-/// guarded host; this function creates no caller or native execution credential.
 pub fn prepare_graph_query_checked(ctx:&SecurityBackendContext<'_>,source:&GraphSource)->Result<GraphQueryCandidate>{
  let binding_value=weft_core::json::checked_json(ctx.binding_json()).map_err(|_|fail())?;
  if binding_value!=serde_json::to_value(source).map_err(|_|fail())?{return Err(fail());}

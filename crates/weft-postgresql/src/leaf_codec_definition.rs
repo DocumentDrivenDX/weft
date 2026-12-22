@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original JSONB leaf-codec selection. Static admission is not native qualification.
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -11,7 +10,6 @@ use weft_core::{
     path = "../../tests/truss-postgresql/upstream/leaf-codec-schema-bundle.json"
 )]
 struct Shape;
-/// Exact immutable registry selection supplied by the backend, not by an SQL caller.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OriginalArtifact {
     pub identity: String,
@@ -40,8 +38,6 @@ fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "binding", message)
 }
 impl Definition {
-    /// Physical extraction only: callers must couple this codec to its admitted
-    /// graph and qualify source/native domains before publishing the carrier.
     pub(crate) fn storage_expressions(
         &self,
         location: &crate::property_definition::PropsLocation,
@@ -242,7 +238,6 @@ mod tests {
         for family in ["string", "boolean", "integer", "decimal"] {
             let (value, originals) = fixture(family);
             let mut definition = parse(&value, &originals).unwrap();
-            // Extraction uses captured original rules rather than this mutable projection.
             definition.rule = Rule::Boolean;
             let (carrier, integrity) = definition.storage_expressions(&location).unwrap();
             let kind = if family == "boolean" {

@@ -211,9 +211,6 @@ fn public_relationship_refuses_unbounded_logical_salary_against_signed64_native_
  let packet=SecuritySourcePacket::read(request["policyJson"].as_str().unwrap(),request["ontologyJson"].as_str().unwrap(),&catalog).unwrap_or_else(|error|panic!("logical fixture mutation should remain admissible: {error:?}"));
  let plan=SecurityLogicalPlan::read(packet,&catalog).unwrap();
  let (_,_,mut source)=fixture();
- // The current positive relationship fixture follows the observed facetless
- // native integer domain. Exercise the narrower-storage refusal explicitly by
- // constructing a separate signed-64 physical source here.
  let mut native_document:Value=serde_json::from_str(&source.physical_module.document_json).unwrap();
  let native_salary=native_document["modules"][0]["elements"].as_array_mut().unwrap().iter_mut().find(|e|e["id"]=="salary").unwrap();
  native_salary["facets"]=json!({"integerWidth":{"bits":64,"signed":true}});

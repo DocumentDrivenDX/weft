@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Structural original value graph admission. Codec/source qualification follows.
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,7 +18,6 @@ pub struct Graph {
     pub root: usize,
     pub references: Vec<Vec<usize>>,
 }
-/// Finite borrowed decoder topology; original bytes stay owned by the graph.
 #[derive(Debug)]
 pub struct Layout<'a> {
     pub root: usize,
@@ -60,8 +58,6 @@ fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "binding", message)
 }
 impl Graph {
-    /// Preserve storage slots independently of authored display names. This does
-    /// not grant the native/source procedure represented by a codec artifact.
     pub fn layout(&self) -> Result<Layout<'_>> {
         let nodes = self.value["nodes"]
             .as_array()
@@ -122,8 +118,6 @@ impl Graph {
             nodes: layout,
         })
     }
-    /// Verify every authored node against the original pinned model, retaining
-    /// lexical artifacts separately. This does not qualify shape or codec meaning.
     pub fn verify_model_sources(
         &self,
         catalog: &weft_core::model::Catalog,
@@ -179,8 +173,6 @@ impl Graph {
         }
         Ok(())
     }
-    /// Match storage graph topology to the frontend's resolved finite type graph.
-    /// Literal storage names and representations still require selected codec admission.
     pub fn verify_descriptors(
         &self,
         descriptors: &[weft_core::application_model::Descriptor],
@@ -256,8 +248,6 @@ impl Graph {
         }
         Ok(())
     }
-    /// Bind each scalar to its separately admitted original leaf codec. Compound
-    /// codecs and operation capabilities remain independent admissions.
     pub fn verify_leaf_codecs(
         &self,
         codecs: &BTreeMap<String, crate::leaf_codec_definition::Definition>,
@@ -305,8 +295,6 @@ impl Graph {
         }
         Ok(())
     }
-    /// Match every record-member presence artifact to its separately admitted
-    /// original definition and authored Field. Keys are original artifact pointers.
     pub fn verify_record_presence(
         &self,
         definitions: &BTreeMap<String, crate::presence_definition::Definition>,

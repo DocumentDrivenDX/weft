@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit reified graph correspondence. Source checks are not native authority.
 use std::collections::BTreeMap;
 use serde::{Serialize,Deserialize};
 use serde_json::{Value,json};
@@ -55,7 +54,6 @@ impl GraphBinding {
   }
  }
  pub fn read(plan:&SecurityLogicalPlan,logical:&Catalog,source:&GraphSource)->Result<Self>{Self::read_selected(plan,logical,source,false)}
- /// Original relationship correspondence admission; not a native authority or query permit.
  pub fn read_relationship_candidate(plan:&SecurityLogicalPlan,logical:&Catalog,source:&GraphSource)->Result<Self>{Self::read_selected(plan,logical,source,true)}
  fn read_selected(plan:&SecurityLogicalPlan,logical:&Catalog,source:&GraphSource,relationships:bool)->Result<Self>{
   plan.require_catalog(logical)?;
@@ -119,7 +117,6 @@ impl GraphBinding {
    let (own,other)=if incoming{("target","source")}else{("source","target")};let (own_type,other_type)=(owner.tid,target_native.tid);let pid=target_native.prop;
    out.guards.push(json!({"association":ar,"role":e["role"],"failureCode":"WFT-SECURITY-GRAPH-CARDINALITY","sql":format!("SELECT pg_catalog.count(*)::pg_catalog.text AS violations FROM truss.object r WHERE r.type_id={own_type} AND (SELECT CASE WHEN pg_catalog.count(*)=1 AND pg_catalog.bool_and(e.{own}_type={own_type} AND e.{other}_type={other_type} AND t.type_id={other_type} AND truss.valid_scalar_cell(t.props->'{pid}','string',FALSE) IS TRUE) THEN FALSE ELSE TRUE END FROM truss.edge e LEFT JOIN truss.object t ON t.id=e.{other}_id AND t.type_id=e.{other}_type WHERE e.rel_type_id={relation} AND e.{own}_id=r.id)")}));
   }
-  // These named scalar bindings are part of the explicit fixture carrier version.
   for (member,record_name,field_name,family) in [("active","Assignment","active","boolean"),("salary","Resource","salary","integer")] {
    let entry=&c[member];if member=="active"{object(entry,&["nativeTypeId","nativePropertyId","family"])?;}else{object(entry,&["nativeTypeId","nativePropertyId","family","mode"])?;if entry["mode"]!="withheld_only_not_a_captured_policy_operand"{return Err(fail());}}
    let (logical_ref,native)=out.entities.iter().find(|(l,_)|l.element_id==record_name).ok_or_else(fail)?;

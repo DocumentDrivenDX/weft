@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Truss NX compact mathematical witness after separately admitted source/native parsing.
-//! No token grammar, facets, native representability or operation capability is granted.
 use weft_core::error::{Diagnostic, Result};
 pub struct Parts<'a> {
     pub negative: bool,
@@ -21,8 +19,6 @@ pub struct Witness {
 fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-LIMIT", "decode", message)
 }
-/// Reserve a conservative four steps per digit plus fixed bookkeeping on every
-/// occurrence. The shared invocation budget is not reset by equal inputs/hashes.
 pub fn witness(parts: Parts<'_>, budget: &mut Budget) -> Result<Witness> {
     let size = parts.digits.len();
     if size == 0 || size > budget.max_digits {
@@ -45,7 +41,6 @@ pub fn witness(parts: Parts<'_>, budget: &mut Budget) -> Result<Witness> {
     }
     let fraction = i64::try_from(parts.fraction_digits)
         .map_err(|_| fail("Numeric fraction count overflow"))?;
-    // Validate arithmetic even for zero; zero must not bypass counters/admission.
     let exponent = parts
         .exponent
         .checked_sub(fraction)
@@ -95,7 +90,6 @@ mod tests {
         };
         let mut results = Vec::new();
         for vector in fixture["vectors"].as_array().unwrap() {
-            // Fixture-only splitting; production source/native grammars remain separate.
             let token = vector["token"].as_str().unwrap();
             let (mantissa, exponent) = token.split_once('e').unwrap_or((token, "0"));
             let negative = mantissa.starts_with('-');

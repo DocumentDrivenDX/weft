@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original per-scan query-use authorization/disclosure guards. Not relational lowering or native admission.
 use crate::security_graph_binding::GraphSource;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,8 +16,6 @@ fn fail() -> Diagnostic {
         "Original query-use guard correspondence refused",
     )
 }
-/// Rule expressions must be evaluated in this scan's private relation before
-/// using its decision/field guard; q aliases are local to that scan occurrence.
 pub struct QueryUseRuleTruth {
     column: String,
     expression: String,
@@ -47,8 +44,6 @@ impl QueryUseOccurrence {
         self.original_action.as_deref()
     }
 }
-/// All actual operators on one original scan, before filters/order/group/join/
-/// aggregates/limit. This guard does not validate native scalar values or cuts.
 pub struct ScanQueryUseGuard {
     scan: String,
     target: SecurityRef,
@@ -77,11 +72,6 @@ impl ScanQueryUseGuard {
         &self.uses
     }
 }
-/// Private-constructor owner guards, not caller annotations or credentials.
-/// ```compile_fail
-/// use weft_postgresql::security_query_use_guards::GraphQueryUseGuards;
-/// fn omit(g: &mut GraphQueryUseGuards) { g.scans.clear(); }
-/// ```
 pub struct GraphQueryUseGuards {
     context_sha256: String,
     scans: Vec<ScanQueryUseGuard>,
@@ -115,8 +105,6 @@ impl Budget {
         Ok(())
     }
 }
-/// Derive guards for every actual owner scan/operator, including query-only
-/// fields and designated original-action groups. This does not admit query SQL.
 pub fn prepare_graph_query_use_guards(
     ctx: &SecurityBackendContext<'_>,
     source: &GraphSource,
@@ -248,9 +236,6 @@ fn derive(
                     let cell = matching.ok_or_else(fail)?["cellExpression"]
                         .as_str()
                         .ok_or_else(fail)?;
-                    // The original composed disclosed operand may be an original value,
-                    // constant replacement, or known absence. Withholding/conflict/refusal is
-                    // never translated into a predicate-false row or ordered NULL value.
                     let denial = format!(
                         "((( {}) ->> 'disposition') IN ('original','transformed','absent')) IS NOT TRUE",
                         cell

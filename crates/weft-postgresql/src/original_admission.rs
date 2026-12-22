@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Pure original-byte admission batch for trusted embedding composition.
 use crate::{
     binding::Admission,
     original_backend::{Native, OriginalBackend},
@@ -25,9 +24,6 @@ pub struct PropertySelection<'a> {
 fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "admit", message)
 }
-/// Reconstruct private admissions from original bytes and exact UMF identities.
-/// Selections are trusted Rust interpretations, not binding-authored executable
-/// plugins or SQL. Nothing is registered until the entire batch succeeds.
 pub fn backend(
     catalog: &Catalog,
     binding: &BindingInput,
@@ -103,8 +99,6 @@ pub fn backend(
     )
 }
 
-/// Owned, statically selected meanings usable by native and browser hosts.
-/// No serde implementation intentionally: procedure selection stays Rust code.
 pub struct Configuration {
     pub binding_profile: String,
     pub records: Vec<OwnedRecordSelection>,
@@ -155,7 +149,6 @@ pub struct OwnedRelationshipSelection {
     pub target_type: String,
 }
 impl Configuration {
-    /// Re-admit a request's original bytes; no admitted backend is cached.
     pub fn backend(&self, catalog: &Catalog, binding: &BindingInput) -> Result<OriginalBackend> {
         if binding.profile != self.binding_profile {
             return Err(fail("Original configuration binding profile differs"));
@@ -210,7 +203,6 @@ impl Configuration {
         )?
         .admit_owned_relationships(catalog, binding, &self.relationships)
     }
-    /// Shared serialized compiler transport for an explicitly selected host.
     pub fn compile_json(&self, request: &str) -> String {
         let mut factory =
             |catalog: &Catalog,
@@ -233,9 +225,6 @@ impl Configuration {
         weft_core::compile::Compiler::default().compile_json_with_factory(request, &mut factory)
     }
 }
-/// Test data only: preserve original inputs for independently checked embedding
-/// conformance. Procedure pointers remain in trusted Rust; this is not a plugin
-/// registration or executable serialization protocol.
 #[cfg(test)]
 impl Configuration {
     pub(crate) fn conformance_capture(&self) -> serde_json::Value {

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded original-topology reconstruction from admitted native tree custody.
 use crate::{
     row_custody::{TreeIndex, TreeRow},
     value_definition::{Layout, LayoutNode, LayoutShape, MemberSlot},
@@ -20,9 +19,6 @@ fn reserve(count: usize, budget: &mut Budget) -> Result<()> {
     })?;
     Ok(())
 }
-/// Reconstruct an intermediate storage body, never a public logical envelope.
-/// Procedures receive original codec/presence/identity metadata and every native
-/// definition/source byte. Field-identity encoding is explicitly selected.
 pub fn decode_property(
     property: &crate::property_definition::PropertyAdmission,
     access: &crate::registered_access::Access<'_>,
@@ -53,11 +49,6 @@ pub fn decode_property(
     let layout = property.value.graph.layout()?;
     decode(&layout, tree, budget, observe, scalar, field, absent)
 }
-/// Decode a present native tree into UMF logical member representation.
-/// Native leaf procedures must first qualify their returned exact scalar under
-/// original native/source meaning. The shared logical bridge then owns authored
-/// member names and presence envelopes. Both passes share one work budget.
-/// Root state absence/null publication remains a separate presence gate.
 pub fn decode_logical_property(
     property: &crate::property_definition::PropertyAdmission,
     access: &crate::registered_access::Access<'_>,
@@ -91,7 +82,6 @@ pub fn decode_logical_property(
         },
     )
 }
-/// Low-level traversal; callers that own admitted properties use decode_property.
 pub fn decode(
     layout: &Layout<'_>,
     tree: &TreeIndex<'_>,
@@ -155,8 +145,6 @@ pub fn decode(
                         .nodes
                         .get(record)
                         .ok_or_else(|| fail("Native structured record missing"))?;
-                    // Record interpretation is separately observed on the same
-                    // physical container; metadata references add no native row.
                     observe(record, row)?;
                     &record.shape
                 } else {

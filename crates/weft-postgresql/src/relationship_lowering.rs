@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original admitted relationship subqueries and independent target prerequisites.
 use crate::{
     native_comparator_definition::{Definition, Operation},
     property_definition::PropertyAdmission,
@@ -29,8 +28,6 @@ pub struct Lowered {
     pub structural_checks: Vec<String>,
     pub payload_checks: Vec<crate::result_definition::ReadPayloadObservation>,
 }
-/// Source alias is assigned by trusted outer-plan preparation, never model SQL.
-/// Target properties/comparators are admitted independently before SQL escapes.
 pub fn lower<'a>(
     admission: &RelationshipAdmission,
     context: &Context<'_>,

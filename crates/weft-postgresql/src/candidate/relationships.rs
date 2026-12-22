@@ -56,7 +56,6 @@ pub(super) fn validate(
             ("target", &rel.to, &rel.target_key),
         ]
     };
-    // Endpoint keys have independent arities. Never zip source and target keys.
     for (role, record, key) in roles {
         validate_key(mapping, record, key)?;
         let owner = &mapping.value["entities"]

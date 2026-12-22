@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Fixed source-pinned PostgreSQL query templates.
 use serde_json::{json, Value as JsonValue};
 use sqlparser::ast::{VisitMut, *};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -144,16 +143,12 @@ impl VisitorMut for Lower<'_> {
             if let Some(rel) = rel {
                 let is_cte=name.0.len()==1 && self.cte_scopes.contains(&rel);
                 if !is_cte {
-                    // The generated inner source is recognized by its exact schema/table
-                    // pin and marker alias; it is not a user-authored relation escape.
                     if name.0.len()==2 && name.0[0].as_ident().is_some_and(|i|i.value==self.schema)
                         && alias.as_ref().is_some_and(|a|a.name.value=="__weft_source") {
                         return ControlFlow::Continue(());
                     }
                     let Some(native)=self.native_tables.get(&rel) else { self.error=Some("relation outside pinned module"); return ControlFlow::Continue(()); };
                     let Some(columns)=self.table_columns.get(&rel) else { self.error=Some("owned table columns absent"); return ControlFlow::Continue(()); };
-                    // Identity column mappings need no projection. Keeping the base
-                    // relation preserves PostgreSQL primary-key functional dependencies.
                     if columns.iter().all(|(logical,physical)|logical==physical)
                         && alias.as_ref().is_none_or(|a|a.columns.is_empty()) {
                         let (Ok(schema),Ok(table),Ok(logical_alias))=(ident(self.schema),ident(native),ident(&rel)) else {
@@ -169,7 +164,6 @@ impl VisitorMut for Lower<'_> {
                     let subquery=match owned_projection_query(self.schema,native,columns) { Ok(q)=>Box::new(q),Err(reason)=>{self.error=Some(reason);return ControlFlow::Continue(())} };
                     let Some(default_name)=ident(&rel).ok() else { self.error=Some("invalid logical relation alias"); return ControlFlow::Continue(()); };
                     let outer_alias=alias.clone().unwrap_or_else(||TableAlias{explicit:false,name:default_name,columns:vec![],at:None});
-                    // Preserve caller column aliases; otherwise expose only logical names.
                     *f=TableFactor::Derived{lateral:false,subquery,alias:Some(outer_alias),sample:None};
                 }
             }
@@ -237,11 +231,6 @@ impl VisitorMut for Lower<'_> {
 }
 fn template(a: &AdmittedQuery) -> Result<serde_json::Value> {
     let mut query = a.query().clone();
-    // Give every public root projection its declared, stable alias before
-    // resolving source identifiers to native column names. In particular,
-    // `SELECT logical_name` may lower to `SELECT t.native_name`; without an
-    // explicit alias PostgreSQL would expose the native spelling to the
-    // outer wire frame.
     if let SetExpr::Select(select) = query.body.as_mut() {
         if select.projection.len() != a.outputs().len() { return Err("query projection/output arity differs"); }
         for (item, output) in select.projection.iter_mut().zip(a.outputs()) {
@@ -383,12 +372,6 @@ impl PreparedQuery {
         Ok(Self { admitted, template, program })
     }
     pub fn program_json(&self) -> String { self.program.to_string() }
-    /// Export the immutable output of query admission/lowering for a trusted
-    /// build pipeline. This is a pre-artifact: it carries no build receipt,
-    /// publisher identity, or installation trust claim. The final generated
-    /// execution manifest is assembled and admitted by the owning build and
-    /// host layers. Its codec instructions target the agreed VM, but this
-    /// pre-artifact qualifies only the fixed-query codec/binding profile.
     pub fn export_generated_program_json(&self) -> Result<String> {
         let codecs=self.admitted.generated_input_codecs()?;
         let parameters = self.admitted.parameter_order().iter().enumerate().map(|(index, id)| {

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Browser-local catalog correspondence, never native binding or execution authority.
 use serde::Deserialize;
 use std::collections::BTreeSet;
 use weft_core::{application_model::Shape,ir::{Identity,ModelPin,LogicalType,Family},model::Catalog,mutation::{Artifact,MResult,MutationDiagnostic}};

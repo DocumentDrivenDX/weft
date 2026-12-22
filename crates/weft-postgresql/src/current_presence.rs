@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Conditional tagged projection over a held native TEXT-cell materialization.
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::collections::{BTreeMap,BTreeSet};
@@ -32,8 +31,6 @@ struct Cell{field:Identity,column:String}
 #[derive(Deserialize,Serialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 struct Binding{version:String,capabilities:Vec<String>,source_request_sha256:String,preparation_sha256:String,source_binding_sha256:String,relation:Relation,header:Header,cells:Vec<Cell>}
-/// Only the actual typed presence parent can issue this artifact. JSON is data,
-/// never native admission; no uniform scalar logical type is assigned to cells.
 pub struct CurrentPresenceSql<'a>{context:&'a CurrentPresencePreparation<'a>,sql:String,json:String}
 impl CurrentPresenceSql<'_>{
  pub fn context(&self)->&CurrentPresencePreparation<'_>{self.context}
@@ -45,7 +42,6 @@ fn encode(value:&Value)->Result<String>{
  impl std::io::Write for Buffer{fn write(&mut self,b:&[u8])->std::io::Result<usize>{self.left=self.left.checked_sub(b.len()).ok_or_else(||std::io::Error::other("budget"))?;self.bytes.extend_from_slice(b);Ok(b.len())}fn flush(&mut self)->std::io::Result<()>{Ok(())}}
  let mut out=Buffer{bytes:Vec::new(),left:16_000_000};serde_json::to_writer(&mut out,value).map_err(|_|fail())?;String::from_utf8(out.bytes).map_err(|_|fail())
 }
-/// Compiles only an explicit new binding and context; never executes or admits it.
 pub fn lower<'a>(context:&'a CurrentPresencePreparation<'a>,raw:&str)->Result<CurrentPresenceSql<'a>>{
  if raw.len()>4_000_000{return Err(fail())}
  let value=checked_json(raw).map_err(|_|fail())?;let binding:Binding=serde_json::from_value(value.clone()).map_err(|_|fail())?;
@@ -150,7 +146,6 @@ mod tests{
    let rows=exact["rows"].as_array().unwrap();let resources=result["resources"].as_array().unwrap();assert_eq!(rows.len(),resources.len());
    let mut expected=Vec::new();let mut returned=Vec::new();
    for (row,resource) in rows.iter().zip(resources){
-    // Logical-fixture locator only; real native private keys require host custody.
     let key=resource.to_string();let cells:Vec<_>=row.as_array().unwrap().iter().map(Value::to_string).collect();
     for cell in row.as_array().unwrap(){states.insert(format!("{}:{}",cell["disposition"].as_str().unwrap(),cell.get("value").map_or("none",|v|if v.is_null(){"null"}else{"value"})));}
     expected.push(json!({"key":key,"cells":cells}));returned.push(json!([cells[0],json!({"version":"weft.stage-row-tuple/0.1-candidate","rows":[{"scan":"s0","key":key}]}).to_string()]));
@@ -172,7 +167,6 @@ mod tests{
   let mut extra=f["rows"][0].clone();extra["key"]=json!("extra");f["rows"].as_array_mut().unwrap().push(extra);f["expectedRowCount"]=json!("4097");assert!(check(&context,&input.to_string(),&f.to_string()).is_err());
  }
  fn frame(context:&CurrentPresencePreparation<'_>,input:&Value)->Value{
-  // Declared unadmitted transport outcomes, not authorized Token disclosures.
   let domain=json!({"documentId":"domain","moduleId":"m","elementId":"token"});
   let cells=vec![json!({"disposition":"original","value":null}),json!({"disposition":"absent"}),json!({"disposition":"withheld"}),json!({"disposition":"transformed","selection":{"ruleIndex":0,"disclosureIndex":0},"transform":{"id":"nullify","version":"v1"},"outputDomain":domain,"value":null}),json!({"disposition":"transformed","selection":{"ruleIndex":1,"disclosureIndex":0},"transform":{"id":"mask","version":"v1"},"outputDomain":domain,"value":{"string":"masked"}})];
   let rows:Vec<_>=cells.iter().enumerate().map(|(i,c)|json!({"key":format!("k{i}"),"cells":[c.to_string()]})).collect();
@@ -226,8 +220,6 @@ fn cell_shape(raw:&str,absence:bool,domains:&BTreeSet<&str>)->Result<()>{
   },_=>return Err(fail()),
  }Ok(())
 }
-/// Checks exact transport and complete row multiplicity, not UMF domain/policy
-/// truth. Native hosts must independently validate the actual owner batch/cut.
 pub fn check<'a>(context:&'a CurrentPresencePreparation<'a>,binding_json:&str,frame_json:&str)->Result<String>{
  check_transport(context,binding_json,frame_json).map_err(|_|Diagnostic::new("WFT-CURRENT-PRESENCE-TRANSPORT","capability","Tagged current projection transport refused"))
 }

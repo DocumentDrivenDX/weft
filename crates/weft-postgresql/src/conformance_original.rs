@@ -2,7 +2,6 @@
 #[cfg(test)]
 use crate::storage_composition::{bytes, scalar_expression as numeric_expression};
 use crate::storage_composition::artifact;
-// Explicit pinned-fixture runtime composition, enabled only for conformance.
 use crate::original_admission::*;
 #[cfg(test)]
 use crate::row_join_definition;
@@ -111,8 +110,6 @@ pub fn registry(catalog: &Catalog, _: Plan<'_>, target: CompositionInput<'_>) ->
             ),
         ),
     ];
-    // Current UMF 0.10 fixture bindings. Each exact digest is paired with its existing
-    // independently selected conformance composition; request content never chooses a path.
     let current_fixture_presets = [
         ("0476e3c6fbc29662b94cf0c289d170f565903cf381e42c0bdae844d55f3cd673", include_str!("../../../tests/truss-postgresql/fixtures/original-map-composition.json")),
         ("0a317578e4196af9073065cde4c074ff1d339ff3a623c88c2b1ba244c737e4fd", include_str!("../../../tests/truss-postgresql/fixtures/original-optional-props-composition.json")),
@@ -182,7 +179,6 @@ pub fn registry(catalog: &Catalog, _: Plan<'_>, target: CompositionInput<'_>) ->
     registry.register(selected.backend(catalog, &binding)?)?;
     Ok(registry)
 }
-/// Test-only host-selected metadata; request/model content never supplies this argument.
 pub fn registry_with_configuration(
     catalog: &Catalog,
     target: CompositionInput<'_>,

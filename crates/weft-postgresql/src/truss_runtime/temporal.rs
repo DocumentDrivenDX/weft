@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! ABI1.3 full buffered source. No selected/seek optimization is reachable here.
 use super::*;
 use serde_json::Value;
 use weft_core::application_temporal::{self as front, KeyRef, Plan, Predicate};
@@ -145,8 +144,6 @@ impl Emit<'_> {
     fn projection(&self, i: usize) -> Result<String> {
         let f = &self.plan.fields[i];
         let cell = self.cell(i)?;
-        // Exactly the existing exact-scalar/property presence envelope, including
-        // original token spelling. Canonicalization is comparison-only.
         if front::is_temporal(&f.kind) || f.missing || f.nullable {
             let v = if f.kind == "boolean" {
                 format!("({cell})->'value'")
@@ -321,8 +318,6 @@ fn validate<'a>(
             return Err((fail("Original captured document pins differ")).into());
         }
     }
-    // Identity's ordinary wire type is intentionally extensible. This closed
-    // temporal capture cannot silently discard a selected identity qualifier.
     let exact_identity = |v: &Value| {
         v.as_object().is_some_and(|m| {
             m.len() == 4
@@ -378,8 +373,6 @@ fn validate<'a>(
                         .iter()
                         .find(|d| d.identity == field.identity)
                         .ok_or_else(|| fail("Original scalar sibling descriptor required"))?;
-                    // Reuse the ordinary backend's domain admission. This profile
-                    // adds finite temporal meaning, not new scalar facet support.
                     scalar_type(descriptor, true, true, true, true)?;
                 }
             }
@@ -508,8 +501,6 @@ pub fn compile_value(
         "person_query_temporal_objects"
     };
     let from=format!("\"truss\".\"{function}\"({binding_slot}::pg_catalog.jsonb,{}::pg_catalog.int4{key_sql},{requirements_slot}::pg_catalog.jsonb)",record.type_id);
-    // MATERIALIZED also prevents outer predicate/continuation pushdown. The native
-    // STABLE source must buffer/validate its entire selected bag before returning.
     let mut filters = vec![];
     if let Some(p) = &plan.predicate {
         filters.push(emit.predicate(p)?)

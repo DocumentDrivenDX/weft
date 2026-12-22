@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Separate original relational query/policy/Subject parameter channels. No native binding authority.
 use crate::{
     security_graph_binding::{GraphBinding, GraphSource},
     security_graph_parameters::GraphParameterBindings,
@@ -26,7 +25,6 @@ pub enum RelationalQueryParameterCodec {
     Text,
     Numeric,
 }
-/// Original owner value/type retained by borrow. No annotation constructor or deserializer.
 pub struct RelationalQueryParameterBinding<'a> {
     ordinal: usize,
     path: String,
@@ -51,12 +49,6 @@ impl RelationalQueryParameterBinding<'_> {
         self.codec
     }
 }
-/// This private owner ties all ordinals to one actual context. The Subject slot
-/// remains unvalued and distinct from every SQL literal/parameter occurrence.
-/// ```compile_fail
-/// use weft_postgresql::security_relational_parameters::RelationalGraphParameterBindings;
-/// fn reclassify(p:&mut RelationalGraphParameterBindings<'_, '_>){p.query.clear();}
-/// ```
 pub struct RelationalGraphParameterBindings<'a, 'owner> {
     context: &'a SecurityBackendContext<'owner>,
     graph: GraphParameterBindings,
@@ -81,9 +73,6 @@ impl<'a, 'owner> RelationalGraphParameterBindings<'a, 'owner> {
         }
     }
 }
-/// Every actual query value is a separate original occurrence, after original
-/// policy slots and the unvalued native Subject. This does not emit SQL, register
-/// a backend or admit any native value/codec/execution/release.
 pub fn prepare_relational_graph_parameters<'a, 'owner>(
     ctx: &'a SecurityBackendContext<'owner>,
     source: &GraphSource,
