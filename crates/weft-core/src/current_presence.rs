@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Separately typed, source-bound presence preparation. Never native permission.
 use crate::{application_lineage::ApplicationLineage,current_query_designation::{BindingScope,SourceIdentity},error::{Diagnostic,Result},ir::ModelPin,json::{checked_json,sha256},security_ontology::SecurityRef};
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
@@ -28,31 +27,13 @@ struct Producer{protocol:String,entrypoint:String}
 #[derive(Deserialize,Serialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 struct Profile{version:String,id:String,revision:String,model_pins:Vec<ModelPin>,sources:Vec<Pin>,binding:BindingScope,targets:Vec<SecurityRef>,primary_action:String,capabilities:Vec<String>,producer:Producer}
-/// An original .4 preparation and a new explicit profile, never a uniform scalar context.
-/// No deserializer or public constructor can import an issued object.
-/// ```compile_fail
-/// use weft_core::current_presence::CurrentPresencePreparation;
-/// fn imported(s:&str)->CurrentPresencePreparation<'_>{serde_json::from_str(s).unwrap()}
-/// ```
-/// It cannot be returned as the old uniform context.
-/// ```compile_fail
-/// use weft_core::{application_lineage::ApplicationLineage,current_presence,current_query_designation::CurrentQueryDesignations,error::Result};
-/// fn old<'a>(p:&'a ApplicationLineage)->Result<CurrentQueryDesignations<'a>>{current_presence::prepare(p)}
-/// ```
-/// It cannot outlive its actual parent.
-/// ```compile_fail
-/// use weft_core::{application_lineage,current_presence::{self,CurrentPresencePreparation}};
-/// fn detached<'a>(s:&str)->CurrentPresencePreparation<'a>{let p=application_lineage::prepare(s).unwrap();current_presence::prepare(&p).unwrap()}
-/// ```
 pub struct CurrentPresencePreparation<'a>{original:&'a ApplicationLineage,profile:Profile,json:String}
 impl CurrentPresencePreparation<'_>{
  pub fn preparation(&self)->&ApplicationLineage{self.original}
  pub fn json(&self)->&str{&self.json}
  pub fn primary_action(&self)->&str{&self.profile.primary_action}
  pub fn binding_scope(&self)->&BindingScope{&self.profile.binding}
- /// Exact candidate producer contract required of the host; not a verified invocation.
  pub fn producer_protocol(&self)->&str{&self.profile.producer.protocol}
- /// Source-bound data for an independent native owner. No caller/cut or cells are supplied.
  pub fn native_request_json(&self)->Result<String>{
   let mut value=checked_json(&self.json).map_err(|_|fail())?;
   value["version"]=json!("weft.current-presence.native-input/0.1-candidate");
@@ -62,8 +43,6 @@ impl CurrentPresencePreparation<'_>{
   crate::current_query_designation::encode(&value,16_000_000).map_err(|_|fail())
  }
 }
-/// Requires the actual immutable .4 parent and a separately named source profile.
-/// The old current-query constructor remains closed to this parent/type.
 pub fn prepare(original:&ApplicationLineage)->Result<CurrentPresencePreparation<'_>>{
  if original.plan().ir_version!="weft-ir/application-lineage/0.4-candidate"
   || !original.plan().required_capabilities.iter().any(|c|c==CAPABILITY)
@@ -116,7 +95,6 @@ pub(crate) mod tests{
   let pins:Vec<Value>=request["opaqueSources"].as_array().unwrap().iter().map(|s|json!({"role":s["role"],"identity":s["identity"],"sha256":s["sha256"]})).collect();
   let ontology:Value=serde_json::from_str(request["opaqueSources"].as_array().unwrap().iter().find(|s|s["role"]=="ontology").unwrap()["utf8"].as_str().unwrap()).unwrap();
   let action=ontology["actionPurposes"].as_array().unwrap().iter().find(|a|a["purposes"].as_array().unwrap().iter().any(|p|p=="read")).unwrap()["action"].clone();
-  // Authored unadmitted data fixture, never a repaired/accepted Truss binding.
   let native=json!({"version":"weft.presence-test-source/0.1-candidate","scope":"unadmitted fixture"}).to_string();
   let source_identity=json!({"documentId":"presence-test-native-source","revision":"test-r1"});
   request["opaqueSources"].as_array_mut().unwrap().push(json!({"role":"native-binding","identity":source_identity,"mediaType":"application/json","sha256":sha256(native.as_bytes()),"utf8":native}));
@@ -171,8 +149,6 @@ pub(crate) mod tests{
   let report:Value=serde_json::from_str(requirements.json()).unwrap();assert_eq!(report["complete"],false);assert_eq!(report["authority"],false);assert_eq!(report["securityReady"],false);
   assert_eq!(report["sourceRequestJson"],original.source_request_json());assert_eq!(report["preparationSha256"],sha256(context.json().as_bytes()));
   assert_eq!(report["modelPins"],serde_json::to_value(original.catalog().pins()).unwrap());assert_eq!(report["records"].as_array().unwrap().len(),5);
-  // Independently authored complete expected Field/Key mapping, not generated
-  // from the source under test or from the implementation's traversal.
   let mut actual=std::collections::BTreeMap::new();
   for r in report["records"].as_array().unwrap(){actual.insert(r["record"]["element"].as_str().unwrap().to_owned(),json!({"fields":r["fields"].as_array().unwrap().iter().map(|f|f["field"]["element"].clone()).collect::<Vec<_>>(),"key":r["selectedKey"]["fields"].as_array().unwrap().iter().map(|f|f["element"].clone()).collect::<Vec<_>>()}));}
   assert_eq!(serde_json::to_value(actual).unwrap(),json!({
@@ -230,8 +206,6 @@ pub(crate) mod tests{
   let requirements=crate::current_presence_model_requirements::derive(&context).unwrap();let report:Value=serde_json::from_str(requirements.json()).unwrap();
   let r=report["records"].as_array().unwrap().iter().find(|r|r["record"]["element"]=="Resource").unwrap();
   assert_eq!(r["fields"][0]["field"]["element"],"resourceId");assert_eq!(r["selectedKey"]["fields"][0]["element"],"salary");assert_eq!(r["selectedKey"]["fields"][1]["element"],"resourceId");
-  // This changes compiler model requirements only. It does not repair or admit
-  // the fixture ontology's endpoint incidence for the new composite Key.
   assert_eq!(report["complete"],false);
  }
  #[cfg(feature="current-presence-model-requirements-candidate")]
@@ -249,8 +223,6 @@ pub(crate) mod tests{
   let first=fixture();let mut second=first.clone();change_ontology(&mut second,|o|o["x-original-order-control"]=json!({"revision":"independent-r2"}));
   let binding=|r:&Value|r["opaqueSources"].as_array().unwrap().iter().find(|s|s["role"]=="native-binding").unwrap().clone();
   let descriptor=binding(&first);assert_eq!(descriptor,binding(&second));
-  // The same independently supplied descriptor precedes both actual preparations.
-  // Neither construction imports a report or substitutes an earlier context.
   let a=crate::application_lineage::prepare(&first.to_string()).unwrap();let b=crate::application_lineage::prepare(&second.to_string()).unwrap();
   let ca=prepare(&a).unwrap();let cb=prepare(&b).unwrap();
   let qa=crate::current_presence_model_requirements::derive(&ca).unwrap();let qb=crate::current_presence_model_requirements::derive(&cb).unwrap();

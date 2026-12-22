@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Public, pure compile transport. Hosts own backend registration and execution.
-/// Maximum UTF-8 request bytes admitted by the compiler and CLI.
 pub const MAX_REQUEST_BYTES: usize = 16 * 1024 * 1024;
 use crate::{
     backend::{BindingInput, Plan, Registry, Representation, Status, Target},
@@ -84,8 +82,6 @@ struct RequestSecurity01;
 struct RequestSecurity02;
 #[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.5.schema.json")]
 struct RequestSecurityCompat05;
-/// Validated request target supplied to trusted host composition code.
-/// Binding bytes/digest, modules and SQL/plan have passed transport admission.
 pub struct CompositionInput<'a> {
     pub backend_id: &'a str,
     pub backend_version: &'a str,
@@ -94,8 +90,6 @@ pub struct CompositionInput<'a> {
     pub binding_sha256: &'a str,
     pub allow_candidate: bool,
 }
-/// Called once per valid resolved request. Models cannot select executable code.
-/// Hosts provide pure admission/registration; execution and IO stay outside.
 pub type RegistryFactory<'a> =
     dyn FnMut(&crate::model::Catalog, Plan<'_>, CompositionInput<'_>) -> Result<Registry> + 'a;
 #[derive(Default)]
@@ -113,7 +107,6 @@ impl Compiler {
     ) -> String {
         self.compile_json_internal(raw, Some(factory), None, false, None, false, false)
     }
-    /// Only a trusted embedding selects this additional numeric interpretation.
     pub fn compile_json_with_exact_numbers_factory(&self,raw:&str,factory:&mut RegistryFactory<'_>)->String{
         self.compile_json_internal(raw,Some(factory),None,true, None, false, false)
     }
@@ -124,7 +117,6 @@ impl Compiler {
     ) -> String {
         self.compile_json_internal(raw, None, Some(factory), false, None, false, false)
     }
-    /// Explicit host-selected authored-key page composition; ordinary compilation is unchanged.
     pub fn compile_page_json_with_exact_numbers_factory(
         &self, raw: &str, page_size: u16, after: Option<Vec<String>>,
         factory: &mut RegistryFactory<'_>,
@@ -135,24 +127,18 @@ impl Compiler {
         self.compile_json_internal(raw,Some(factory),None,true,Some((page_size,after,true,false)), false, false)
     }
 
-    /// Explicit decimal(12,2) key extension; existing page factories stay closed.
     pub fn compile_decimal12_typed_page_json_with_exact_numbers_factory(&self,raw:&str,page_size:u16,after:Option<Vec<String>>,factory:&mut RegistryFactory<'_>) -> String {
         self.compile_json_internal(raw,Some(factory),None,true,Some((page_size,after,true,true)), true, false)
     }
 
-    /// Explicit name-or-stable-ID profile; legacy factories remain name-only.
     pub fn compile_identity_names_json_with_exact_numbers_factory(&self,raw:&str,factory:&mut RegistryFactory<'_>)->String {
         self.compile_json_internal(raw,Some(factory),None,true,None,true, false)
     }
 
-    /// Explicit cursor delivery over one authored-Key source. Hosts own fetching
-    /// and snapshot/current-authority enforcement; ordinary factories stay bounded.
     pub fn compile_cursor_json_with_exact_numbers_factory(&self,raw:&str,batch_size:u16,factory:&mut RegistryFactory<'_>)->String {
         self.compile_json_internal(raw,Some(factory),None,true,Some((batch_size,None,true,true)),true,true)
     }
 
-    /// Compose source entity selection through an original canonical relationship.
-    /// Source and target share this request's admitted Catalog, binding and parameters.
     pub fn compile_navigation_json_with_factory(&self,raw:&str,navigation:&crate::application_navigation::Input,factory:&mut RegistryFactory<'_>,exact_numbers:bool,identity_names:bool,page:Option<(u16,Option<Vec<String>>,bool)>)->String{
         let cursor=page.as_ref().is_some_and(|(_,_,cursor)|*cursor);
         let decimal12=crate::json::checked_json(raw).is_ok_and(|r|matches!(r["interfaceVersion"].as_str(),Some("weft-compile/0.2.6"|"weft-compile/0.2.7"|"weft-compile/0.2.8")));
@@ -170,11 +156,9 @@ impl Compiler {
     ) -> String {
         self.compile_json_navigation_internal(raw,factory,security_factory,exact_numbers,page,identity_name_fallback,cursor_delivery,None,false,false,None,None,None)
     }
-    /// Trusted original direct-Field profile; parameters and ordinary profiles stay closed.
     pub fn compile_field_projection_json(&self,raw:&str)->String {
         self.compile_json_navigation_internal(raw,None,None,false,None,false,false,None,true,false,None,None,None)
     }
-    /// Trusted additive scalar-presence profile. Original source bytes stay intact.
     pub fn compile_sdk_presence_json(&self,raw:&str)->String {
         self.compile_json_navigation_internal(raw,None,None,false,None,false,false,None,false,true,None,None,None)
     }
@@ -379,9 +363,6 @@ impl Compiler {
                         let registry=factory(&context).map_err(|d| crate::security_backend::callback_error(d,req.sql.len()))?;
                         registry.select(&context)?;
                         uses.require_sources(&security_plan,&catalog,&req.target.binding_json,&req.target.backend_id,&req.target.backend_version,&req.target.target_profile)?;
-                        // Registration does not admit returned SQL or a native installation.
-                        // Keep pure lowering closed until independently complete coverage,
-                        // source-domain and result-contract validation is implemented.
                         return Err(Diagnostic::new("WFT-SECURITY-LOWERING-UNSUPPORTED", "capability", "Security physical/result/dependency coverage validation is not implemented"));
                     }
                 }
@@ -463,8 +444,6 @@ impl Compiler {
                     if !matches!(req.interface_version.as_str(),"weft-compile/0.2.7"|"weft-compile/0.2.8") || page_plan.is_none() {
                         return Err(Diagnostic::new("WFT-PROFILE","input","Cursor delivery requires an explicit authored-Key compile0.2.7 plan"));
                     }
-                    // The logical plan describes the unlimited portal, not the
-                    // bounded fetches performed by its separately admitted host.
                     plan.limit = None;
                 }
                 validate_application_plan(&catalog,&mut plan,&req.interface_version,timestamp_equality)?;
@@ -504,7 +483,6 @@ impl Compiler {
                 json!({"interfaceVersion":version,"status":"blocked","diagnostics":[public_versioned_diagnostic(d, &version, diagnostic_sql.as_deref())]})
             }
         };
-        // serde_json maps use Unicode scalar key order; arrays/value strings retain order/text.
         serde_json::to_string(&output).expect("serializable compiler response")
     }
     fn emit(
@@ -608,8 +586,6 @@ fn public_versioned_diagnostic(mut d: Diagnostic, version: &str, sql: Option<&st
         if let Some(reason)=d.resolution_reason {d.code=reason.code().into();}
         if d.code=="WFT-UNSUPPORTED" && d.phase=="parse" {
             if let Some(sql)=sql {
-                // Reuse the existing owner syntax recognizer only to classify
-                // refusal. Its AST never bypasses the admitted typed frontend.
                 match sqlparser::parser::Parser::parse_sql(&sqlparser::dialect::GenericDialect{},sql) {
                     Ok(_)=>{},
                     Err(sqlparser::parser::ParserError::RecursionLimitExceeded)=>d.code="WFT-LIMIT".into(),
@@ -644,8 +620,6 @@ mod selective_diagnostic_tests {
                 assert!(result["diagnostics"][0].get("resolutionReason").is_none());
             }
         }
-        // UMF source names may be ambiguous even though a native consumer can
-        // refuse such a catalog. Resolve this supplied original before binding.
         let mut document:Value=serde_json::from_str(request["modules"][0]["documentJson"].as_str().unwrap()).unwrap();
         for element in document["modules"][0]["elements"].as_array_mut().unwrap() {
             if element["id"]=="A-label" || element["id"]=="A-value" {element["name"]=json!("collision");}

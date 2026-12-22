@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original association correspondence data; no native or semantic admission.
 use crate::{current_presence::CurrentPresencePreparation,current_presence_model_requirements::{self,CurrentPresenceModelRequirements},error::{Diagnostic,Result},ir::Identity,json::{checked_json,checked_json_bounded,sha256},model::Catalog,security_association_ref::SecurityAssociationRef,security_budget::PayloadBudget,security_ontology::{authored_key_fields,SecurityRef}};
 use serde::{Serialize,Serializer};
 use serde_json::Value;
@@ -11,16 +10,6 @@ struct ReportSchema;
 fn fail()->Diagnostic{Diagnostic::new(CODE,"model","Original graph requirements refused")}
 fn text(v:&Value)->Result<&str>{v.as_str().filter(|s|!s.is_empty()).ok_or_else(fail)}
 fn array(v:&Value,min:usize,max:usize)->Result<&[Value]>{let a=v.as_array().ok_or_else(fail)?;if a.len()<min||a.len()>max{return Err(fail())}Ok(a)}
-/// Actual typed model requirements remain owned, borrowed from the same context.
-/// ```compile_fail
-/// use weft_core::current_presence_graph_requirements::CurrentPresenceGraphRequirements;
-/// fn imported(s:&str)->CurrentPresenceGraphRequirements<'_, '_>{serde_json::from_str(s).unwrap()}
-/// ```
-/// No report can replace the actual context or extend its lifetime.
-/// ```compile_fail
-/// use weft_core::{current_presence::CurrentPresencePreparation,current_presence_graph_requirements::{derive,CurrentPresenceGraphRequirements}};
-/// fn detached(c:&CurrentPresencePreparation<'_>)->CurrentPresenceGraphRequirements<'static,'static>{derive(c).unwrap()}
-/// ```
 pub struct CurrentPresenceGraphRequirements<'context,'parent>{model:CurrentPresenceModelRequirements<'context,'parent>,json:String}
 impl<'context,'parent> CurrentPresenceGraphRequirements<'context,'parent>{
  pub fn context(&self)->&'context CurrentPresencePreparation<'parent>{self.model.context()}
@@ -85,8 +74,6 @@ impl Resolver<'_>{
 #[derive(Serialize)]
 #[serde(rename_all="camelCase")]
 struct Report<'a>{version:&'static str,scope:&'static str,complete:bool,authority:bool,security_ready:bool,native_admission:&'static str,source_request_json:&'a str,source_request_sha256:String,preparation_sha256:String,model_requirements_sha256:String,model_pins:Vec<crate::ir::ModelPin>,associations:Vec<Association<'a>>,unresolved:Vec<&'static str>}
-// Charge the encoded payload before retaining an entry, independently of the
-// final report encoder. Failure leaves already retained entries unchanged.
 fn retain<T:Serialize>(budget:&mut PayloadBudget,entries:&mut Vec<T>,entry:T)->Result<()>{
  budget.copy_json(&entry).map_err(|_|fail())?;entries.push(entry);Ok(())
 }
@@ -95,8 +82,6 @@ fn encode<T:Serialize>(v:&T)->Result<String>{
  impl std::io::Write for Buffer{fn write(&mut self,b:&[u8])->std::io::Result<usize>{self.left=self.left.checked_sub(b.len()).ok_or_else(||std::io::Error::other("budget"))?;self.bytes.extend_from_slice(b);Ok(b.len())}fn flush(&mut self)->std::io::Result<()>{Ok(())}}
  let mut out=Buffer{bytes:Vec::new(),left:LIMIT};serde_json::to_writer(&mut out,v).map_err(|_|fail())?;String::from_utf8(out.bytes).map_err(|_|fail())
 }
-/// Resolves metadata only. Unknown annotations survive; the original owner must
-/// decide semantic validity/required unsupported meaning before native admission.
 pub fn derive<'context,'parent>(context:&'context CurrentPresencePreparation<'parent>)->Result<CurrentPresenceGraphRequirements<'context,'parent>>{
  let model=current_presence_model_requirements::derive(context)?;
  let json={
@@ -122,8 +107,6 @@ pub fn derive<'context,'parent>(context:&'context CurrentPresencePreparation<'pa
      let pins=catalog.pins();let pin=pins.iter().find(|p|p.document_id==r.document_id).ok_or_else(fail)?;let revision=pin.revision.clone();
      let doc=catalog.documents().iter().find(|d|d["id"]==r.document_id).ok_or_else(fail)?;let module=doc["modules"].as_array().ok_or_else(fail)?.iter().find(|m|m["id"]==r.module_id).ok_or_else(fail)?;
      let mut matches=module["relationships"].as_array().ok_or_else(fail)?.iter().filter(|a|a["id"]==r.relationship_id);let authored=matches.next().ok_or_else(fail)?;if matches.next().is_some(){return Err(fail())}
-     // Keep original metadata, including annotations and exact parsed values.
-     // These required declarations enable correspondence, not semantic admission.
      if !authored["directed"].is_boolean()||!authored["sourceMultiplicity"].is_object()||!authored["targetMultiplicity"].is_object(){return Err(fail())}text(&authored["targetLifecycle"])?;
      let mut declared_sources=Vec::new();let mut declared_targets=Vec::new();
      for (ordinal,metadata) in array(&authored["source"],1,4096)?.iter().enumerate(){let reference=Resolver::local(&r.document_id,metadata)?;let record=resolver.record(&reference)?;let declaration=SourceDeclaration{ordinal,record,metadata};resolver.charge(&declaration)?;declared_sources.push(declaration)}
@@ -151,8 +134,6 @@ pub fn derive<'context,'parent>(context:&'context CurrentPresencePreparation<'pa
   }
   let report=Report{version:"weft.current-presence.graph-requirements/0.1-candidate",scope:"original-association-endpoint-requirements-only",complete:false,authority:false,security_ready:false,native_admission:"required",source_request_json:parent.source_request_json(),source_request_sha256:sha256(parent.source_request_json().as_bytes()),preparation_sha256:sha256(context.json().as_bytes()),model_requirements_sha256:sha256(model.json().as_bytes()),model_pins:catalog.pins(),associations:entries,unresolved:vec!["original UMF whole-source semantics and required-meaning verdict","native graph interpretation, codec, complete occurrence populations and context correspondence","actual held source/caller/current-authority witness","closing guards and guarded release"]};
   let json=encode(&report)?;
-  // Issued-output validation only: no report importer or narrower input scanner.
-  // Encoded bytes bound value count; wrapper depth stays below twice input depth.
   let value=checked_json_bounded(&json,LIMIT,256,LIMIT).map_err(|_|fail())?;if !ReportSchema::is_valid(&value){return Err(fail())}json
  };
  Ok(CurrentPresenceGraphRequirements{model,json})

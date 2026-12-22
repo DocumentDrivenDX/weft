@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Owner-derived declaration lineage only. No native evidence or enforcement admission.
 mod association_events;
 pub(crate) use association_events::Payload as AssociationPayload;
 #[cfg(test)]
@@ -39,7 +38,6 @@ impl Budget {
         Ok(())
     }
     fn encode(&mut self, tokens: &[&str]) -> Result<String> {
-        // Exact JSON string-array size, charged before the serializer allocates.
         let mut size = 2usize + tokens.len().saturating_sub(1);
         for token in tokens {
             self.charge(token.len())?;
@@ -73,13 +71,11 @@ impl Budget {
         Ok(())
     }
 }
-/// Owner event categories are lineage, not enforcement obligation kinds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum OwnerEventKind {
  PrimaryAction, Policy, Ontology, Query, Model, Module, Scan, Projection,
  QueryField, Action, Rule, Key, KeyField, Field, Context, Association, Operator, Output,
 }
-/// Actual field carrier and qualified references; no normalized/cloned domain.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum FieldChannel<'a> {
     Stored { target: &'a SecurityRef },
@@ -90,12 +86,10 @@ pub(crate) struct FieldEvent<'a> {
     pub(crate) reference: &'a SecurityRef,
     pub(crate) carrier: &'a serde_json::Value,
     pub(crate) channel: FieldChannel<'a>,
-    /// Exact ontology field declaration (protection/query-use), absent for context.
     pub(crate) classification: Option<&'a serde_json::Value>,
 }
 type FieldEvents<'a> = BTreeMap<String, FieldEvent<'a>>;
 type Events = BTreeMap<String, OwnerEventKind>;
-// References point only into the retained coverage relation; no capability product.
 type Demands<'a> = BTreeMap<String, BTreeSet<&'a CoverageScope>>;
 #[allow(dead_code)]
 pub(crate) struct OwnerSourceDemands<'a, 'm, 'c, 's> {
@@ -249,7 +243,6 @@ impl<'a> SourceIssuer<'a, '_> {
         if self.assignments.is_none() { return self.ledger.issue(tokens, out); }
         if self.current.is_empty() { return Err(fail()); }
         let id = self.ledger.encode(tokens)?;
-        // The source inventory and demand-map key are distinct retained copies.
         self.ledger.charge(id.len())?;
         out.insert(id.clone());
         if out.len() > 4096 { return Err(fail()); }
@@ -534,7 +527,7 @@ mod tests {
         }
 
         assert!(b.issue(&["nul\0"], &mut out).is_err());
-        let exact = "é".repeat(2046); // 4092 UTF8 bytes + four JSON framing bytes.
+        let exact = "é".repeat(2046);
         assert!(b.issue(&[&exact], &mut out).is_ok());
         assert!(b.issue(&[&(exact + "é")], &mut out).is_err());
     }
@@ -547,10 +540,9 @@ mod tests {
         let mut sources = BTreeSet::new();
         issuer.issue(&["x"], &mut sources).unwrap();
         assert_eq!(issuer.edges, 65_536);
-        issuer.issue(&["x"], &mut sources).unwrap(); // Duplicate edge is merged.
+        issuer.issue(&["x"], &mut sources).unwrap();
         assert_eq!(issuer.edges, 65_536);
         assert!(issuer.issue(&["y"], &mut sources).is_err());
-        // Independently populate the entire finite edge boundary, not just its counter.
         let population: BTreeMap<_, _> = (0..256).map(|i| (CoverageScope::ScanAction { scan: format!("s{i}"), action: "read".into() }, BTreeSet::from(["whole".into()]))).collect();
         let mut ledger = Budget { work: 1_000_000, text: 16_000_000 };
         let mut population_issuer = SourceIssuer { ledger: &mut ledger, assignments: Some(&population), current: BTreeSet::new(), demands: BTreeMap::new(), events: BTreeMap::new(), rule_events: BTreeMap::new(), field_events: BTreeMap::new(), key_events: BTreeMap::new(), query_events: BTreeMap::new(), association_events: BTreeMap::new(), edges: 0 };
@@ -561,7 +553,6 @@ mod tests {
         assert_eq!(population_issuer.demands.values().map(BTreeSet::len).sum::<usize>(), 65_536);
         assert_eq!(population_issuer.edges, 65_536);
         assert!(population_issuer.issue(&["population", "overflow"], &mut population_sources).is_err());
-        // Only the private traversal sees intermediates; issuance returns no prefix on Err.
         for (work, text, ok) in [(5, 11, true), (4, 11, false), (5, 10, false)] {
             let mut ledger = Budget { work, text };
             let mut issuer = SourceIssuer { ledger: &mut ledger, assignments: Some(&scopes), current: BTreeSet::new(), demands: BTreeMap::new(), events: BTreeMap::new(), rule_events: BTreeMap::new(), field_events: BTreeMap::new(), key_events: BTreeMap::new(), query_events: BTreeMap::new(), association_events: BTreeMap::new(), edges: 0 };
@@ -573,8 +564,6 @@ mod tests {
     #[test]
     fn typed_events_reject_category_aliasing_and_charge_the_retained_copy() {
         let scopes=BTreeMap::from([(CoverageScope::Application,BTreeSet::from(["whole".into()]))]);
-        // Independently calculate one scope lookup, source issue and event copy.
-        // ["x"] encodes to5 bytes: source11 + event11 =22 retained/processed bytes.
         for (work,text,ok) in [(8,22,true),(7,22,false),(8,21,false)] {
             let mut ledger=Budget{work,text};
             let mut issuer=SourceIssuer{ledger:&mut ledger,assignments:Some(&scopes),current:BTreeSet::new(),demands:BTreeMap::new(),events:BTreeMap::new(),rule_events:BTreeMap::new(),field_events:BTreeMap::new(),key_events:BTreeMap::new(), query_events: BTreeMap::new(), association_events: BTreeMap::new(),edges:0};
@@ -595,7 +584,6 @@ mod tests {
         let rule=crate::security_ir::Rule{id:"r".into(),effect:crate::security_ir::Effect::Permit,actions:vec!["read".into()],target:crate::security_ontology::SecurityRef{document_id:"d".into(),module_id:"m".into(),element_id:"t".into()},condition:crate::security_ir::Expression::Literal(false),disclosure:vec![]};
         let equal=rule.clone();assert_eq!(rule,equal);assert!(!std::ptr::eq(&rule,&equal));
         let scopes=BTreeMap::from([(CoverageScope::Application,BTreeSet::new())]);
-        // Four token bytes(16), JSON encoding(29), retained ID(29):6 visits/74 bytes.
         for (work,text,ok) in [(6,74,true),(5,74,false),(6,73,false)] {
          let mut ledger=Budget{work,text};let mut issuer=SourceIssuer{ledger:&mut ledger,assignments:Some(&scopes),current:BTreeSet::new(),demands:BTreeMap::new(),events:BTreeMap::new(),rule_events:BTreeMap::new(),field_events:BTreeMap::new(),key_events:BTreeMap::new(), query_events: BTreeMap::new(), association_events: BTreeMap::new(),edges:0};
          assert_eq!(issuer.retain_rule(&["rule","s0","read","reader"],&rule).is_ok(),ok);
@@ -617,7 +605,6 @@ mod tests {
         let foreign_classification = classification.clone();
         let original = FieldEvent { reference: &reference, carrier: &carrier, channel: FieldChannel::Stored { target: &target }, classification: Some(&classification) };
         let scopes = BTreeMap::from([(CoverageScope::Application, BTreeSet::new())]);
-        // One token byte + encoded five-byte key + retained five-byte key: 3 visits/11 bytes.
         for (work, text, ok) in [(3,11,true),(2,11,false),(3,10,false)] {
             let mut ledger = Budget { work, text };
             let mut issuer = SourceIssuer { ledger: &mut ledger, assignments: Some(&scopes), current: BTreeSet::new(), demands: BTreeMap::new(), events: BTreeMap::new(), rule_events: BTreeMap::new(), field_events: BTreeMap::new(), key_events: BTreeMap::new(), query_events: BTreeMap::new(), association_events: BTreeMap::new(), edges: 0 };
@@ -631,14 +618,13 @@ mod tests {
             FieldEvent { reference: &foreign_reference, ..original },
             FieldEvent { carrier: &foreign_carrier, ..original },
             FieldEvent { channel: FieldChannel::Stored { target: &foreign_target }, ..original },
-            FieldEvent { channel: FieldChannel::Context, ..original }, // Channel-only substitution.
+            FieldEvent { channel: FieldChannel::Context, ..original },
             FieldEvent { channel: FieldChannel::Context, classification: None, ..original },
             FieldEvent { classification: Some(&foreign_classification), ..original },
             FieldEvent { classification: None, ..original },
         ] { assert!(issuer.retain_field(&["x"], substituted).is_err()); }
         assert_eq!(issuer.field_events.len(), 1);
         assert!(std::ptr::eq(issuer.field_events["[\"x\"]"].carrier, &carrier));
-        // Separate occurrences can borrow the same field without collapsing.
         issuer.retain_field(&["y"], original).unwrap();
         assert_eq!(issuer.field_events.len(), 2);
         let mut ledger = Budget { work: 100_000, text: 1_000_000 };
@@ -651,7 +637,6 @@ mod tests {
 
 }
 
-/// Versioned context-bound projection of the existing owner lineage. Not authority.
 pub(crate) fn derive_context_bound(ctx:&SecurityBackendContext<'_>)->Result<BTreeSet<String>> {
  ctx.profiled_query().require_sources(ctx.logical_plan(),ctx.catalog(),ctx.binding_json(),ctx.backend_id(),ctx.backend_version(),ctx.target_profile())?;
  let original=derive(ctx)?;

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-bound compiler query-use profile. No native credential or qualification.
 use crate::{error::{Diagnostic,Result},json::{checked_json,sha256},model::Catalog,ir::ModelPin,security_ir::{SecurityLogicalPlan,QueryOperator},security_ontology::{SecurityOntologyClosure,SecurityRef},security_composition::Composition};
 use serde::{Deserialize,Serialize};
 use serde_json::Value;
@@ -27,11 +26,8 @@ struct Spec{version:String,id:String,revision:String,action:String,model_pins:Ve
 #[derive(Debug,Deserialize,Serialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 struct ClaimedUse{field:SecurityRef,operator:QueryOperator,#[serde(skip_serializing_if="Option::is_none")]original_action:Option<String>}
-/// Retained exact bytes and qualified bindings are immutable. Read/resolve do not
-/// authenticate who supplied the profile or establish installed native mappings.
 #[derive(Debug)]
 pub struct SecurityQueryProfile{spec:Spec,model_inputs:Vec<crate::model::ModuleInput>,raw:String,binding_json:String,policy_json:String,ontology_json:String,closure:SecurityOntologyClosure,bindings:BTreeMap<(SecurityRef,SecurityRef,QueryOperator),String>}
-/// Immutable compiler lineage/profile artifact, never a native credential.
 #[derive(Debug)]
 pub struct SecurityProfiledQuery<'a>{query:&'a crate::security_query_uses::SecurityResolvedQuery,profile:&'a SecurityQueryProfile,uses:Vec<(crate::security_query_uses::QueryUse,Option<String>)>,obligations:Vec<crate::security_scan_obligations::ScanObligations>}
 impl SecurityProfiledQuery<'_>{
@@ -45,8 +41,6 @@ impl SecurityProfiledQuery<'_>{
  pub fn obligations(&self)->&[crate::security_scan_obligations::ScanObligations]{&self.obligations}
  pub fn query(&self)->&crate::security_query_uses::SecurityResolvedQuery{self.query}
  pub fn uses(&self)->&[(crate::security_query_uses::QueryUse,Option<String>)]{&self.uses}
- /// Versioned backend mapping input, never an execution credential. Exact
- /// source reuse is checked before retaining the original resolved plan.
  pub fn mapping_handoff_json(&self,plan:&SecurityLogicalPlan,catalog:&Catalog,binding_json:&str,backend_id:&str,backend_version:&str,target_profile:&str)->Result<String>{
   self.require_sources(plan,catalog,binding_json,backend_id,backend_version,target_profile)?;
   let scans:Vec<Value>=self.obligations.iter().map(|scan|{
@@ -73,7 +67,6 @@ impl SecurityQueryProfile{
  pub fn read(raw:&str,plan:&SecurityLogicalPlan,catalog:&Catalog,binding_json:&str,backend_id:&str,backend_version:&str,target_profile:&str)->Result<Self>{
   Self::read_selected(raw,plan,catalog,binding_json,backend_id,backend_version,target_profile,false)
  }
- /// Admit original authored relationship/profile sources only. This is not an executable traversal permit.
  pub fn read_relationship_candidate(raw:&str,plan:&SecurityLogicalPlan,catalog:&Catalog,binding_json:&str,backend_id:&str,backend_version:&str,target_profile:&str)->Result<Self>{
   Self::read_selected(raw,plan,catalog,binding_json,backend_id,backend_version,target_profile,true)
  }
@@ -118,8 +111,6 @@ impl SecurityQueryProfile{
   Ok(ClaimedUse{field:field.clone(),operator,original_action})
  }
 
- /// Admit compiler-extracted scan/field/operator lineage. The caller cannot supply
- /// a forged Plan: SecurityResolvedQuery owns the result of source resolution.
  pub fn admit_resolved_query<'a>(&'a self,query:&'a crate::security_query_uses::SecurityResolvedQuery,plan:&SecurityLogicalPlan,catalog:&Catalog,binding_json:&str,backend_id:&str,backend_version:&str,target_profile:&str)->Result<SecurityProfiledQuery<'a>>{
   self.require_sources(plan,catalog,binding_json,backend_id,backend_version,target_profile)?;query.require_sources(plan,catalog)?;
   if query.scans().values().any(|t|!self.spec.targets.contains(t)){return Err(fail());}
@@ -136,8 +127,6 @@ impl SecurityQueryProfile{
   let obligations=crate::security_scan_obligations::derive_with_actions(query,plan,catalog,&self.spec.action,&uses,&extra)?;
   Ok(SecurityProfiledQuery{query,profile:self,uses,obligations})
  }
- /// Construct or verify query annotations from this exact profile, preserving all
- /// other request meaning for the downstream strict evaluator to admit.
  pub fn bind_request_json(&self,plan:&SecurityLogicalPlan,catalog:&Catalog,binding_json:&str,backend_id:&str,backend_version:&str,target_profile:&str,request_json:&str)->Result<String>{
   self.require_sources(plan,catalog,binding_json,backend_id,backend_version,target_profile)?;
   if request_json.len()>4_000_000{return Err(fail());}let mut request=checked_json(request_json).map_err(|_|fail())?;
@@ -149,8 +138,6 @@ impl SecurityQueryProfile{
   for query in queries{let mut binding:Option<ClaimedUse>=None;for target in &targets{let current=self.derive(target,&query.field,query.operator)?;if query.original_action.as_ref().is_some_and(|claimed|Some(claimed)!=current.original_action.as_ref())||binding.as_ref().is_some_and(|prior|prior.original_action!=current.original_action){return Err(fail());}binding=Some(current);}derived.push(serde_json::to_value(binding.ok_or_else(fail)?).map_err(|_|fail())?);}
   request.as_object_mut().ok_or_else(fail)?.insert("queryUses".into(),Value::Array(derived));let result=request.to_string();if result.len()>4_000_000{return Err(fail());}Ok(result)
  }
- /// Conditional logical simulation through source-bound annotations. Native
- /// authenticity, installed mapping checks and output release remain unqualified.
  pub fn simulate_json(&self,plan:&SecurityLogicalPlan,catalog:&Catalog,binding_json:&str,backend_id:&str,backend_version:&str,target_profile:&str,cut_json:&str,request_json:&str)->Result<Vec<Composition>>{
   let bound=self.bind_request_json(plan,catalog,binding_json,backend_id,backend_version,target_profile,request_json)?;
   crate::security_evaluation::simulate_json(plan,catalog,cut_json,&bound)
@@ -237,8 +224,6 @@ mod tests{
   let mut request=case["request"].clone();request["queryUses"][0].as_object_mut().unwrap().remove("originalAction");
   let bound:Value=serde_json::from_str(&profile.bind_request_json(&plan,&catalog,&binding,"fixture","unqualified","fixture-only",&request.to_string()).unwrap()).unwrap();assert_eq!(bound["queryUses"][0]["originalAction"],"query-original");assert_eq!(profile.simulate_json(&plan,&catalog,&binding,"fixture","unqualified","fixture-only",&case["cut"].to_string(),&request.to_string()).unwrap().len(),1);
   request["queryUses"][0]["originalAction"]=json!("update");
-  // Conditional unprofiled evaluation accepts the separate granted label; this is
-  // not native authority. The source-bound profile closes that substitution path.
   assert_eq!(crate::security_evaluation::simulate_json(&plan,&catalog,&case["cut"].to_string(),&request.to_string()).unwrap().len(),1);
   assert!(profile.simulate_json(&plan,&catalog,&binding,"fixture","unqualified","fixture-only",&case["cut"].to_string(),&request.to_string()).is_err());
   request["resources"]=json!([]);assert!(profile.bind_request_json(&plan,&catalog,&binding,"fixture","unqualified","fixture-only",&request.to_string()).is_err());
@@ -329,7 +314,7 @@ mod tests{
   let query=crate::security_query_uses::SecurityResolvedQuery::resolve("SELECT COUNT(*) FROM Resource r WHERE r.salary=100",&catalog,&plan,BTreeMap::new(),None).unwrap();let admitted=profile.admit_resolved_query(&query,&plan,&catalog,&binding,"fixture","unqualified","fixture-only").unwrap();
   let scan=&admitted.obligations()[0];assert!(scan.projection_fields().is_empty());assert_eq!(scan.query_fields().iter().map(|f|f.element_id.as_str()).collect::<Vec<_>>(),vec!["salary"]);assert_eq!(scan.actions().len(),2);
   let original=scan.actions().iter().find(|a|a.action()=="query-original").unwrap();assert!(original.rule_ids().contains(&"original-dependencies".to_string()));assert_eq!(original.associations().len(),2);assert_eq!(original.context().iter().map(|f|f.element_id.as_str()).collect::<Vec<_>>(),vec!["salary"]);
-  assert!(!original.fields().values().any(|fields|fields.iter().any(|f|f.element_id=="salary"))); // Domain-only constant and context are not resource salary reads.
+  assert!(!original.fields().values().any(|fields|fields.iter().any(|f|f.element_id=="salary")));
   let read=scan.actions().iter().find(|a|a.action()=="read").unwrap();assert!(read.context().is_empty());
  }
 

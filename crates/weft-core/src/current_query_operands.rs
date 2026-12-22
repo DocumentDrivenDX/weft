@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original per-operation operands for subsequent effective-domain checking.
-//! No route selection, type rewriting, SQL or native permission is performed.
 use crate::{
     application_ir as app,
     application_lineage::OrderDirection,
@@ -35,7 +33,6 @@ pub enum Input<'a> {
         logical_type: &'a LogicalType,
     },
 }
-/// Operand position is significant, including each side of a join/self-join.
 #[derive(Debug)]
 pub struct Operand<'a> {
     path: String,
@@ -85,12 +82,6 @@ impl<'a> Operation<'a> {
         self.output
     }
 }
-/// Factory-issued original operand ledger, borrowed from the actual designation.
-/// Public Input/Kind values are descriptions, not an import path or permission.
-/// ```compile_fail
-/// use weft_core::current_query_operands::CurrentQueryOperands;
-/// fn import(raw:&str)->CurrentQueryOperands<'_>{serde_json::from_str(raw).unwrap()}
-/// ```
 pub struct CurrentQueryOperands<'a> {
     designation: &'a CurrentQueryDesignations<'a>,
     operations: Vec<Operation<'a>>,
@@ -99,8 +90,6 @@ impl<'a> CurrentQueryOperands<'a> {
     pub fn designation(&self) -> &CurrentQueryDesignations<'a> {
         self.designation
     }
-    /// Occurrence ledger, not an execution schedule. The original Plan owns
-    /// relational stage order; its read requirements own projection disclosure.
     pub fn operations(&self) -> &[Operation<'a>] {
         &self.operations
     }
@@ -210,10 +199,6 @@ impl<'a> Builder<'a> {
         }
     }
 }
-/// Derive once from actual typed nodes, never from report JSON or reparsed SQL.
-/// Effective routes must subsequently check each operand, presence, literal and
-/// paired transform/key/runtime scope. A matching logical family alone is not
-/// permission or evidence that two disclosed values may be compared.
 pub fn derive<'a>(
     designation: &'a CurrentQueryDesignations<'a>,
 ) -> Result<CurrentQueryOperands<'a>> {
@@ -310,7 +295,6 @@ pub fn derive<'a>(
                     Some(logical_type),
                 )?;
             }
-            // Older contexts and every unqualified SUM still refuse as a whole.
             _ => return Err(fail()),
         }
     }

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-bound declarations for fixed, typed PostgreSQL analytics queries.
-//! Query text belongs to the pinned UMF operation; invocation values never carry SQL.
 use crate::raw_read::Binding;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -39,13 +37,9 @@ pub struct PrepareModuleRequest {
     pub module: String,
 }
 
-/// Source and validated UMF/table indexes shared by every lazily selected query
-/// in one private reader. No database work or native authority is retained here.
 pub struct AdmittedQueryModule {
     target: String,
     module: String,
-    // Retain the trusted prepared-module admission profile with its owned
-    // source. Standalone query-module preparation always uses the legacy path.
     _logical_defaults020: bool,
     binding: Arc<Binding>,
     model: Arc<crate::raw_read::AdmittedModel>,
@@ -85,7 +79,6 @@ pub fn prepare_module_json(raw: &str) -> Result<AdmittedQueryModule> {
         .ok_or("query command source absent")?.iter()
         .find(|c| c["version"] == "umf.table-operation/0.1" && c["body"]["kind"] == "query")
         .and_then(|c| c["id"].as_str()).ok_or("query source module has no fixed query operation")?.to_owned();
-    // Parse/validate the source model once. Selected query ASTs are compiled lazily.
     let model = Arc::new(crate::raw_read::prepare_operation_document(&request.binding, source, Some(&first_query))?);
     prepare_module_shared(request.target, request.module, Arc::new(request.binding), model, false)
 }
@@ -211,8 +204,6 @@ impl AdmittedQuery {
         &self.original_source_digest
     }
 
-    /// Generate the closed, parameter-ordered codec instructions for the
-    /// exact validator and normalizer used by this admitted query.
     pub fn generated_input_codecs(&self) -> Result<Vec<Value>> {
         self.parameter_order.iter().map(|id| {
             let field=self.parameters.get(id).ok_or("generated query parameter absent")?;
@@ -220,7 +211,6 @@ impl AdmittedQuery {
         }).collect()
     }
 
-    /// Validate the exact typed input map. Native conversion is performed by the backend codec.
     pub fn bind_inputs(&self, inputs: &BTreeMap<String, Value>) -> Result<Vec<Value>> {
         if inputs.len() != self.parameters.len()
             || inputs.keys().any(|k| !self.parameters.contains_key(k))
@@ -280,8 +270,6 @@ impl QueryField {
     }
 }
 
-/// Emit the exact codec used by the fixed-query owner for an original Record
-/// member, including a Field owned by another selected module.
 pub fn generated_codec_for_member(document: &Value, reference: &Value) -> Result<Value> {
     let module = reference["module"].as_str().ok_or("query Field module absent")?;
     let element = reference["element"].as_str().ok_or("query Field element absent")?;
@@ -504,7 +492,6 @@ fn field_profile<'a>(doc: &'a Value, module_id: &str, indexes: &ModuleIndexes, r
     Ok(found)
 }
 
-/// Query inputs retain the shared, strict literal/refinement admission rules.
 fn field<'a>(doc: &'a Value, module_id: &str, indexes: &ModuleIndexes, reference: &Value) -> Result<&'a Value> {
     let found = field_profile(doc, module_id, indexes, reference)?;
     if found["scalarType"] == "float" {
@@ -519,9 +506,6 @@ fn field<'a>(doc: &'a Value, module_id: &str, indexes: &ModuleIndexes, reference
     Ok(found)
 }
 
-/// Query output Fields are nullable DTO declarations, not input literals.
-/// They admit supported core scalar families without asking the narrower
-/// security-ontology literal validator to assign semantics to the result type.
 fn output_field<'a>(doc: &'a Value, module_id: &str, indexes: &ModuleIndexes, reference: &Value) -> Result<&'a Value> {
     let found = field_profile(doc, module_id, indexes, reference)?;
     if found.get("facets").is_some_and(|v| v.as_object().is_none_or(|m| !m.is_empty()))

@@ -3,7 +3,7 @@ use serde_json::{json,Value};
 use weft_core::{compile::Compiler,json::sha256};
 #[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-response-v0.5.schema.json")]
 struct SecurityResponse;
-// Shared security goal: CONTRACT-007 source custody; native acceptance remains open.
+// CONTRACT-007
 fn request()->Value {
     let cases:Value=serde_json::from_str(include_str!("../../../docs/helix/03-test/fixtures/cases.json")).unwrap();
     let mut request=cases.as_array().unwrap().iter().find(|c|c["expected"]["status"]=="compiled").unwrap()["request"].clone();
@@ -270,7 +270,6 @@ fn draft_graph_selector_is_shape_custody_only_and_expression_bounds_still_apply(
  use weft_core::{model::{Catalog,ModuleInput},security_source::SecurityCandidateSourcePacket};
  let (r,mut policy,mut ontology)=candidate_sources();let inputs:Vec<ModuleInput>=serde_json::from_value(r["modules"].clone()).unwrap();let catalog=Catalog::prepare_security(inputs).unwrap();
  let relationship=json!({"documentId":"domain","moduleId":"m","relationshipId":"WorksOn"});ontology["associations"][1]=json!({"kind":"core-relationship","relationship":relationship,"witness":{"kind":"opaque-existential"},"endpoints":[{"role":"staff","side":"source","target":{"documentId":"domain","moduleId":"m","elementId":"Staff"},"keyId":"pk"},{"role":"project","side":"target","target":{"documentId":"domain","moduleId":"m","elementId":"Project"},"keyId":"pk"}]});policy["rules"][1]["condition"]["where"]["args"][1]["association"]=relationship;
- // Relationship presence and opaque attribute admissibility belong to later closure.
  assert!(SecurityCandidateSourcePacket::read(&policy.to_string(),&ontology.to_string(),&catalog).is_ok());
  let mut condition=json!({"op":"literal","value":true});for _ in 0..16{condition=json!({"op":"not","arg":condition});}policy["rules"][0]["condition"]=condition;assert_eq!(SecurityCandidateSourcePacket::read(&policy.to_string(),&ontology.to_string(),&catalog).unwrap_err().code,"WFT-SECURITY-LIMIT");
 }
@@ -896,7 +895,6 @@ fn result_declaration_keeps_null_transform_distinct_from_protected_absence() {
   profile["modelPins"]=json!(req["modules"].as_array().unwrap().iter().map(|m|m["pin"].clone()).collect::<Vec<_>>());profile["policySha256"]=json!(sha256(policy.to_string().as_bytes()));req["security"]["queryProfileJson"]=json!(profile.to_string());
   let mut calls=0;let raw=Compiler::default().compile_json_with_security_factory(&req.to_string(),&mut |ctx| {
    calls+=1;let mut contract=direct_result_contract(ctx);
-   // Protected fields never receive an invented Original default.
    assert_eq!(ctx.check_result_declaration(&contract).unwrap_err().code,"WFT-SECURITY-LOWERING-UNSUPPORTED");
    if null_mask {
     let field=contract.columns[0].source_fields[0].clone();let mut target=field.clone();target.element="Resource".into();
@@ -926,7 +924,6 @@ fn result_cells_require_exact_custody_width_tags_and_domains() {
   let cell=json!({"outcomeId":"original","disposition":"original","value":{"string":"resource-a"}});
   let good=json!({"version":"weft.security.cells/0.1.0","resultContractSha256":hash,"rows":[[cell,cell]]});
   ctx.check_result_cells(&contract,&bytes,&hash,&good.to_string())?;
-  // Every large cell is independently valid; only their aggregate ledger refuses.
   let large=json!({"outcomeId":"original","disposition":"original","value":{"string":"x".repeat(1_000_000)}});
   let mut aggregate=good.clone();aggregate["rows"]=json!([[large,large]]);
   ctx.check_result_cells(&contract,&bytes,&hash,&aggregate.to_string())?;
@@ -980,7 +977,6 @@ fn simulated_result_selection_enforces_complete_scoped_folds_without_release() {
    req["security"]["policyJson"]=json!(policy.to_string());profile["policySha256"]=json!(sha256(policy.to_string().as_bytes()));
    profile["bindings"]=json!([{"target":{"documentId":"domain","moduleId":"m","elementId":"Resource"},"field":field,"operator":"predicate","originalAction":"query-original"}]);
   }
-  // Valid source whitespace isolates the selection source-byte ledger from cells.
   let ontology=format!("{}{}"," ".repeat(5000),req["security"]["ontologyJson"].as_str().unwrap());req["security"]["ontologyJson"]=json!(ontology);profile["ontologySha256"]=json!(sha256(ontology.as_bytes()));req["security"]["queryProfileJson"]=json!(profile.to_string());
   let mut calls=0;let response=Compiler::default().compile_json_with_security_factory(&req.to_string(),&mut |ctx| {
    calls+=1;let mut contract=direct_result_contract(ctx);
@@ -1004,7 +1000,6 @@ fn simulated_result_selection_enforces_complete_scoped_folds_without_release() {
 
    let mut masked=truth.clone();for actions in masked.values_mut(){actions.get_mut("read").unwrap().insert("mask-zero".into(),Truth::True);}
    ctx.check_simulated_result_selection(&contract,&bytes,&hash,&mask_batch,&[masked.clone()])?;
-   // Shape/domain-valid cells cannot select another potential envelope outcome.
    assert_eq!(ctx.check_simulated_result_selection(&contract,&bytes,&hash,&raw_batch,&[masked.clone()]).unwrap_err().code,"WFT-SECURITY-RESULT-SELECTION");
    assert_eq!(ctx.check_simulated_result_selection(&contract,&bytes,&hash,&mask_batch,&[truth.clone()]).unwrap_err().code,"WFT-SECURITY-RESULT-SELECTION");
    let mut withheld=masked.clone();for actions in withheld.values_mut(){let r=actions.get_mut("read").unwrap();r.insert("reader".into(),Truth::True);r.insert("mask-one".into(),Truth::True);}
@@ -1064,7 +1059,6 @@ fn selection_composition_aggregate_boundary(mask:String,rule_count:usize,passing
   for count in [passing_rows,refusing_rows] {
    let batch=json!({"version":"weft.security.cells/0.1.0","resultContractSha256":hash,"rows":vec![vec![cell.clone()];count]}).to_string();
    assert!(batch.len()<32*1024*1024);
-   // Declaration, parsing, exact cell values and the cell payload ledger all pass.
    ctx.check_result_cells(&contract,&bytes,&hash,&batch).expect("composition limit must be isolated from cells");
    let result=ctx.check_simulated_result_selection(&contract,&bytes,&hash,&batch,&vec![truth.clone();count]);
    if count==passing_rows {result.expect("smaller aggregate selection must pass");}
@@ -1077,15 +1071,11 @@ fn selection_composition_aggregate_boundary(mask:String,rule_count:usize,passing
 
 #[test]
 fn simulated_result_selection_bounds_aggregate_mask_normalization() {
- // Each row normalizes eighteen compatible 200KB masks: four rows use14.4MB,
- // while the fifth crosses16MB. Cell/selection comparison payload is only4MB.
  selection_composition_aggregate_boundary("x".repeat(200_000),18,4,5);
 }
 
 #[test]
 fn simulated_result_selection_bounds_aggregate_escaped_disclosure_copies() {
- // U+0001 occupies six bytes in retained JSON but one normalized byte. Thirteen
- // retained masks fit16MB; fourteen exceed it while cell comparisons use11.2MB.
  selection_composition_aggregate_boundary("\u{1}".repeat(200_000),1,13,14);
 }
 
@@ -1123,7 +1113,6 @@ fn owner_scoped_fact_selection_evaluates_membership_and_original_values_without_
     9=>c["coverage"][0]["fields"][0]=positional(&c["coverage"][0]["fields"][0],&["documentId","moduleId","elementId"]),
     10=>r["rows"][0][&scans[0]]["fields"][0]["field"]=positional(&r["rows"][0][&scans[0]]["fields"][0]["field"],&["documentId","moduleId","elementId"]),_=>unreachable!()
    }assert_eq!(ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&batch.to_string(),&c.to_string(),&r.to_string()).unwrap_err().code,"WFT-SECURITY-EVALUATION");}
-   // Domain-valid Original substitution refuses value correspondence (or the actual mask).
    let mut bad=batch.clone();bad["rows"][0][0]=original("other");ctx.check_result_cells(&contract,&bytes,&hash,&bad.to_string())?;assert!(ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&bad.to_string(),&cut_bytes,&rows.to_string()).is_err());
    for mutation in 0..7{let mut bad=cut.clone();match mutation{
     0=>bad["facts"]=json!([]),1=>bad["facts"][1]["fields"][3]["value"]=json!({"boolean":false}),2=>bad["coverage"][4]["complete"]=json!(false),3=>bad["expectedGeneration"]=json!("stale"),4=>bad["maxSteps"]=json!(1),5=>bad["facts"][1]["fields"].as_array_mut().unwrap().clear(),6=>{let duplicate=bad["facts"][0].clone();bad["facts"].as_array_mut().unwrap().push(duplicate);},_=>unreachable!()
@@ -1132,7 +1121,6 @@ fn owner_scoped_fact_selection_evaluates_membership_and_original_values_without_
    let mut foreign=rows.clone();let fact=foreign["rows"][0].as_object_mut().unwrap().remove(&scans[0]).unwrap();foreign["rows"][0]["foreign-scan"]=fact;assert!(ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&batch.to_string(),&cut_bytes,&foreign.to_string()).is_err());
    let mut later_rows=rows.clone();let second_row=rows["rows"][0].clone();later_rows["rows"].as_array_mut().unwrap().push(second_row);let mut later_batch=batch.clone();let second_cells=batch["rows"][0].clone();later_batch["rows"].as_array_mut().unwrap().push(second_cells);
    ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&later_batch.to_string(),&cut_bytes,&later_rows.to_string())?;
-   // Same identity cannot supply another field assignment in a later bag occurrence.
    later_rows["rows"][1][&scans[0]]["fields"][1]["value"]=json!({"integerToken":"999"});assert_eq!(ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&later_batch.to_string(),&cut_bytes,&later_rows.to_string()).unwrap_err().code,"WFT-SECURITY-EVALUATION");
    if join{let mut swapped=rows.clone();swapped["rows"][0][&scans[0]]=second.clone();swapped["rows"][0][&scans[1]]=first.clone();assert!(ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&batch.to_string(),&cut_bytes,&swapped.to_string()).is_err());}
    if !masked{
@@ -1145,7 +1133,6 @@ fn owner_scoped_fact_selection_evaluates_membership_and_original_values_without_
    population["facts"][3]["fields"][1]["value"]=json!({"integerToken":"1e2"});ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&batch.to_string(),&population.to_string(),&rows.to_string())?;
    population["facts"][3]["fields"][1]["value"]=json!({"integerToken":"999"});assert_eq!(ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&batch.to_string(),&population.to_string(),&rows.to_string()).unwrap_err().code,"WFT-SECURITY-EVALUATION");
    let mut subject_population=cut.clone();let subject=cut["subjects"][0].clone();subject_population["facts"].as_array_mut().unwrap().push(subject);ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&batch.to_string(),&subject_population.to_string(),&rows.to_string())?;
-   // Omission is unknown, not a contradictory subject assignment. Actual used fields remain required.
    subject_population["facts"][3]["fields"]=json!([]);ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&batch.to_string(),&subject_population.to_string(),&rows.to_string())?;
    let empty_rows=json!({"version":"weft.security.scoped-facts/0.1.0","rows":[]});let mut empty_batch=batch.clone();empty_batch["rows"]=json!([]);ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&empty_batch.to_string(),&cut_bytes,&empty_rows.to_string())?;
    let mut incomplete=cut.clone();incomplete["coverage"][4]["complete"]=json!(false);assert!(ctx.check_simulated_fact_selection(&contract,&bytes,&hash,&empty_batch.to_string(),&incomplete.to_string(),&empty_rows.to_string()).is_err());
@@ -1199,8 +1186,6 @@ fn separate_security_protocols_preserve_callback_and_blocked_response_boundaries
 
 #[test]
 fn historical_security_envelope_names_never_select_ordinary_composition() {
-    // The old security spike used compile 0.3/0.4, now owned by ordinary
-    // contracts. Selected security source must never disappear into that path.
     for version in ["weft-compile/0.3.0", "weft-compile/0.4.0", "weft-compile/0.5.1",
                     "weft-security-compile/0.3.0", ""] {
         let mut req=query_profile_request();req["interfaceVersion"]=json!(version);
@@ -1225,7 +1210,7 @@ fn optional_original_cells_match_exact_fact_presence_without_release() {
  let field=json!({"documentId":"domain","moduleId":"m","elementId":"salary"});
  let mut calls=0;let raw=Compiler::default().compile_json_with_security_factory(&req.to_string(),&mut |ctx|{
   calls+=1;let mut contract=direct_result_contract(ctx);
-  assert!(ctx.check_result_declaration(&contract).is_err()); // Missing possible absence.
+  assert!(ctx.check_result_declaration(&contract).is_err());
   contract.columns[0].outcomes.push(SecurityResultOutcome::Absent{id:"absent".into()});
   ctx.check_result_declaration(&contract)?;
   let bytes=serde_json::to_string(&contract).unwrap();let hash=sha256(bytes.as_bytes());
@@ -1440,7 +1425,6 @@ fn obligation_graph_refuses_missing_cycles_ambiguity_and_exhaustion_without_emis
   }
   let mut dense:Vec<_>=(0..257).map(|i|{let mut x=item.clone();x.id=format!("d{i}");x.prerequisites=(0..i).map(|p|format!("d{p}")).collect();x}).collect();
   dense.pop();ctx.check_obligation_shape(&dense)?;let mut over=item.clone();over.id="d256".into();over.prerequisites=(0..256).map(|i|format!("d{i}")).collect();over.prerequisites.truncate(128);dense.push(over);ctx.check_obligation_shape(&dense)?;dense.last_mut().unwrap().prerequisites.push("d128".into());assert!(ctx.check_obligation_shape(&dense).is_err());
-  // Independent transitive-closure oracle, exhaustive three-node directed graphs.
   let mut acyclic=0;
   for bits in 0..512u16{
    let mut reach=[[false;3];3];
@@ -1472,7 +1456,6 @@ fn actual_owner_event_coverage_refuses_each_omission_extra_and_source_context_re
   let mut second=item.clone();second.id="second-mechanism".into();ctx.check_semantic_source_coverage(&[item.clone(),second])?;
   retained=Some(item);Ok(SecurityRegistry::default())
  });refused(serde_json::from_str(&raw).unwrap(),"WFT-SECURITY-BACKEND-REQUIRED");assert!(retained.is_some());
- // Replay against independent changes in source SQL, binding bytes or profile bytes.
  for mutation in 0..3{
   let mut changed=req.clone();match mutation{
    0=>changed["sql"]=json!(format!("{} ",req["sql"].as_str().unwrap())),
@@ -1551,7 +1534,6 @@ fn combined_candidate_checks_borrow_original_registration_without_backend_dispat
 
   for sql in ["SELECT $1","SELECT $0","SELECT $01","SELECT $1abc","SELECT $1é"] {
    let mut bad=candidate.clone();bad.lowering.execution.sql=sql.into();
-   // Generic declaration shape cannot establish native ordinal coverage.
    registry.check_candidate_declaration(ctx,&bad,true)?;
    assert!(pg.check_postgresql_candidate_declaration(ctx,&bad,true).is_err(),"{sql}");
   }
@@ -1590,9 +1572,7 @@ fn combined_candidate_checks_borrow_original_registration_without_backend_dispat
    }
    let mut other=SecurityRegistry::default();other.register(RegistrationFixture(bad.to_string()))?;assert!(other.check_candidate_declaration(ctx,&candidate,true).is_err(),"registration mutation {mutation}");
   }
-  // The identical candidate cannot borrow an unrelated registry declaration.
   let mut foreign=manifest.clone();foreign["backendVersion"]=json!("different");let mut other=SecurityRegistry::default();other.register(RegistrationFixture(foreign.to_string()))?;assert!(other.check_candidate_declaration(ctx,&candidate,true).is_err());
-  // Matching Supported metadata remains declaration correspondence, never authority.
   let mut supported=manifest.clone();supported["capabilities"][0]["status"]=json!("supported");supported["evidence"]=json!(["declared-fixture-only"]);supported["capabilities"][0]["evidence"]=json!(["declared-fixture-only"]);let mut other=SecurityRegistry::default();other.register(RegistrationFixture(supported.to_string()))?;other.check_candidate_declaration(ctx,&candidate,false)?;
   Ok(registry)
  });refused(serde_json::from_str(&raw).unwrap(),"WFT-SECURITY-LOWERING-UNSUPPORTED");

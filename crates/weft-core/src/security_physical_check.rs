@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded physical declaration shape only; not SQL meaning or execution admission.
 use std::collections::BTreeSet;
 use crate::{error::{Diagnostic,Result},security_backend::SecurityBackendContext,security_lowering::{SecurityPhysicalPlan,SecurityOperation},security_result_check::Budget};
 fn fail()->Diagnostic{Diagnostic::new("WFT-SECURITY-PHYSICAL","capability","Physical security declaration shape refused")}
@@ -30,7 +29,6 @@ fn operation_shape(operation:&SecurityOperation,budget:&mut Budget)->Result<()> 
  Ok(())
 }
 
-/// Reuse exact ordinary compiler value semantics; capability/source binding is separate.
 pub(crate) fn check_domains(ctx:&SecurityBackendContext<'_>,plan:&SecurityPhysicalPlan)->Result<()> {
  check(ctx,plan)?;
  for operation in plan.installation.iter().chain(std::iter::once(&plan.execution)) {
@@ -52,8 +50,6 @@ pub(crate) fn check_domains(ctx:&SecurityBackendContext<'_>,plan:&SecurityPhysic
  Ok(())
 }
 
-/// Exact per-occurrence execution slots for the explicitly parameterized query profile.
-/// Installation values and SQL placeholder semantics remain separate obligations.
 pub(crate) fn check_query_slots(ctx:&SecurityBackendContext<'_>,plan:&SecurityPhysicalPlan)->Result<()> {
  check_domains(ctx,plan)?;
  use crate::application_ir::{Predicate,Value};
@@ -81,7 +77,6 @@ pub(crate) fn check_query_slots(ctx:&SecurityBackendContext<'_>,plan:&SecurityPh
  Ok(())
 }
 
-/// PostgreSQL ordinal placeholder coverage only, not statement/query semantics.
 pub(crate) fn check_postgres_placeholders(ctx:&SecurityBackendContext<'_>,plan:&SecurityPhysicalPlan)->Result<()> {
  check_query_slots(ctx,plan)?;
  use sqlparser::{dialect::PostgreSqlDialect,tokenizer::{Tokenizer,Token}};
@@ -91,26 +86,17 @@ pub(crate) fn check_postgres_placeholders(ctx:&SecurityBackendContext<'_>,plan:&
  for (index,located) in tokens.iter().enumerate() {
   let token=&located.token;
   if matches!(token,Token::Whitespace(_)){continue;}
-  // sqlparser0.63 does not retain PostgreSQL escape mode across continued
-  // string fragments. Refuse that form before any apparent ordinal can count.
   if escaped_string&&matches!(token,Token::SingleQuotedString(_)){return Err(fail());}
   escaped_string=matches!(token,Token::EscapedStringLiteral(_));
   match token {
-   // PostgreSQL ends an operator before either comment opener; the pinned
-   // tokenizer can absorb the opener and expose comment text as placeholders.
    Token::CustomBinaryOperator(op) if op.contains("--")||op.contains("/*")=>return Err(fail()),
-   // The selected component retains ASCII dollar tags only. Numeric-leading
-   // tags are not native dollar-quote delimiters, despite tokenizer acceptance.
    Token::DollarQuotedString(s) if s.tag.as_ref().is_some_and(|tag|{
     !tag.as_bytes().first().is_some_and(|c|c.is_ascii_alphabetic()||*c==b'_')||!tag.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'_')
    })=>return Err(fail()),
-   // UESCAPE-aware Unicode decoding is not implemented by the pinned tokenizer.
    Token::UnicodeStringLiteral(_)=>return Err(fail()),
    _=>{}
   }
   if let Token::Placeholder(name)=token {
-   // PostgreSQL treats any identifier-start byte (including non-ASCII) after
-   // an ordinal as parameter junk; sqlparser can split it into a separate word.
    if tokens.get(index+1).is_some_and(|next|located.span.end==next.span.start&&matches!(&next.token,Token::Word(w) if w.quote_style.is_none())){return Err(fail());}
    let digits=name.strip_prefix('$').ok_or_else(fail)?;
    let position=digits.parse::<usize>().map_err(|_|fail())?;
@@ -123,7 +109,6 @@ pub(crate) fn check_postgres_placeholders(ctx:&SecurityBackendContext<'_>,plan:&
 }
 
 
-/// Framed exact source correspondence, not issuer authentication or authority.
 pub(crate) fn context_fingerprint(ctx:&SecurityBackendContext<'_>)->String {
  use sha2::{Digest,Sha256};
  fn feed(h:&mut Sha256,bytes:&[u8]){h.update((bytes.len() as u64).to_be_bytes());h.update(bytes);}
@@ -140,7 +125,6 @@ pub(crate) fn context_fingerprint(ctx:&SecurityBackendContext<'_>)->String {
  format!("{:x}",h.finalize())
 }
 
-/// Declaration graph only. Source coverage, evidence and authority are separate.
 pub(crate) fn check_obligations(ctx:&SecurityBackendContext<'_>,items:&[crate::security_lowering::SecurityAdmissionObligation])->Result<()> {
  use std::collections::{BTreeMap,VecDeque};
  let refused=||Diagnostic::new("WFT-SECURITY-OBLIGATIONS","capability","Security obligation declaration graph refused");
@@ -172,7 +156,6 @@ pub(crate) fn check_obligations(ctx:&SecurityBackendContext<'_>,items:&[crate::s
  if settled!=items.len(){return Err(refused());}Ok(())
 }
 
-/// Exact context-bound event-source coverage only; no profile or evidence admission.
 pub(crate) fn check_source_coverage(ctx:&SecurityBackendContext<'_>,items:&[crate::security_lowering::SecurityAdmissionObligation])->Result<()> {
  check_obligations(ctx,items)?;
  let refused=||Diagnostic::new("WFT-SECURITY-SOURCE-COVERAGE","capability","Security semantic source coverage refused");

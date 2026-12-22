@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original source-bound mapping preparation, never native compilation or permission.
 use crate::{application_ir::ReadProfile, application_resolve::Parameters,
     error::{Diagnostic, Result}, json::checked_json, model::{Catalog, ModuleInput},
     security_ir::SecurityLogicalPlan, security_query_profile::SecurityQueryProfile,
@@ -30,9 +29,6 @@ struct Request {
 fn fail() -> Diagnostic {
     Diagnostic::new("WFT-SECURITY-MAPPING-TRANSPORT", "input", "Security mapping transport refused")
 }
-// The resolver owns substitution and retains a parameter value at every actual
-// AST occurrence. Bound that selected payload before it can be replicated.
-// Conservative JSON control-character charges avoid allocating escaped copies.
 pub(crate) fn parameter_payload_budget(sql:&str,parameters:&Parameters,limit:usize)->Result<()> {
     parameter_payload_budget_selected(sql,parameters,limit,false)
 }
@@ -41,7 +37,7 @@ pub(crate) fn parameter_payload_budget_selected(sql:&str,parameters:&Parameters,
     let (syntax,_)=if extended{crate::application_syntax::parse_lineage_candidate(sql)?}else{crate::application_syntax::parse_security(sql)?};
     let mut sizes=std::collections::BTreeMap::new();
     for (name,parameter) in parameters {
-        let mut size=2usize; // JSON string quotes.
+        let mut size=2usize;
         for byte in parameter.value.bytes() {
             let charge=if byte<32 {6} else if byte==b'"'||byte==b'\\' {2} else {1};
             size=size.checked_add(charge).ok_or_else(fail)?;
@@ -85,18 +81,12 @@ fn prepare(raw: &str) -> Result<Value> {
         &request.backend_id, &request.backend_version, &request.target_profile)?;
     let handoff = profiled.mapping_handoff_json(&plan, &catalog, &request.binding_json,
         &request.backend_id, &request.backend_version, &request.target_profile)?;
-    // Parse owner-generated JSON only; the transport does not accept caller IR,
-    // scan annotations, action overrides, manifests or execution receipts.
     Ok(json!({"interfaceVersion":"weft-security-mapping/0.1.0", "status":"prepared",
         "securityReady":false, "handoff":serde_json::from_str::<Value>(&handoff).map_err(|_| fail())?}))
 }
-/// Pure original-source-bound cell/declaration inspection. This does not admit
-/// backend registration, physical plans, source cuts, selection or release.
 pub fn inspect_security_mapping_result_cells(raw:&str,contract:&crate::security_lowering::SecurityResultContract,contract_json:&str,contract_sha256:&str,batch_json:&str)->Result<()> {
     inspect_result(raw,contract,contract_json,contract_sha256,batch_json,None)
 }
-/// Conditional original-owner selection from declared facts, without native
-/// provenance, population authentication or protected release authority.
 pub fn inspect_security_mapping_result_facts(raw:&str,contract:&crate::security_lowering::SecurityResultContract,contract_json:&str,contract_sha256:&str,batch_json:&str,cut_json:&str,rows_json:&str)->Result<()> {
     inspect_result(raw,contract,contract_json,contract_sha256,batch_json,Some((cut_json,rows_json)))
 }
@@ -115,9 +105,6 @@ fn inspect_result(raw:&str,contract:&crate::security_lowering::SecurityResultCon
         None=>context.check_result_cells(contract,contract_json,contract_sha256,batch_json)
     }
 }
-/// Original source/query context for a pure trusted candidate preparation.
-/// The callback cannot return references to temporary owner objects. Successful
-/// preparation supplies no native source/caller/issuer or release authority.
 pub fn with_security_mapping_context<T>(raw:&str,callback:impl for<'a> FnOnce(&crate::security_backend::SecurityBackendContext<'a>)->Result<T>)->Result<T> {
     let request=read_request(raw)?;
     let catalog=Catalog::prepare_security(request.modules)?;
@@ -131,7 +118,6 @@ pub fn with_security_mapping_context<T>(raw:&str,callback:impl for<'a> FnOnce(&c
     callback(&context).map_err(|d|crate::security_backend::callback_error(d,request.sql.len()))
 }
 
-/// Separate original authored relationship context. Source admission is not native execution authority.
 pub fn with_security_relationship_context<T>(raw:&str,callback:impl for<'a> FnOnce(&crate::security_backend::SecurityBackendContext<'a>)->Result<T>)->Result<T> {
     let request=read_request(raw)?;
     let catalog=Catalog::prepare_security(request.modules)?;
@@ -145,8 +131,6 @@ pub fn with_security_relationship_context<T>(raw:&str,callback:impl for<'a> FnOn
     callback(&context).map_err(|d|crate::security_backend::callback_error(d,request.sql.len()))
 }
 
-/// Pure original-ontology subject Record/Key/source selection correspondence.
-/// No native principal binding, key existence, issuer or release authority.
 pub fn inspect_security_mapping_subject_key(raw:&str,selection_json:&str)->Result<()> {
     let refused=||crate::error::Diagnostic::new("WFT-SECURITY-SUBJECT-KEY","model","Original ontology subject key selection refused");
     let selection=crate::json::checked_json_bounded(selection_json,16_384,8,64).map_err(|_|refused())?;
@@ -167,8 +151,6 @@ pub fn inspect_security_mapping_subject_key(raw:&str,selection_json:&str)->Resul
     if selection["sourceSha256"]!=pin.sha256||selection["identity"]["module"]!=subject.module_id||selection["identity"]["element"]!=subject.element_id||selection["identity"]["key"]!=binding.source["keyId"]{return Err(refused());}
     Ok(())
 }
-/// Preserve the separate API and fail-closed ordinary security compile boundary.
-/// Pure source correspondence response; never a protected execution credential.
 pub fn inspect_security_mapping_subject_key_json(raw: &str, selection_json: &str) -> String {
     match inspect_security_mapping_subject_key(raw, selection_json) {
         Ok(()) => json!({"interfaceVersion":"weft-security-subject-selection/0.1.0",
@@ -178,8 +160,6 @@ pub fn inspect_security_mapping_subject_key_json(raw: &str, selection_json: &str
     }
 }
 
-/// Input strings retain original sources; successful output is a mapping input,
-/// not authenticated issuance, native SQL or a credential.
 pub fn prepare_security_mapping_json(raw: &str) -> String {
     let result = prepare(raw).and_then(|value| {
         let response=value.to_string();
@@ -335,11 +315,9 @@ mod tests {
     #[test]
     fn parameter_payload_counts_owner_ast_occurrences_before_substitution() {
         let parameters:Parameters=serde_json::from_value(json!({"P":{"family":"string","value":"é\n\\"}})).unwrap();
-        // Quotes2 + UTF8é2 + conservative newline6 + escaped slash2 =12.
         let sql="SELECT r.resourceId FROM Resource r WHERE r.resourceId=:p AND r.resourceId=:p";
         assert!(parameter_payload_budget(sql,&parameters,24).is_ok());
         assert_eq!(parameter_payload_budget(sql,&parameters,23).unwrap_err().code,"WFT-SECURITY-MAPPING-PARAMETER-LIMIT");
-        // Literal spelling does not manufacture a parameter occurrence.
         assert!(parameter_payload_budget("SELECT r.resourceId FROM Resource r WHERE r.resourceId=':p'",&parameters,0).is_ok());
         let joined="SELECT r.resourceId FROM Resource r JOIN Resource s ON r.resourceId=:p WHERE s.resourceId=:p";
         assert_eq!(parameter_payload_budget(joined,&parameters,23).unwrap_err().code,"WFT-SECURITY-MAPPING-PARAMETER-LIMIT");
@@ -356,7 +334,6 @@ mod tests {
     }
 }
 
-/// Separate versioned AST requirement report, never a stored-property or native permit.
 pub fn prepare_security_query_properties(raw:&str)->Result<String>{
  with_security_mapping_context(raw,|ctx|crate::security_query_properties::derive(ctx).map(|p|p.json().to_owned()))
 }
