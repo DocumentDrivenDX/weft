@@ -1,7 +1,3 @@
-"""Native parity test. Build weft-ffi, then run with Truss's native/local
-environment, passing the Truss checkout, libweft_ffi shared library and
-optionally the key reuse mode (default allow).
-"""
 import base64
 import ctypes
 import difflib
@@ -187,13 +183,11 @@ def snapshot(db, dsn):
         return subprocess.check_output([bin_dir / program, option, '--restrict-key=parity',
                                         '--dbname', dsn], text=True)
     result = {'schema': dump('pg_dump', '--schema-only'), 'roles': dump('pg_dumpall', '--roles-only')}
-    # Even a rolled-back CREATE ROLE consumes an OID. Compare role identities.
     roles = dict(db.execute("SELECT oid::text,rolname FROM pg_roles"))
     for (name,) in db.execute("SELECT tablename FROM pg_tables WHERE schemaname='truss'"):
         rows = db.execute(f'SELECT to_jsonb(t) FROM ONLY truss."{name}" t').fetchall()
         for (row,) in rows:
             if name == 'runtime_initialization_custody':
-                # Independently verified against this database above.
                 continue
             if name == 'catalog_acceptance_report':
                 raw = bytes.fromhex(row.pop('report_bytes')[2:])

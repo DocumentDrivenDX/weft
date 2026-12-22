@@ -41,7 +41,6 @@ async function run(tx, operation, input) {
   return ok(JSON.parse(wasm.check_truss_copy_json(json(program), json({statements}))));
 }
 
-// The page receives batches and a final message only after Changes succeeds.
 async function sync(parts, position, {full = false, started, last} = {}) {
   return db.transaction(async tx => {
     const held = await run(tx, 'position');
