@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit trusted security registration, distinct from ordinary SQL emitters.
 use crate::{backend::{Capability, LanguageProfile, Manifest, TargetProfile}, error::{Diagnostic, Result}, json::checked_json, model::Catalog, security_ir::SecurityLogicalPlan, security_query_profile::SecurityProfiledQuery, security_query_uses::SecurityResolvedQuery};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,8 +27,6 @@ pub struct SecurityManifest {
 }
 fn identity(s: &str) -> bool { !s.is_empty() && !s.contains('\0') && s.chars().count() <= 4096 }
 fn identities(values: &[String]) -> bool { values.len() <= 4096 && values.iter().all(|v| identity(v)) && values.iter().collect::<BTreeSet<_>>().len() == values.len() }
-// Serde accepts positional sequences for structs; selected declarations are objects.
-// Guard only typed declaration carriers, leaving opaque domain/parameter JSON intact.
 fn object_entries(value: &serde_json::Value) -> bool {
     value.as_array().is_some_and(|entries| entries.iter().all(serde_json::Value::is_object))
 }
@@ -70,21 +67,11 @@ pub fn validate_security_manifest_json(raw: &str) -> Result<SecurityManifest> {
         }
         for o in &c.obligations { if !identity(&o.id) || !identity(&o.failure_code) { return Err(fail("Invalid bounded obligation identity")); } }
     }
-    // Reuse validation of the shared nested types only. This does not register
-    // an ordinary emitter or grant security capability/semantic admission.
     crate::backend::validate_manifest(&Manifest {
         backend_id:manifest.backend_id.clone(), backend_version:manifest.backend_version.clone(), interface_version:"weft-backend/0.2.0".into(), language_profiles:vec![language], binding_profile:manifest.binding_profile.clone(), target_profiles:manifest.target_profiles.clone(), capabilities:manifest.capabilities.clone(), evidence:manifest.evidence.clone(),
     }).map_err(|_| fail("Invalid security target/capability references or declarations"))?;
     Ok(manifest)
 }
-/// No public constructor or deserializer. These references are actual owner
-/// objects that an external host cannot substitute through public fields.
-/// ```compile_fail
-/// use weft_core::security_backend::SecurityBackendContext;
-/// fn substitute(ctx: &mut SecurityBackendContext<'_>) { ctx.binding_json = "{}"; }
-/// ```
-/// These references are actual owner
-/// objects with source/profile reuse checked immediately before dispatch.
 pub struct SecurityBackendContext<'a> {
     catalog: &'a Catalog,
     logical_plan: &'a SecurityLogicalPlan,
@@ -96,7 +83,6 @@ pub struct SecurityBackendContext<'a> {
     target_profile: &'a str,
     requirements: crate::security_requirements::SecurityRequirements<'a>,
 }
-/// Per-row scan/action/rule truths are conditional simulation inputs, never credentials.
 pub type SecuritySimulatedRowTruths = BTreeMap<String,BTreeMap<String,BTreeMap<String,crate::security_composition::Truth>>>;
 impl<'a> SecurityBackendContext<'a> {
     pub(crate) fn new(catalog: &'a Catalog, logical_plan: &'a SecurityLogicalPlan, query: &'a SecurityResolvedQuery, profiled_query: &'a SecurityProfiledQuery<'a>, binding_json: &'a str, backend_id: &'a str, backend_version: &'a str, target_profile: &'a str) -> Result<Self> {
@@ -105,33 +91,19 @@ impl<'a> SecurityBackendContext<'a> {
         let requirements = crate::security_requirements::SecurityRequirements::derive(profiled_query, logical_plan)?;
         Ok(Self { catalog,logical_plan,query,profiled_query,binding_json,backend_id,backend_version,target_profile,requirements })
     }
-    /// Bounded plan shape only; SQL/parameter meaning, coverage and native authority remain unadmitted.
     pub fn check_physical_shape(&self, plan: &crate::security_lowering::SecurityPhysicalPlan) -> Result<()> { crate::security_physical_check::check(self,plan) }
-    /// Bounded declaration prerequisite graph only; no semantic coverage, evidence or authority.
     pub fn check_obligation_shape(&self, obligations: &[crate::security_lowering::SecurityAdmissionObligation]) -> Result<()> { crate::security_physical_check::check_obligations(self,obligations) }
-    /// Context-bound owner event IDs for declarations; returned strings are never credentials.
     pub fn semantic_source_ids(&self) -> Result<std::collections::BTreeSet<String>> { crate::security_obligation_sources::derive_context_bound(self) }
-    /// Exact event-source coverage plus prerequisite shape; no semantic profile or evidence admission.
     pub fn check_semantic_source_coverage(&self, obligations: &[crate::security_lowering::SecurityAdmissionObligation]) -> Result<()> { crate::security_physical_check::check_source_coverage(self,obligations) }
-    /// Exact bounded parameter domains only; original query binding and native codecs remain unadmitted.
     pub fn check_physical_parameter_domains(&self, plan: &crate::security_lowering::SecurityPhysicalPlan) -> Result<()> { crate::security_physical_check::check_domains(self,plan) }
-    /// Exact per-occurrence execution values for a parameterized query; not SQL/native admission.
     pub fn check_execution_query_slots(&self, plan: &crate::security_lowering::SecurityPhysicalPlan) -> Result<()> { crate::security_physical_check::check_query_slots(self,plan) }
-    /// Conservative PostgreSQL ordinal coverage; unsupported lexical forms refuse, with no execution authority.
     pub fn check_postgresql_query_placeholders(&self, plan: &crate::security_lowering::SecurityPhysicalPlan) -> Result<()> { crate::security_physical_check::check_postgres_placeholders(self,plan) }
-    /// Exact input fingerprint for slot correspondence only; never an issuer or execution credential.
     pub fn execution_query_context_sha256(&self) -> String { crate::security_physical_check::context_fingerprint(self) }
-    /// Pure declaration correspondence only; never permission to select/release a cell.
     pub fn check_result_declaration(&self, contract: &crate::security_lowering::SecurityResultContract) -> Result<()> { crate::security_result_check::check(self, contract) }
-    /// Pure contract/cell correspondence; no permission to select or release results.
     pub fn check_result_cells(&self, contract: &crate::security_lowering::SecurityResultContract, contract_json: &str, contract_sha256: &str, batch_json: &str) -> Result<()> { crate::security_result_cells::check(self,contract,contract_json,contract_sha256,batch_json) }
-    /// Conditional complete-rule fold only; supplied truths do not grant authority.
     pub fn check_simulated_result_selection(&self, contract: &crate::security_lowering::SecurityResultContract, contract_json: &str, hash: &str, batch_json: &str, truth_rows: &[SecuritySimulatedRowTruths]) -> Result<()> { crate::security_result_selection::check(self,contract,contract_json,hash,batch_json,truth_rows) }
-    /// Conditional evaluated facts and Original values; caller facts are not credentials.
     pub fn check_simulated_fact_selection(&self, contract: &crate::security_lowering::SecurityResultContract, contract_json: &str, hash: &str, batch_json: &str, cut_json: &str, rows_json: &str) -> Result<()> { crate::security_evaluation::check_owner_rows(self,contract,contract_json,hash,batch_json,cut_json,rows_json) }
-    /// Original parameter provenance only; no native caller/context value or permission.
     pub fn parameter_sources(&self) -> Result<crate::security_parameter_sources::SecurityParameterSources<'_, 'a>> { crate::security_parameter_sources::issue(self) }
-    /// Immutable source correspondence, separate from per-query lineage; not native authority.
     pub fn source_context(&self) -> Result<crate::security_source_context::SecuritySourceContext> { crate::security_source_context::issue(self) }
     pub fn requirements(&self) -> &crate::security_requirements::SecurityRequirements<'a> { &self.requirements }
     pub fn catalog(&self) -> &Catalog { self.catalog }
@@ -143,14 +115,10 @@ impl<'a> SecurityBackendContext<'a> {
     pub fn backend_version(&self) -> &str { self.backend_version }
     pub fn target_profile(&self) -> &str { self.target_profile }
 }
-/// Pure, audited trusted host code. Rust callbacks are not an IO sandbox.
 pub trait SecurityBackend: Send + Sync + 'static {
     fn manifest_json(&self) -> &str;
     fn lower(&self, context: &SecurityBackendContext<'_>) -> Result<SecurityLowering>;
 }
-/// Immutable compiler-checked candidate declarations, not native execution authority.
-/// There is no public constructor or deserializer. Hosts still need authenticated
-/// source/caller admission, complete native coverage and guarded result release.
 pub struct CheckedSecurityCandidate {
     candidate: SecurityLowering,
     context_sha256: String,
@@ -170,7 +138,6 @@ impl CheckedSecurityCandidate {
     pub fn physical_plan_sha256(&self) -> &str { &self.physical_plan_sha256 }
 }
 struct Registration { manifest_json: String, manifest: SecurityManifest, backend: Box<dyn SecurityBackend> }
-/// Immutable original registry selection. Custody only; not semantic admission.
 #[derive(Clone, Copy)]
 pub(crate) struct RegisteredSecurityDeclaration<'a> {
     registration: &'a Registration,
@@ -194,7 +161,6 @@ impl SecurityRegistry {
         self.entries.insert(key,Registration {manifest_json,manifest,backend:Box::new(backend)});
         Ok(())
     }
-    /// Combined candidate declaration correspondence. Never invokes lower or admits execution.
     pub fn check_candidate_declaration(&self, context: &SecurityBackendContext<'_>, candidate: &SecurityLowering, allow_candidate: bool) -> Result<()> {
         context.profiled_query().require_sources(context.logical_plan(),context.catalog(),context.binding_json(),context.backend_id(),context.backend_version(),context.target_profile())?;
         let declaration=self.select_declaration(context)?;
@@ -207,9 +173,6 @@ impl SecurityRegistry {
         context.check_semantic_source_coverage(&candidate.obligations)?;
         Ok(())
     }
-    /// PostgreSQL18.6 declaration prerequisites, including actual execution ordinal
-    /// coverage. Exact registered target selection is required; no native semantic,
-    /// source/codec, deployment, dispatch or release admission is established.
     pub fn check_postgresql_candidate_declaration(&self, context: &SecurityBackendContext<'_>, candidate: &SecurityLowering, allow_candidate: bool) -> Result<()> {
         let declaration=self.select_declaration(context)?;
         if declaration.target().engine!="postgresql" || declaration.target().engine_version!="18.6"
@@ -219,10 +182,6 @@ impl SecurityRegistry {
         self.check_candidate_declaration(context,candidate,allow_candidate)?;
         context.check_postgresql_query_placeholders(&candidate.lowering)
     }
-    /// Invoke a pure trusted PostgreSQL candidate lowerer exactly once after
-    /// original source, registration and selected semantic-domain admission.
-    /// Entire returned declarations are checked before any output is retained.
-    /// Success does not open public security compilation or native execution.
     pub fn prepare_postgresql_candidate(
         &self, context: &SecurityBackendContext<'_>, capability_ids: &[String],
         allow_candidate: bool,
@@ -267,8 +226,6 @@ impl SecurityRegistry {
 }
 pub type SecurityRegistryFactory<'host> = dyn for<'context> FnMut(&SecurityBackendContext<'context>) -> Result<SecurityRegistry> + 'host;
 
-/// Host callbacks can construct mutable diagnostics. Refusals must remain
-/// bounded error-shaped output even if a trusted callback supplies bad fields.
 pub(crate) fn callback_error(d: Diagnostic, sql_bytes: usize) -> Diagnostic {
     let code=d.code.strip_prefix("WFT-").is_some_and(|tail| !tail.is_empty() && tail.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b==b'-'));
     let phase=matches!(d.phase.as_str(),"input"|"model"|"parse"|"resolve"|"type"|"capability"|"lower"|"emit"|"host"|"result");

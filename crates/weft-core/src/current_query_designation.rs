@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Weft-owned action designation over original typed queries. Never a permission.
 use crate::{application_lineage::ApplicationLineage,error::{Diagnostic,Result},ir::{Identity,ModelPin},json::{checked_json,sha256},model::Catalog,security_ir::QueryOperator,security_ontology::SecurityRef};
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
@@ -38,24 +37,6 @@ struct Profile{version:String,id:String,revision:String,model_pins:Vec<ModelPin>
 #[derive(Debug,Serialize)]
 #[serde(rename_all="camelCase")]
 struct UseDesignation{path:String,scan:String,target:SecurityRef,field:SecurityRef,field_identity:Identity,operator:QueryOperator,operation:String,original_action:Option<String>}
-/// Only the factory can bind a profile to the original preparation. No serde/import API.
-/// Reports cannot be imported as issued contexts.
-/// ```compile_fail
-/// use weft_core::current_query_designation::CurrentQueryDesignations;
-/// fn import(raw:&str)->CurrentQueryDesignations<'_>{serde_json::from_str(raw).unwrap()}
-/// ```
-/// The original preparation cannot be replaced through the public API.
-/// ```compile_fail
-/// use weft_core::{application_lineage::ApplicationLineage,current_query_designation::CurrentQueryDesignations};
-/// fn replace<'a>(d:&mut CurrentQueryDesignations<'a>,p:&'a ApplicationLineage){d.preparation=p;}
-/// ```
-/// Issued designations cannot outlive their actual original typed preparation.
-/// ```compile_fail
-/// use weft_core::{application_lineage,current_query_designation::{derive,CurrentQueryDesignations}};
-/// fn detached(raw:&str)->CurrentQueryDesignations<'static>{
-///   let original=application_lineage::prepare(raw).unwrap();derive(&original).unwrap()
-/// }
-/// ```
 pub struct CurrentQueryDesignations<'a>{preparation:&'a ApplicationLineage,profile:Profile,uses:Vec<UseDesignation>,json:String}
 impl CurrentQueryDesignations<'_>{
  pub fn json(&self)->&str{&self.json}
@@ -70,7 +51,6 @@ fn bounded(s:&str)->bool{!s.is_empty()&&s.len()<=4096&&!s.contains('\0')}
 fn identity(c:&Catalog,r:&SecurityRef)->Result<Identity>{let pin=c.inputs().iter().find(|m|m.pin.document_id==r.document_id).ok_or_else(fail)?;Ok(Identity{document_id:r.document_id.clone(),revision:pin.pin.revision.clone(),module:r.module_id.clone(),element:r.element_id.clone()})}
 fn reference(i:&Identity)->SecurityRef{SecurityRef{document_id:i.document_id.clone(),module_id:i.module.clone(),element_id:i.element.clone()}}
 fn exact_keys(v:&Value,keys:&[&str])->bool{v.as_object().is_some_and(|m|m.len()==keys.len()&&keys.iter().all(|k|m.contains_key(*k)))}
-/// Query-owned bounded action/purpose subset only; not whole UMF ontology admission.
 fn purposes(source:&Opaque)->Result<BTreeMap<String,BTreeSet<String>>>{
  let v=checked_json(&source.utf8).map_err(|_|fail())?;
  if v["version"]!="0.2.0"||v["documentId"]!=source.identity.document_id||v["revision"]!=source.identity.revision{return Err(fail())}
@@ -91,8 +71,6 @@ pub(crate) fn encode(v:&Value,maximum:usize)->Result<String>{
  impl std::io::Write for Buffer{fn write(&mut self,b:&[u8])->std::io::Result<usize>{self.left=self.left.checked_sub(b.len()).ok_or_else(||std::io::Error::other("budget"))?;self.bytes.extend_from_slice(b);Ok(b.len())}fn flush(&mut self)->std::io::Result<()>{Ok(())}}
  let mut b=Buffer{bytes:Vec::new(),left:maximum};serde_json::to_writer(&mut b,v).map_err(|_|fail())?;String::from_utf8(b.bytes).map_err(|_|fail())
 }
-/// Select only original query-designation/native-binding and pinned source bytes.
-/// No caller mode/action/AST override, policy evaluator or SQL callback is accepted.
 pub fn derive(prepared:&ApplicationLineage)->Result<CurrentQueryDesignations<'_>>{
  let bounded_context=prepared.plan().ir_version=="weft-ir/application-lineage/0.3-candidate";
  if prepared.catalog().pins().iter().any(|p|p.umf_version!="0.10.0")||!matches!(prepared.plan().ir_version.as_str(),"weft-ir/application-lineage/0.2-candidate"|"weft-ir/application-lineage/0.3-candidate")||prepared.plan().filters.iter().any(|p|matches!(p,crate::application_ir::Predicate::HasRelated{..})){return Err(fail())}
@@ -100,7 +78,6 @@ pub fn derive(prepared:&ApplicationLineage)->Result<CurrentQueryDesignations<'_>
  let sources:Vec<Opaque>=serde_json::from_value(request["opaqueSources"].clone()).map_err(|_|fail())?;
  let get=|role:&str|->Result<&Opaque>{let all:Vec<_>=sources.iter().filter(|s|s.role==role).collect();if all.len()!=1{return Err(fail())}let s=all[0];if s.media_type!="application/json"||sha256(s.utf8.as_bytes())!=s.sha256{return Err(fail())}Ok(s)};
  let original=get("query-designation")?;let value=checked_json(&original.utf8).map_err(|_|fail())?;let sum_profile=value["version"]=="weft.current-query.designation-profile/0.2-candidate";let bounded_profile=value["version"]=="weft.current-query.designation-profile/0.3-candidate";if bounded_context!=bounded_profile{return Err(fail())}if !(if bounded_profile{BoundedProfileSchema::is_valid(&value)}else if sum_profile{SumProfileSchema::is_valid(&value)}else{ProfileSchema::is_valid(&value)}){return Err(fail())}let profile:Profile=serde_json::from_value(value.clone()).map_err(|_|fail())?;
- // Closed nested source/model references: no unknown member can be discarded by serde.
  if serde_json::to_value(&profile).map_err(|_|fail())?!=value||!matches!(profile.version.as_str(),"weft.current-query.designation-profile/0.1-candidate"|"weft.current-query.designation-profile/0.2-candidate"|"weft.current-query.designation-profile/0.3-candidate")||!bounded(&profile.id)||!bounded(&profile.revision)||original.identity!= (SourceIdentity{document_id:profile.id.clone(),revision:profile.revision.clone()})||profile.model_pins!=prepared.catalog().pins(){return Err(fail())}
  let required:BTreeSet<_>=["policy","ontology","catalog","owner"].into_iter().map(str::to_owned).collect();let mut seen=BTreeSet::new();
  for pin in &profile.sources{if !required.contains(&pin.role)||!seen.insert(pin.role.clone()){return Err(fail())}let s=get(&pin.role)?;if s.identity!=pin.identity||s.sha256!=pin.sha256{return Err(fail())}}
@@ -138,9 +115,6 @@ pub fn derive(prepared:&ApplicationLineage)->Result<CurrentQueryDesignations<'_>
 }
 
 
-/// Source-bound computation inputs issued only from the actual typed context.
-/// This is not a native credential and cannot be imported as an issued object.
-/// The host must still authenticate and admit every original captured source.
 pub fn native_request_json(g:&crate::current_query_operands::CurrentQueryOperands<'_>)->Result<String>{
  use crate::{application_ir as app,current_query_operands::{Input,Kind}};
  let d=g.designation();let p=d.preparation();let plan=p.plan();

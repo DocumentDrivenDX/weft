@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Private semantic declaration matching. No binding, native or dispatch admission.
 use crate::{backend::Status,error::{Diagnostic,Result},security_backend::{SecurityBackendContext,SecurityManifest},security_ir::{Expression,Term},security_ontology::SecurityRef};
 use serde_json::Value;
 use std::collections::{BTreeMap,BTreeSet};
@@ -61,11 +60,9 @@ impl<'a> OwnerIndex<'a>{
  }
  fn includes(&self,d:&Domain,r:&SecurityRef,b:&mut Budget)->Result<bool>{for t in &d.targets{b.step()?;if &t.reference==r&&self.revisions.get(&r.document_id)==Some(&t.revision){return Ok(true);}}Ok(false)}
 }
-/// Each scope requires a complete capability, never a union of fragments.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum CoverageScope { ScanAction { scan: String, action: String }, Application }
 type Assignments = BTreeMap<CoverageScope, BTreeSet<String>>;
-/// Actual immutable registration and context custody; no public constructor.
 #[allow(dead_code)]
 pub(crate) struct OwnerCoverage<'m, 'c, 's> {
  declaration: crate::security_backend::RegisteredSecurityDeclaration<'m>,
@@ -94,7 +91,6 @@ fn retain(assignments:&mut Assignments,scope:CoverageScope,candidates:BTreeSet<S
  *edges=edges.checked_add(candidates.len()).ok_or_else(fail)?;
  if *edges>4096||assignments.insert(scope,candidates).is_some(){return Err(fail());}Ok(())
 }
-/// Only correspondence with actual owner objects; no dispatch or native admission.
 #[allow(dead_code)]
 pub(crate) fn check_selected(ctx:&SecurityBackendContext<'_>,m:&SecurityManifest,ids:&[String],allow:bool)->Result<()>{check_with_budget(ctx,m,ids,allow,&mut Budget{work:1_000_000,text:16_000_000})}
 fn check_with_budget(ctx:&SecurityBackendContext<'_>,m:&SecurityManifest,ids:&[String],allow:bool,b:&mut Budget)->Result<()>{assign_with_budget(ctx,m,ids,allow,b).map(|_|())}
@@ -114,7 +110,6 @@ fn assign_with_budget(ctx:&SecurityBackendContext<'_>,m:&SecurityManifest,ids:&[
   for t in &d.targets{b.step()?;if index.revisions.get(&t.reference.document_id)!=Some(&t.revision)||index.elements.get(&t.reference).is_none_or(|e|e["kind"]!="record"){return Err(fail());}}
   domains.push((c.id.as_str(),d));
  }
- // Fixed profiles are compatible by exact parser identity, not feature union.
  let mut assignments=BTreeMap::new();let mut edges=0;
  let req=ctx.requirements();for scan in req.scans(){b.step()?;for action in scan.actions(){b.step()?;
   let mut measure=Measure{nodes:0,depth:0,exists:0};for rule in action.rules(){b.step()?;measure.expression(&rule.condition,1,0,b)?;for _ in &rule.disclosure{b.step()?;}}
@@ -122,7 +117,6 @@ fn assign_with_budget(ctx:&SecurityBackendContext<'_>,m:&SecurityManifest,ids:&[
   b.text(scan.inventory().scan())?;b.text(action.inventory().action())?;
   retain(&mut assignments,CoverageScope::ScanAction{scan:scan.inventory().scan().to_string(),action:action.inventory().action().to_string()},candidates,&mut edges,b)?;
  }}
- // Whole relational plan retains all occurrences and field-free computations.
  let app=ctx.query().application_plan();for output in req.outputs(){b.step()?;
   let crate::application_ir::Expression::Field{identity,..}=&output.output().expression else{return Err(fail());};
   b.text(&identity.document_id)?;b.text(&identity.revision)?;b.text(&identity.module)?;b.text(&identity.element)?;
@@ -223,8 +217,6 @@ mod tests{
    for (work,text) in [(0,16_000_000),(1_000_000,0),(3,16_000_000)] { assert!(crate::security_obligation_sources::test_budget(ctx,work,text).is_err()); }
 
    assert!(project(ctx,m.clone(),required.iter().cloned().collect()).is_ok());
-   // Independently authored from this fixture's policy, ontology, Key definitions
-   // and SQL; do not consult derive(), requirement scans, fields or operators.
    let mut expected=BTreeSet::new();
    let mut put=|tokens:&[&str]|{expected.insert(serde_json::to_string(tokens).unwrap());};
    put(&["primary-action","read"]);
@@ -250,7 +242,6 @@ mod tests{
 
    let kinds:BTreeSet<String>=required.iter().map(|id|serde_json::from_str::<Vec<String>>(id).unwrap()[0].clone()).collect();
    for kind in ["policy","ontology","query","model","module","primary-action","scan","action","rule","key","key-field","field","association","projection","query-field","operator","output"]{assert!(kinds.contains(kind),"missing actual {kind} witness");}
-   // Every issued entry is independently required: dropping any one refuses.
    for missing in &required {
     let incomplete=required.iter().filter(|s|*s!=missing).cloned().collect();
     assert!(project(ctx,m.clone(),incomplete).is_err(),"omitted {missing}");
@@ -455,7 +446,7 @@ mod tests{
    let a=assign_with_budget(ctx,&m,&["all".into(),"one-rule".into()],true,&mut Budget{work:1_000_000,text:16_000_000}).unwrap();
    assert_eq!(a[&CoverageScope::ScanAction{scan:"s0".into(),action:"read".into()}],BTreeSet::from(["all".into()]));
    assert_eq!(a[&CoverageScope::ScanAction{scan:"s0".into(),action:"query-original".into()}],BTreeSet::from(["all".into(),"one-rule".into()]));
-   assert_eq!(a.len(),3); // Coverage of an action with zero rules is not Permit.
+   assert_eq!(a.len(),3);
   });
  }
 
@@ -494,12 +485,10 @@ mod tests{
     for (pos,op) in [("1","predicate"),("2","order")]{put(&["operator",pos,"s0","domain","m","Resource","domain","m","resourceId",op,"disclosed"],vec![read.clone(),app.clone()]);}
     put(&["output","1","first_value"],vec![read.clone(),app.clone()]);put(&["output","2","second_value"],vec![read.clone(),app.clone()]);
     let actual:BTreeMap<_,_>=issued.demands().iter().map(|(id,scopes)|(id.clone(),scopes.iter().map(|s|(*s).clone()).collect::<BTreeSet<_>>())).collect();assert_eq!(actual,expected);
-    // Independent golden fixture categories; production never parses source IDs.
     use crate::security_obligation_sources::OwnerEventKind as E;
     let kinds=BTreeMap::from([("primary-action",E::PrimaryAction),("policy",E::Policy),("ontology",E::Ontology),("query",E::Query),("model",E::Model),("module",E::Module),("scan",E::Scan),("projection",E::Projection),("query-field",E::QueryField),("action",E::Action),("rule",E::Rule),("key",E::Key),("key-field",E::KeyField),("field",E::Field),("context",E::Context),("association",E::Association),("operator",E::Operator),("output",E::Output)]);
     let expected_events:BTreeMap<_,_>=expected.keys().map(|id|{let golden:Vec<String>=serde_json::from_str(id).unwrap();(id.clone(),kinds[golden[0].as_str()])}).collect();
     assert_eq!(issued.events(),&expected_events);
-    // Independently authored selected stored-field inventory; no production ID decoding.
     let mut golden_fields = BTreeMap::new();
     for (owner, fields) in [("Staff",vec!["staffId"]),("Project",vec!["projectId"]),("Resource",vec!["resourceId"]),("Ownership",vec!["ownerId","ownerResource","ownerProject"]),("Assignment",vec!["assignmentId","assignmentStaff","assignmentProject","active"])] {
         for field in fields {
@@ -568,7 +557,6 @@ mod tests{
      assert!(std::ptr::eq(requirement,&ctx.requirements().outputs()[index]));assert_eq!(requirement.position(),index+1);assert!(std::ptr::eq(requirement.output(),&original_plan.outputs[index]));assert!(std::ptr::eq(plan,original_plan));
     }
     assert!(!std::ptr::eq(ctx.requirements().outputs()[0].output(),ctx.requirements().outputs()[1].output()));
-    // Full plan retains actual predicate values/order stages, not only use-family labels.
     assert!(!original_plan.filters.is_empty());assert!(!original_plan.order.is_empty());
     let original=issued.query_events()[&projection];
     for (work,text,ok) in [(3,11,true),(2,11,false),(3,10,false)]{assert_eq!(test_query_retain(&mut BTreeMap::new(),&["x"],original,work,text).is_ok(),ok);}
@@ -628,8 +616,6 @@ mod tests{
     assert_eq!(issued.events().values().filter(|k|**k==E::Operator).count(),2);
 
     assert_eq!(actual.keys().cloned().collect::<BTreeSet<_>>(),crate::security_obligation_sources::derive(ctx).unwrap());
-    // Independently count the old source-only ledger from the hand-authored map.
-    // Demand-only operator comparisons must not consume this legacy ledger.
     let mut legacy_work=3;let mut legacy_text=ctx.logical_plan().source().policy_json().len()+ctx.logical_plan().source().ontology_json().len()+ctx.query().sql().len();
     for id in expected.keys(){let tokens:Vec<String>=serde_json::from_str(id).unwrap();legacy_work+=tokens.len()+1;legacy_text+=tokens.iter().map(String::len).sum::<usize>()+id.len();}
     assert!(crate::security_obligation_sources::test_budget(ctx,legacy_work,legacy_text).is_ok());
@@ -766,7 +752,6 @@ mod tests{
     let demands=crate::security_obligation_sources::issue_demands(coverage).unwrap();
     owner_sources=demands.demands().iter().map(|(source,scopes)|(source.clone(),scopes.iter().map(|q|(*q).clone()).collect::<BTreeSet<_>>())).collect();
    });
-   // Declaration template is authored separately from the required profile below.
    let mut obligations=Vec::new();let mut index=0;
    for (source,scopes) in &owner_sources {for scope in scopes {
     let q=match scope {CoverageScope::Application=>json!({"kind":"application"}),CoverageScope::ScanAction{scan,action}=>json!({"kind":"scan-action","scan":scan,"action":action})};
@@ -781,7 +766,6 @@ mod tests{
    with_registered_coverage(ctx,m,&["all".into(),"unused-staff".into()],|coverage|{
     let demands=crate::security_obligation_sources::issue_demands(coverage).unwrap();
     let custody=ObligationCustody::collect(*coverage.declaration(),&["all".into(),"unused-staff".into()],true).unwrap();
-    // Explicit independently authored fixture profile; this is not authenticated.
     let mut r=RequiredPremise {version:"weft.security.required-obligations/0.1.0".into(),profile_id:"fixture-required-profile".into(),registration_json:coverage.declaration().manifest_json().into(),target:"fixture".into(),selected:BTreeSet::from(["all".into(),"unused-staff".into()]),selected_requirements:BTreeMap::from([("all".into(),BTreeSet::new()),("unused-staff".into(),BTreeSet::from(["installed-profile".into()]))]),contracts:BTreeMap::new(),atoms:BTreeSet::new()};
     let mut index=0;
     for (source,scopes) in &owner_sources {for scope in scopes {
@@ -805,7 +789,6 @@ mod tests{
      assert_eq!(matched.originals().len(),r.contracts.len());
      assert_eq!(matched.alternatives(),&BTreeMap::from([(scan_scope("s0","read"),BTreeSet::from(["all".into(),"also-complete".into()])),(CoverageScope::Application,BTreeSet::from(["all".into(),"also-complete".into()]))]));
      for declaration in matched.originals() {if declaration.original.id.starts_with("semantic-") {assert_eq!(declaration.origins,["all","also-complete"]);}}
-     // A complete alternative does not excuse any shared original's other origin.
      for atom in shared_required.atoms.iter().filter(|a|a.origin=="also-complete") {
       let mut missing=shared_required.clone();missing.atoms.remove(atom);
       assert!(match_required(&shared_demands,&shared_custody,&missing).is_err());
@@ -827,7 +810,6 @@ mod tests{
     assert!(crate::security_obligation_matching::test_budget(&demands,&custody,&r,work,text).is_ok());
     assert!(crate::security_obligation_matching::test_budget(&demands,&custody,&r,work-1,text).is_err());
     assert!(crate::security_obligation_matching::test_budget(&demands,&custody,&r,work,text-1).is_err());
-    // Both swapped scopes remain actually eligible; only original atom identity changes.
     let mut pair=None;
     for a in &r.atoms {for b in &r.atoms {
      if let (Subject::Semantic{source:sa,scope:qa},Subject::Semantic{source:sb,scope:qb})=(&a.subject,&b.subject) {
@@ -840,7 +822,6 @@ mod tests{
     assert_eq!(bad.atoms.len(),r.atoms.len());
     assert_eq!(bad.atoms.iter().map(|a|a.subject.clone()).collect::<BTreeSet<_>>(),r.atoms.iter().map(|a|a.subject.clone()).collect());
     assert!(match_required(&demands,&custody,&bad).is_err());
-    // Every-atom omission, foreign extra, full-contract drift and zero-edge duty.
     for atom in &r.atoms {let mut bad=r.clone();bad.atoms.remove(atom);assert!(match_required(&demands,&custody,&bad).is_err());}
     let mut bad=r.clone();bad.contracts.get_mut("deployment").unwrap().failure="changed".into();assert!(match_required(&demands,&custody,&bad).is_err());
     let mut bad=r.clone();bad.contracts.get_mut("deployment").unwrap().prerequisites.insert("semantic-0".into());assert!(match_required(&demands,&custody,&bad).is_err());
@@ -855,7 +836,6 @@ mod tests{
  fn fixture_instances(base:&crate::security_obligation_matching::RequiredPremise)->crate::security_obligation_matching::InstancePremise {
   use crate::security_obligation_matching::{InstancePremise,DemandInstance,Subject};
   let mut r=InstancePremise{version:"weft.security.required-instances/0.2.0".into(),base:base.clone(),instances:BTreeMap::new()};
-  // Fixed independently authored fixture kinds; never a production issuer.
   for atom in &base.atoms {if let Subject::Semantic{source,scope}=&atom.subject {
    let instance=DemandInstance{source:source.clone(),scope:scope.clone(),kind:if atom.obligation=="privacy-kind" {"privacy".into()}else{"codec".into()},occurrence:atom.obligation.clone()};
    r.instances.entry(instance).or_default().entry(atom.origin.clone()).or_default().insert(atom.clone());
@@ -892,7 +872,6 @@ mod tests{
    let demands=crate::security_obligation_sources::issue_demands(coverage).unwrap();
    let custody=ObligationCustody::collect(*coverage.declaration(),&["cap-a".into(),"cap-b".into()],true).unwrap();
    let mut r=RequiredPremise{version:"weft.security.required-obligations/0.1.0".into(),profile_id:"population-profile".into(),registration_json:coverage.declaration().manifest_json().into(),target:"fixture".into(),selected:BTreeSet::from(["cap-a".into(),"cap-b".into()]),selected_requirements:BTreeMap::from([("cap-a".into(),BTreeSet::new()),("cap-b".into(),BTreeSet::new())]),contracts:BTreeMap::new(),atoms:BTreeSet::new()};
-   // Expected profile is authored from its explicit input, never from decoded custody.
    for (index,((source,scope),origin)) in expected.iter().enumerate(){
     let id=format!("demand-{index}");
     r.contracts.insert(id.clone(),Contract{owner:ObligationOwner::Host,failure:"WFT-POPULATION".into(),prerequisites:BTreeSet::new(),site:"host".into(),semantic:true});
@@ -925,7 +904,6 @@ mod tests{
     assert!(crate::security_obligation_matching::test_instance_budget(&demands,&custody,&instances,work-1,text).is_err());
     assert!(crate::security_obligation_matching::test_instance_budget(&demands,&custody,&instances,work,text-1).is_err());
     for instance in instances.instances.keys(){let mut missing=instances.clone();missing.instances.remove(instance);assert!(crate::security_obligation_matching::match_instances(&demands,&custody,&missing).is_err());}
-    // A real two-case expansion remains nonempty after this single omission.
     let mut partial=instances.clone();
     let atoms=partial.instances.values_mut().flat_map(|origins|origins.values_mut()).find(|atoms|atoms.len()==2).unwrap();
     let omitted=atoms.first().unwrap().clone();atoms.remove(&omitted);assert_eq!(atoms.len(),1);
@@ -937,7 +915,6 @@ mod tests{
      let atoms=inconsistent.instances.get_mut(&key).unwrap().remove("cap-b").unwrap();
      let privacy=inconsistent.instances.keys().find(|i|i.kind=="privacy"&&i.source==key.source&&i.scope==key.scope).unwrap().clone();
      inconsistent.instances.get_mut(&privacy).unwrap().insert("cap-b".into(),atoms);
-     // cap-a still covers both demanded instances; other guards/partition still hold.
      assert!(inconsistent.instances.values().filter(|origins|origins.contains_key("cap-a")).count()>0);
      assert!(match_required(&demands,&custody,&inconsistent.base).is_ok());
      assert!(crate::security_obligation_matching::match_instances(&demands,&custody,&inconsistent).is_err());
@@ -962,7 +939,6 @@ mod tests{
    });
    let mut split=BTreeMap::new();
    for (index,(source,scopes)) in sources.iter().enumerate(){for scope in scopes {split.insert((source.clone(),scope.clone()),if index%2==0 {"cap-a".into()}else{"cap-b".into()});}}
-   // Both declarations and independently authored requirements agree exactly.
    assert_eq!(split.values().cloned().collect::<BTreeSet<_>>(),BTreeSet::from(["cap-a".into(),"cap-b".into()]));
    matching_population(ctx,m.clone(),&split,&split,false);
    let complete:BTreeMap<_,_>=sources.iter().flat_map(|(source,scopes)|scopes.iter().map(move|scope|((source.clone(),scope.clone()),if *scope==CoverageScope::Application {"cap-b".into()}else{"cap-a".into()}))).collect();
@@ -983,7 +959,6 @@ mod tests{
     sources=demands.demands().iter().map(|(s,qs)|(s.clone(),qs.iter().map(|q|(*q).clone()).collect::<BTreeSet<_>>())).collect();
    });
    let complete:BTreeMap<_,_>=sources.iter().flat_map(|(source,scopes)|scopes.iter().map(move|scope|((source.clone(),scope.clone()),if *scope==CoverageScope::Application {"cap-b".into()}else{"cap-a".into()}))).collect();
-   // Both source-level relations match; only the full kind-instance choice differs.
    matching_population_instances(ctx,m.clone(),&complete,&complete,Some("cap-b"),true,false);
    matching_population_instances(ctx,m.clone(),&complete,&complete,Some("cap-a"),true,true);
    matching_population_occurrences(ctx,m.clone(),&complete,&complete,Some("cap-b"),true,false,true,false);
@@ -992,7 +967,6 @@ mod tests{
   });
  }
 
- // Independently authored fixture declarations; never copied from issued requirements.
  fn with_template_fixture(run:impl FnOnce(&crate::security_obligation_sources::OwnerSourceDemands<'_, '_, '_, '_>,&crate::security_obligation_custody::ObligationCustody<'_>,&crate::security_requirement_templates::Profile)) {
   with_template_fixture_mode(0,run);
  }
@@ -1126,12 +1100,12 @@ mod tests{
    let registration=crate::json::sha256(profile.registration_json.as_bytes());
    for backend in ["pg-raw","truss","delta-raw","ashlar"]{
     let catalog=CaseCatalog::read(RAW,PIN,backend,&registration).unwrap();
-    assert!(issue_catalog_bound(owner,profile,&catalog).is_err()); // Original two-case fixture cannot masquerade as42-case catalog.
+    assert!(issue_catalog_bound(owner,profile,&catalog).is_err());
     let mut full=profile.clone();full.cases=catalog.required().clone();
     for t in full.templates.values_mut(){t.cases=if t.selector==Selector::Selected{full.cases.clone()}else{BTreeSet::from(["S01".into()])};}
     let issued=issue_catalog_bound(owner,&full,&catalog).unwrap();assert_eq!(issued.pending_cases().len(),42);
     assert_eq!(issued.required().base.atoms.len(),117);assert_eq!(issued.required().instances.len(),33);
-    assert!(crate::security_obligation_matching::match_instances(owner,custody,issued.required()).is_err()); // Changed case inventory cannot match the old two-case original declarations.
+    assert!(crate::security_obligation_matching::match_instances(owner,custody,issued.required()).is_err());
     for cap in ["all","unused-staff"]{let actual=issued.required().base.atoms.iter().filter(|a|a.origin==cap&&matches!(a.subject,crate::security_obligation_matching::Subject::SelectedCapability{..})).map(|a|a.case.clone()).collect::<BTreeSet<_>>();assert_eq!(actual,*issued.pending_cases());}
     assert_eq!(issued.original_case("S10").unwrap()["assertionIds"],json!(["S10","S10:disclosure"]));
     let mut missing=full.clone();missing.cases.remove("S10");for t in missing.templates.values_mut(){t.cases.remove("S10");}assert!(issue_catalog_bound(owner,&missing,&catalog).is_err());
@@ -1161,7 +1135,7 @@ mod tests{
     assert_eq!(issued.deployment_version(),"weft.security.deployment-duty-catalog/0.1.0");
     assert_eq!(issued.required().base.contracts.len(),117);assert_eq!(issued.required().base.atoms.len(),117);assert_eq!(issued.required().instances.len(),33);
     assert_eq!(issued.pending_cases().len(),42);assert_eq!(issued.original_case("S10").unwrap()["assertionIds"],json!(["S10","S10:disclosure"]));
-    assert!(crate::security_obligation_matching::match_instances(owner,custody,issued.required()).is_err()); // Old synthetic original declarations cannot discharge new duties.
+    assert!(crate::security_obligation_matching::match_instances(owner,custody,issued.required()).is_err());
     for cap in ["all","unused-staff"]{
      let atoms=issued.required().base.atoms.iter().filter(|a|a.origin==cap&&matches!(a.subject,crate::security_obligation_matching::Subject::SelectedCapability{..})).collect::<Vec<_>>();
      assert_eq!(atoms.len(),42);assert_eq!(atoms.iter().map(|a|a.case.clone()).collect::<BTreeSet<_>>(),*catalog.required());
@@ -1176,7 +1150,7 @@ mod tests{
     let mut catchall=full.clone();catchall.templates.retain(|_,t|t.selector!=Selector::Selected);
     let mut template=profile.templates["deployment"].clone();template.cases=catalog.required().clone();catchall.templates.insert("deployment".into(),template);
     for ids in catchall.capabilities.values_mut(){ids.retain(|id|!id.starts_with("deployment:"));ids.insert("deployment".into());}
-    assert!(crate::security_requirement_templates::issue_catalog_bound(owner,&catchall,&catalog).is_ok()); // Same42 IDs alone are weaker.
+    assert!(crate::security_requirement_templates::issue_catalog_bound(owner,&catchall,&catalog).is_ok());
     assert!(issue_deployment_bound(owner,&catchall,&catalog).is_err());
    }
   });
@@ -1203,8 +1177,6 @@ mod tests{
    fn duty(&mut self,s:&str,p:P,a:&[&str])->crate::error::Result<()>{assert!(self.0.insert((s.into(),p,serde_json::to_string(a).unwrap())));Ok(())}
   }
   with_template_fixture(|owner,custody,profile|{
-   // Independently authored expected payloads. Neither selectors nor addresses
-   // are reconstructed from the dispatcher or its issued obligations.
    let mut expected=BTreeSet::new();let mut add=|s:Vec<&str>,p:P,a:Vec<&str>|{expected.insert((json!(s).to_string(),p,json!(a).to_string()));};
    for (target,field) in [("Staff","staffId"),("Resource","resourceId")]{
     let stored=vec!["field","s0","read","domain","m",target,"domain","m",field];
@@ -1228,7 +1200,7 @@ mod tests{
    let payload_instances=issued.required().instances.keys().filter(|i|i.kind.starts_with("payload-")).map(|i|(i.source.clone(),i.kind.clone(),i.scope.clone(),i.occurrence.clone())).collect::<BTreeSet<_>>();
    let golden=expected.iter().flat_map(|(source,p,address)|{let scopes=if source.starts_with("[\"projection\"")||source.starts_with("[\"output\""){vec![scan_scope("s0","read"),CoverageScope::Application]}else{vec![scan_scope("s0","read")]};scopes.into_iter().map(move |scope|(source.clone(),format!("payload-{p:?}"),scope,json!([format!("payload-{p:?}"),address]).to_string()))}).collect::<BTreeSet<_>>();
    assert_eq!(payload_instances,golden);assert_eq!(golden.len(),48);
-   assert!(crate::security_obligation_matching::match_instances(owner,custody,issued.required()).is_err()); // Old agreeing originals lack these independent duties.
+   assert!(crate::security_obligation_matching::match_instances(owner,custody,issued.required()).is_err());
    for p in selectors{let id=format!("payload-{p:?}");let mut missing=v2.clone();missing.templates.remove(&id);missing.capabilities.get_mut("all").unwrap().remove(&id);assert!(issue(owner,&missing).is_err());let mut no_origin=v2.clone();no_origin.capabilities.get_mut("all").unwrap().remove(&id);assert!(issue(owner,&no_origin).is_err());}
    let mut legacy=v2.clone();legacy.version=profile.version.clone();assert!(issue(owner,&legacy).is_err());assert!(issue(owner,profile).is_ok());
   });
@@ -1263,7 +1235,6 @@ mod tests{
   use crate::security_payload_applicability::{Selector as P,Availability,Output,Sink};
   struct Collector(Vec<P>);impl Sink for Collector{fn charge(&mut self,_:usize)->Result<()>{Ok(())}fn duty(&mut self,_:&str,p:P,_:&[&str])->Result<()>{self.0.push(p);Ok(())}}
 
-  // These are authentic resolved source plans before query-profile/result admission.
   for (sql,optional,kind,nullable) in [("SELECT r.salary FROM Resource r",true,Output::Field,false),("SELECT r.salary FROM Resource r",false,Output::Field,false),("SELECT COUNT(*) FROM Resource r",false,Output::Count,false),("SELECT SUM(r.salary) FROM Resource r",false,Output::Sum,true)]{
    let mut f:Value=serde_json::from_str(include_str!("../tests/security-source-fixture.json")).unwrap();f["policy"]["rules"][0]["disclosure"][0]["disposition"]=json!({"kind":"original"});let source=&f["resolution"]["documents"][0];let mut doc=source["document"].clone();
    for e in doc["modules"][0]["elements"].as_array_mut().unwrap(){e["name"]=e["id"].clone();if e["scalarType"]=="integer"{e["facets"]=json!({"integerWidth":{"bits":64,"signed":true}});}if optional&&e["id"]=="salary"{e["nullability"]=json!("absent-allowed");}}
@@ -1273,8 +1244,6 @@ mod tests{
    let mut out=Collector(vec![]);crate::security_payload_applicability::output("output",&app.outputs[0],app,&mut out).unwrap();
    assert!(out.0.contains(&P::Output(kind)));assert!(out.0.contains(&P::OutputNullable(nullable)));
    if kind==Output::Field{assert!(out.0.contains(&P::OutputAvailability(if optional{Availability::AbsentAllowed}else{Availability::Required})));}else{assert!(!out.0.iter().any(|p|matches!(p,P::OutputAvailability(_))));}
-   // Exact result correspondence remains separate. Optional original Fields refuse;
-   // COUNT/SUM extraction alone cannot establish owner/result/native admission.
    let raw=json!({"version":"weft.security.query-profile/0.1.0","id":"coverage","revision":"p1","action":"read","modelPins":catalog.pins(),"policySha256":crate::json::sha256(policy.as_bytes()),"ontologySha256":crate::json::sha256(ontology.as_bytes()),"binding":{"backendId":"fixture","backendVersion":"v1","targetProfile":"fixture","sha256":crate::json::sha256(b"{}")},"targets":[{"documentId":"domain","moduleId":"m","elementId":"Resource"}],"bindings":[]}).to_string();
    let profile=crate::security_query_profile::SecurityQueryProfile::read(&raw,&plan,&catalog,"{}","fixture","v1","fixture").unwrap();if kind==Output::Field{
     let uses=profile.admit_resolved_query(&query,&plan,&catalog,"{}","fixture","v1","fixture").unwrap();let ctx=SecurityBackendContext::new(&catalog,&plan,&query,&uses,"{}","fixture","v1","fixture").unwrap();
@@ -1301,7 +1270,6 @@ mod tests{
    let mut insert=|selector:Selector|{let id=format!("{selector:?}");templates.insert(id,Template{selector,kind:format!("{selector:?}"),owner:crate::backend::ObligationOwner::Host,site:"host".into(),failure:"WFT-FIXTURE-RULE-PAYLOAD".into(),cases:BTreeSet::from(["semantic-case".into()]),prerequisites:BTreeSet::new()});};
    for e in [E::PrimaryAction,E::Policy,E::Ontology,E::Query,E::Model,E::Module,E::Scan,E::Projection,E::QueryField,E::Action,E::Rule,E::Key,E::KeyField,E::Field,E::Context,E::Association,E::Operator,E::Output]{insert(Selector::Event(e));}
    for selector in [Selector::Selected,Selector::Permit,Selector::False,Selector::And,Selector::Equal,Selector::ContextOperand,Selector::Constant,Selector::StoredOperand,Selector::Transformed]{insert(selector);}
-   // Authored source applicability inventory, never inferred from issued duties.
    for p in [P::Role(Role::Stored),P::Role(Role::Context),P::Role(Role::KeyMember),P::Role(Role::Projection),P::Role(Role::ContextOperand),P::Role(Role::ConstantOperand),P::Role(Role::FieldOperand),P::Role(Role::TransformOutput),P::Scalar(Scalar::Boolean),P::Scalar(Scalar::String),P::Scalar(Scalar::Integer),P::Nullability(Nullability::Required),P::Facet(Facet::IntegerWidth),P::Protection(false),P::Protection(true),P::KeyPrimary(None),P::OrderedKeyMember,P::Output(crate::security_payload_applicability::Output::Field),P::OutputScalar(Scalar::Integer),P::OutputAvailability(crate::security_payload_applicability::Availability::Required),P::OutputNullable(false),P::OutputFacet(Facet::IntegerWidth),P::Literal(Scalar::Boolean,false),P::Literal(Scalar::Integer,false),P::ConstantTransformV1]{insert(Selector::Payload(p));}
    let mut profile=Profile{version:"weft.security.requirement-templates/0.3.0".into(),id:"rule-payload".into(),registration_json:coverage.declaration().manifest_json().into(),target:"fixture".into(),capabilities:BTreeMap::from([("all".into(),templates.keys().cloned().collect())]),templates,cases:BTreeSet::from(["semantic-case".into()])};
    let source=json!(["rule","s0","read","reader"]).to_string();let mut golden=BTreeSet::new();let mut wanted=BTreeSet::new();
@@ -1323,7 +1291,6 @@ mod tests{
    let issued=crate::security_requirement_templates::issue(owner,profile).unwrap();
    let matched=crate::security_obligation_matching::match_instances(owner,custody,issued.required()).unwrap();
    let required=&issued.required().base;
-   // Construct declarations from the independently authored template side, not custody.
    let frames: BTreeMap<String,String>=owner.coverage().context().semantic_source_ids().unwrap().into_iter().map(|frame|{let parts:Vec<String>=serde_json::from_str(&frame).unwrap();(parts[2].clone(),frame)}).collect();
    let mut candidate:Vec<_>=required.contracts.iter().map(|(id,c)|{
     let atoms:Vec<_>=required.atoms.iter().filter(|a|&a.obligation==id).collect();
@@ -1331,7 +1298,7 @@ mod tests{
     let site=match c.site.as_str(){"host"=>SecurityEnforcementSite::Host,"backend"=>SecurityEnforcementSite::Backend,"native"=>SecurityEnforcementSite::Native,_=>panic!()};
     SecurityAdmissionObligation{id:id.clone(),semantic_sources,enforcement_site:site,prerequisites:c.prerequisites.iter().cloned().collect(),failure_code:c.failure.clone(),evidence_case_ids:atoms.iter().map(|a|a.case.clone()).collect::<BTreeSet<_>>().into_iter().collect()}
    }).collect();
-   assert!(candidate.iter().any(|o|o.semantic_sources.is_empty())); // Selected deployment duties invent no semantic path.
+   assert!(candidate.iter().any(|o|o.semantic_sources.is_empty()));
    matched.check_candidate_obligations(&candidate).unwrap();candidate.reverse();matched.check_candidate_obligations(&candidate).unwrap();
    for i in 0..candidate.len(){let mut missing=candidate.clone();missing.remove(i);assert!(matched.check_candidate_obligations(&missing).is_err(),"omission {i}");}
    let semantic=candidate.iter().position(|o|!o.semantic_sources.is_empty()).unwrap();
@@ -1350,7 +1317,6 @@ mod tests{
     result_contract:SecurityResultContract{version:"weft.security.result-contract/0.1.0".into(),encoding:"weft.security.cells/0.1.0".into(),columns:["first_value","second_value"].iter().enumerate().map(|(i,name)|SecurityResultColumn{position:i+1,output_name:(*name).into(),source_fields:vec![SecurityIdentity{document_id:"domain".into(),revision:"schema-1".into(),module:"m".into(),element:"salary".into()}],outcomes:vec![SecurityResultOutcome::Withheld{id:"withheld".into()}]}).collect()},
     obligations:candidate.clone(),capability_ids:owner.coverage().selected_capabilities().iter().cloned().collect()};
    matched.check_candidate(&physical).unwrap();
-   // Legacy unscoped shape rejects empty sources; scoped comparison uses original Selected subjects.
    assert!(ctx.check_obligation_shape(&physical.obligations).is_err());
    for mutation in 0..6{
     let mut bad=physical.clone();match mutation{0=>bad.capability_ids.pop().map(|_|()).unwrap(),1=>bad.capability_ids.push("foreign".into()),2=>bad.capability_ids.push(bad.capability_ids[0].clone()),3=>bad.result_contract.columns.pop().map(|_|()).unwrap(),4=>bad.lowering.execution.sql.clear(),5=>bad.obligations.pop().map(|_|()).unwrap(),_=>unreachable!()}
