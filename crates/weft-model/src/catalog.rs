@@ -31,6 +31,16 @@ pub struct ModuleInput {
     pub selected_module_ids: Vec<String>,
 }
 #[derive(Debug, Clone)]
+/// ```compile_fail
+/// fn tamper(catalog: &mut weft_model::catalog::Catalog) {
+///     catalog.inputs[0].document_json.clear();
+/// }
+/// ```
+/// ```compile_fail
+/// fn tamper(catalog: &mut weft_model::catalog::Catalog) {
+///     catalog.inputs()[0].document_json.clear();
+/// }
+/// ```
 
 pub struct Catalog {
     inputs: Vec<ModuleInput>,
