@@ -5,6 +5,8 @@ use weft_model::{
     types::{FamilySet, LogicalType, ScalarFamily, Span},
 };
 
+/// The six scalar comparisons. Wire spelling is the `weft.update-selection/1`
+/// spelling: `eq`, `ne`, `lt`, `le`, `gt`, `ge`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CompareOp {
@@ -58,6 +60,9 @@ impl From<ComparisonOperator> for CompareOp {
     }
 }
 
+/// Type a comparison of two operands: same family and facets, and the operator
+/// defined on that family. Nullability may differ; a null operand makes the
+/// comparison unknown, which is the evaluator's concern.
 pub fn check<F: FamilySet>(op: CompareOp, left: &LogicalType<F>, right: &LogicalType<F>, span: &Span) -> Result<()> {
     let fail = |message| Diagnostic::new("WFT-TYPE", "type", message).at(span);
     if left.family != right.family || left.facets != right.facets {
@@ -69,6 +74,8 @@ pub fn check<F: FamilySet>(op: CompareOp, left: &LogicalType<F>, right: &Logical
     Ok(())
 }
 
+/// weft-sql 0.3 additive scalar comparison operators. The original `=` and `>`
+/// keep their own plan shapes, so this wire enum has four members.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ComparisonOperator { Less, LessEqual, GreaterEqual, NotEqual }
