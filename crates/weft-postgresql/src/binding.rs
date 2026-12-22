@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Candidate owner-artifact integrity admission. This is not production qualification.
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -34,8 +33,6 @@ fn native(text: &Value, bits: u8) -> Result<()> {
     Ok(())
 }
 impl Admission {
-    /// Verify the frozen proposal shape, exact artifact bytes and mapping uniqueness.
-    /// Qualified source/model correspondence and codec interpretation follow separately.
     pub fn parse(raw: &str, profile_id: &str) -> Result<Self> {
         if raw.len() > 4 * 1024 * 1024 {
             return Err(Diagnostic::new(
@@ -200,10 +197,6 @@ pub enum PropertyHome {
     Row { access: String },
 }
 impl Admission {
-    /// Decode explicit location meaning. Inventory/codec/guard qualification is
-    /// intentionally a separate backend assessment, not established by this tag.
-    /// Read original home correspondence without applying a fixed candidate's
-    /// physical IDs. A registered backend must resolve the returned selectors.
     pub fn original_home_definition(&self, index: usize) -> Result<Value> {
         let property = self.value["properties"]
             .get(index)

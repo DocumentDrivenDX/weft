@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original Record source admission, independent of selected property accesses.
 use crate::{
     binding::Admission,
     leaf_codec_definition::OriginalArtifact,
@@ -18,8 +17,6 @@ use weft_core::{
 fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "binding", message)
 }
-/// Physical selectors are a trusted registry interpretation of this exact
-/// inventory. No binding-authored SQL or name-only layout inference is admitted.
 pub struct Selection<'a> {
     pub inventory: &'a OriginalArtifact,
     pub relation_identity: &'a str,
@@ -102,8 +99,6 @@ impl RecordAdmission {
                 "Record physical owner differs from registered original inventory",
             ));
         }
-        // Entity Record mappings select object owners. Logical edge scans require
-        // their separate association contract and cannot enter by discriminator.
         Ok(Self {
             original_record: weft_core::model::Record {
                 identity: owner.clone(),
@@ -130,8 +125,6 @@ impl RecordAdmission {
             },
         })
     }
-    /// Proves logical/original physical key correspondence only. Selected key
-    /// encoding/comparison procedures and uniqueness enforcement are separate.
     pub fn verify_key_mapping(
         &self,
         binding: &Admission,
@@ -222,8 +215,6 @@ impl RecordAdmission {
         Ok(())
     }
 }
-/// Prepare every scan, including fieldless counts. Property/value/comparator
-/// and host obligations remain separately admitted. Parameters commit atomically.
 pub fn lower(
     context: &Context<'_>,
     records: &BTreeMap<String, RecordAdmission>,

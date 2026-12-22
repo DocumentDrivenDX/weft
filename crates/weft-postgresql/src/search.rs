@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact same-table keyword/pgvector top-k lowering. No embedding service or I/O.
 use serde_json::{json, Value as Json};
 use sqlparser::ast::*;
 use weft_core::{raw_read::Carrier, search};
@@ -149,8 +148,6 @@ fn compile(raw: &str) -> Result<Json> {
                 }
             }
             Expr::Function(f) if f.name.0.len()==1 && matches!(&f.name.0[0],ObjectNamePart::Identifier(i) if matches!(name(i).as_str(), "starts_with"|"in_empty"|"matches_all_terms"|"matches_any_term")) => {
-                // The original raw owner has already admitted the complete function grammar.
-                // This pass only inventories every referenced Field for filterability.
                 let FunctionArguments::List(args)=&f.args else {return Err("search filter function arguments unavailable")};
                 for arg in &args.args {
                     let FunctionArg::Unnamed(FunctionArgExpr::Expr(e))=arg else {return Err("search filter function operand unavailable")};
@@ -352,7 +349,6 @@ fn compile(raw: &str) -> Result<Json> {
                 },
             )
         };
-        // A zero-norm cosine vector has no defined distance. Fail rather than omit it.
         (
             score,
             direction,
@@ -597,8 +593,6 @@ mod tests {
         assert_eq!(p["outputs"][5]["decoder"]["profile"],"pg-bytea/0.1");
         for (key,value)in [("extensionVersion",json!("0.8.6")),("extensionSchema",json!("wrong_schema")),("native",json!("wrong_column")),("dimensions",json!(4))]{let mut bad=r.clone();bad["vectorBinding"][key]=value;assert_eq!(output(bad)["status"],"blocked", "{key}");}
         let mut projected=r.clone();projected["vectorBinding"]=Json::Null;let q=output(projected);assert_eq!(q["status"],"compiled","{q}");assert_eq!(q["outputs"][2]["decoder"],p["outputs"][2]["decoder"]);
-        // Original current RowView can narrow an absent-allowed Core Field only
-        // with every authored native ColumnSet providing the corresponding NOTNULL.
         let mut narrowed=r.clone();let mut doc:Json=serde_json::from_str(narrowed["selection"]["binding"]["modelJson"].as_str().unwrap()).unwrap();
         doc["modules"][0]["elements"].as_array_mut().unwrap().iter_mut().find(|e|e["id"]=="embedding").unwrap()["nullability"]=json!("absent-allowed");
         let raw=doc.to_string();let sha=weft_core::json::sha256(raw.as_bytes());narrowed["selection"]["binding"]["modelJson"]=json!(raw);narrowed["selection"]["binding"]["modelSha256"]=json!(sha);narrowed["source"]["documentSha256"]=json!(sha);narrowed["selection"]["binding"]["nativeColumns"]["sets"][0]["columnSet"]["documentSha256"]=json!(sha);

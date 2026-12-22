@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit native text-search deployment fence. Metadata never grants authority.
 use serde_json::{json,Value};
 use std::collections::BTreeMap;
 use weft_core::raw_read::Binding;
@@ -89,7 +88,6 @@ pub(crate) fn mutation_index_admission(table:&weft_core::raw_read::Table,schema:
  };
  let vals=[schema.clone().unwrap_or_default(),table.native.clone(),json!(allowed).to_string(),json!(keys).to_string()];
  let parameters=vals.iter().enumerate().filter(|(i,_)|schema.is_some()||*i!=0).map(|(i,v)|json!({"name":format!("__umf_index_effects_{}",i+1),"carrier":"string","source":{"literal":{"string":v}}})).collect::<Vec<_>>();
- // Positional protocol slots must remain contiguous when the neutral schema input is absent.
  let sql=if schema.is_none(){render(false).replace("$2::","$1::").replace("$3::","$2::").replace("$4::","$3::")}else{render(false)};
  json!({"sql":sql,"dbapiSql":render(true),"parameters":parameters,"dbapiParameterOrder":parameters.iter().map(|p|p["name"].clone()).collect::<Vec<_>>()})
 }

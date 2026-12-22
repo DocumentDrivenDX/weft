@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Separate diagnostic transport; ordinary security compilation remains refused.
 use std::io::{Read, Write};
 use weft_core::error::{Diagnostic, Result};
 fn refused() -> Diagnostic {
     Diagnostic::new("WFT-SECURITY-PREDICATE-SPIKE", "capability", "Bounded closed diagnostic input required")
 }
-// Fixture declarations only; original owner checking admits exact query correspondence.
 fn inspect_column(input:&serde_json::Value,output:&serde_json::Value,probe:&serde_json::Value,position:usize)->Result<weft_core::security_lowering::SecurityResultColumn> {
  use weft_core::security_lowering::*;
  let object=probe.as_object().ok_or_else(refused)?;
@@ -51,7 +49,6 @@ fn inspect_probe(input:&serde_json::Value,output:&serde_json::Value,probe:&serde
   if object.len()!=2+paired||object.keys().any(|k|!matches!(k.as_str(),"columns"|"rows"|"factCut"|"scopedFacts")){return Err(refused());}
   let specs=specs.as_array().ok_or_else(refused)?;
   if specs.is_empty()||specs.len()>256{return Err(refused());}
-  // Conservative source expansion reservation before repeated declaration copies.
   let bytes=input.to_string().len().checked_add(output.to_string().len()).ok_or_else(refused)?;
   if bytes.checked_mul(specs.len()).ok_or_else(refused)?>16_000_000{return Err(refused());}
   specs.iter().enumerate().map(|(i,spec)|inspect_column(input,output,spec,i+1)).collect::<Result<Vec<_>>>()?
@@ -75,7 +72,6 @@ fn run() -> Result<()> {
     if raw.len() > 16_000_000 { return Err(refused()); }
     let value = weft_core::json::checked_json(&raw).map_err(|_| refused())?;
     let object = value.as_object().ok_or_else(refused)?;
-    // Source-only semantic inspection does not need a physical assessment/render.
     if object.len()==2&&object.contains_key("request")&&object.contains_key("subjectKeyProbe") {
         weft_core::security_mapping_transport::inspect_security_mapping_subject_key(&value["request"].to_string(),&value["subjectKeyProbe"].to_string())?;
         let output=serde_json::json!({"securityReady":false,"subjectKeyInspectionPassed":true});

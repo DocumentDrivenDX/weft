@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Operation requirements retain authored property ownership, independent of location.
 use crate::native_comparator_definition::{Definition, Operation};
 use std::collections::{BTreeMap, BTreeSet};
 use weft_core::{
@@ -277,7 +276,6 @@ pub fn collect(plan: Plan<'_>) -> Result<Vec<Requirement>> {
     }
     Ok(all.into_values().collect())
 }
-/// Called before SQL lowering with owner-qualified registered definitions.
 pub fn admit(
     requirements: &[Requirement],
     definitions: &BTreeMap<String, Definition>,
@@ -299,7 +297,6 @@ pub fn admit(
     }
     Ok(())
 }
-/// Include projection-only and compound reads without requiring comparator grants.
 pub fn collect_reads(plan: Plan<'_>) -> Result<Vec<(Identity, Identity)>> {
     let mut all: BTreeMap<String, (Identity, Identity)> = collect(plan)?
         .into_iter()
@@ -380,8 +377,6 @@ pub fn collect_reads(plan: Plan<'_>) -> Result<Vec<(Identity, Identity)>> {
     }
     Ok(all.into_values().collect())
 }
-/// Shared backend context gate before SQL lowering. The core separately validates
-/// capability coverage; property custody cannot be reused across binding cuts.
 pub fn admit_context(
     context: &weft_core::backend::Context<'_>,
     properties: &BTreeMap<String, crate::property_definition::PropertyAdmission>,
@@ -425,8 +420,6 @@ pub fn admit_context(
     let requirements = collect(context.plan)?;
     admit_properties(&requirements, properties, definitions)
 }
-/// Link requested operations to the original admitted owned property and its
-/// exact value/native-domain selection before allowing target lowering.
 pub fn admit_properties(
     requirements: &[Requirement],
     properties: &BTreeMap<String, crate::property_definition::PropertyAdmission>,

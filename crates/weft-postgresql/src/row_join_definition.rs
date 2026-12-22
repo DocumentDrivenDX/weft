@@ -925,7 +925,7 @@ pub(crate) mod tests {
                 .is_err());
         }
         assert!(rejected_parameters.into_slots().is_empty());
-        assert!(admitted.property_home(0).is_err()); // Fixed candidate IDs remain a distinct profile.
+        assert!(admitted.property_home(0).is_err());
         assert!(definition
             .verify_home(&admitted, 0, &BTreeSet::new(), None)
             .is_err());

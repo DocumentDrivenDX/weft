@@ -292,7 +292,7 @@ impl PropertyAdmission {
             .ok_or_else(|| fail("Original property descriptor is missing"))?;
         let nullable = match &descriptor.shape {
             Shape::Scalar { logical_type } => logical_type.nullable,
-            _ => false, // No compound native-null profile is admitted by this gate.
+            _ => false,
         };
         let observed = self.value.presence.observe(root, member, nullable)?;
         match (descriptor.availability.as_deref(), &observed) {

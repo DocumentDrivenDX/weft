@@ -1282,8 +1282,6 @@ fn g02_numeric_request(expression: Value) -> Value {
         "version":"umf.table-operation/0.2","id":"backfill_narrow","parameters":[],"consistency":"transaction","replay":"caller-key-required",
         "body":{"kind":"update","table":"notes","values":[{"field":{"module":"demo","element":"narrowInteger"},"value":{"kind":"rowExpression","expression":expression}}],"where":{"op":"isNull","field":{"module":"demo","element":"narrowInteger"}},"returning":[],"maxRows":100}
     }));
-    // An integer-target command exercises static integrality admission without
-    // changing the independently compiled decimal assignment above.
     module["extensions"]["umf.tables"]["commands"].as_array_mut().unwrap().push(json!({
         "version":"umf.table-operation/0.2","id":"backfill_integer","parameters":[],"consistency":"transaction","replay":"caller-key-required",
         "body":{"kind":"update","table":"notes","values":[{"field":{"module":"demo","element":"integerTarget"},"value":{"kind":"rowExpression","expression":expression}}],"where":{"op":"isNull","field":{"module":"demo","element":"integerTarget"}},"returning":[],"maxRows":100}

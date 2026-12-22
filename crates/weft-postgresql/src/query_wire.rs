@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Wire-safe projections and bounded PostgreSQL frames for authored queries.
-//!
-//! The caller must first resolve and validate the source expression/query. This
-//! module only changes its native result encoding and applies transport bounds.
 use serde_json::{Value as JsonValue, json};
 use sqlparser::ast::*;
 
@@ -36,8 +32,6 @@ fn literal(s: &str) -> Expr {
     Expr::Value(ValueWithSpan::from(sqlparser::ast::Value::SingleQuotedString(s.to_owned())))
 }
 
-/// Convert one already-resolved PostgreSQL expression to the exact native wire
-/// representation expected for its declared carrier.
 pub(crate) fn wire_projection(expr: Expr, carrier: &str) -> Result<(Expr, Option<&'static str>)> {
     Ok(match carrier {
         "boolean" => (expr, None),
@@ -72,7 +66,6 @@ fn quoted(value: &str) -> Result<String> {
 
 fn ident(value: &str) -> Result<Ident> {
     quoted(value)?;
-    // sqlparser's formatter escapes embedded quotes itself.
     Ok(Ident::with_quote('"', value.to_owned()))
 }
 
@@ -100,17 +93,10 @@ fn sort_sql(order: &[OrderByExpr]) -> Result<String> {
     }).collect::<Result<Vec<_>>>().map(|parts| parts.join(", "))
 }
 
-/// Closed SQL template for compiler-free composed reads. The executor may fill
-/// only the two issuer-owned slots; the materialized guard counts the UTF-8
-/// bytes of PostgreSQL's row JSON, including the hidden ordinal.
 pub(crate) fn composed_native_frame_template() -> &'static str {
     "WITH \"__weft_source\" AS MATERIALIZED ({{SOURCE_SQL}}), \"__weft_guard\" AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(pg_catalog.octet_length(pg_catalog.convert_to(pg_catalog.row_to_json(f)::pg_catalog.text, 'UTF8'))),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM \"__weft_source\" AS f) SELECT {{RETURN_COLUMNS}} FROM \"__weft_source\" AS f ORDER BY f.\"__weft_ordinal\" LIMIT ALL OFFSET (SELECT 1 - ok FROM \"__weft_guard\")"
 }
 
-/// Wrap the validated, source-resolved, typed SELECT in a bounded wire frame.
-/// Authored order/limit/offset stay native and intact. `sort_order` references
-/// hidden aliases supplied by the compiler and carries exact direction, nulls,
-/// and collation. The business wire projection happens outside the typed query.
 pub(crate) fn bound_frame_sql(
     source_query: &str,
     outputs: &[JsonValue],
@@ -145,9 +131,6 @@ pub(crate) fn bound_frame_sql(
     ))
 }
 
-/// Build cold native-description SQL for public columns of the authored typed
-/// query before wire conversion and transport guards. Hidden sort projections
-/// are omitted; placeholders remain unchanged.
 pub(crate) fn describe_sql(source_query: &str, outputs: &[JsonValue]) -> Result<String> {
     if source_query.trim().is_empty() || outputs.is_empty() { return Err("query description source or outputs absent"); }
     let mut names = Vec::with_capacity(outputs.len());
@@ -161,8 +144,6 @@ pub(crate) fn describe_sql(source_query: &str, outputs: &[JsonValue]) -> Result<
     Ok(format!("SELECT {projection} FROM ({source_query}) AS \"__weft_description_source\" LIMIT 0"))
 }
 
-/// Attach the package's shared `$n` to DBAPI `%s` occurrence mapping and
-/// literal-percent escaping to a compiled native program.
 pub(crate) fn attach_dbapi(program: &mut JsonValue) -> Result<()> {
     crate::dbapi::attach(program)?;
     if let Some(description_sql) = program["nativeDescriptionSql"].as_str() {

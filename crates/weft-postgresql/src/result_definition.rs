@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Result metadata bridge from admitted original descriptors to Weft's existing ABI.
 use crate::property_definition::PropertyAdmission;
 use weft_core::{
     application_model::{Descriptor, Shape},
@@ -10,9 +9,6 @@ use weft_core::{
 fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "emit", message)
 }
-/// This selects the required public representation, not an executable codec.
-/// The backend must prove its emitted carrier against original codec/presence
-/// meaning and refuse publication until all native/host obligations hold.
 pub fn property_column(
     property: &PropertyAdmission,
     position: usize,
@@ -36,8 +32,6 @@ pub fn property_column(
         .ok_or_else(|| fail("Result lacks original root descriptor"))?;
     column(descriptor, position, output_name)
 }
-/// A physical scalar projection plus mandatory owner-wide payload observation.
-/// Original codec/presence bytes remain separate source/native admission inputs.
 #[derive(Debug)]
 pub struct ScalarProjection {
     pub sql: String,
@@ -46,8 +40,6 @@ pub struct ScalarProjection {
     pub codec_bytes: Vec<u8>,
     pub presence_bytes: Vec<u8>,
 }
-/// Payload observations for every prepared read, including predicate-only reads.
-/// These are physical prerequisites, not source/domain or host qualification.
 #[derive(Debug, Clone)]
 pub struct ReadPayloadObservation {
     pub scan: String,
@@ -81,7 +73,6 @@ pub fn read_payload_observations(
     }
     Ok(observations)
 }
-/// Parameter-aware observation path for original recursive props reads.
 pub fn read_payload_observations_with_parameters(
     prepared: &crate::registered_access::Prepared<'_>,
     properties: &std::collections::BTreeMap<String, PropertyAdmission>,
@@ -111,8 +102,6 @@ pub fn read_payload_observations_with_parameters(
     *parameters = staged;
     Ok(observations)
 }
-/// Original recursive props projection plus its independent complete-owner
-/// prerequisite. Scalar behavior stays on the existing original-codec path.
 pub fn property_projection_with_parameters(
     property: &PropertyAdmission,
     access: &crate::registered_access::Access<'_>,
@@ -283,8 +272,6 @@ pub fn property_projection(
         column,
     })
 }
-/// Scalar presence under a known props home. Integrity is an owner-wide
-/// prerequisite; invalid values must never become a successful result envelope.
 pub(crate) fn props_presence_sql(
     location: &crate::property_definition::PropsLocation,
     carrier: &str,
@@ -298,8 +285,6 @@ pub(crate) fn props_presence_sql(
     let envelope=format!("CASE WHEN {present} IS FALSE THEN pg_catalog.jsonb_build_object('state','absent') WHEN {null} IS TRUE THEN pg_catalog.jsonb_build_object('state','null') ELSE pg_catalog.jsonb_build_object('state','value','value',pg_catalog.to_jsonb({carrier})) END");
     (envelope, integrity)
 }
-/// Truss state absence and explicit null-node semantics. Structural checks must
-/// establish unique state/root joins independently of this payload predicate.
 pub(crate) fn row_presence_sql(
     location: &crate::row_join_definition::RootLocation,
     value: &str,
@@ -352,8 +337,6 @@ fn column(descriptor: &Descriptor, position: usize, output_name: &str) -> Result
         nullable: false,
     })
 }
-/// Result columns in original projection order. Source execution/encoding still
-/// requires the separately selected native bridge; metadata never grants it.
 pub fn projection_columns(
     context: &weft_core::backend::Context<'_>,
     properties: &std::collections::BTreeMap<String, PropertyAdmission>,
@@ -656,9 +639,6 @@ mod tests {
     }
 }
 
-/// Recursive native projection with an independent complete-owner prerequisite.
-/// Trusted selected procedures qualify native identity/source/scalar meaning;
-/// read context/authorization and prerequisite execution remain host obligations.
 pub fn native_tree_projection(
     property: &PropertyAdmission,
     access: &crate::registered_access::Access<'_>,

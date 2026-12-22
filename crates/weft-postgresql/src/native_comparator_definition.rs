@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Selected native comparator meaning and explicit operation admission.
 use crate::leaf_codec_definition::OriginalArtifact;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::Value;
@@ -20,8 +19,6 @@ pub enum Operation {
     Key,
     Sum,
 }
-/// Operation meanings are selected by the trusted backend registry. Merely
-/// supplying qualification bytes cannot populate this set.
 pub struct Selection<'a> {
     pub profile: &'a Value,
     pub native_profile: &'a Value,
@@ -202,11 +199,6 @@ impl Definition {
             logical_type: logical.clone(),
         })
     }
-    /// Trusted scalar SQL is supplied by the admitted physical access plan.
-    /// Domain/transport preflight must precede execution; this never validates
-    /// source values by an unchecked PostgreSQL cast.
-    /// Native domain check only; original source-token grammar remains a
-    /// separate selected host/codec obligation.
     pub fn numeric_domain_sql(&self, carrier: &str) -> Result<String> {
         let _ = self.numeric_native_type()?;
         numeric_domain_for_type(&self.logical_type, carrier)
@@ -274,8 +266,6 @@ impl Definition {
         Ok(())
     }
 }
-/// Exact PostgreSQL numeric-domain predicate for an already admitted UMF type.
-/// This does not choose a comparator, source-token grammar or storage encoding.
 pub(crate) fn numeric_domain_for_type(logical_type: &LogicalType, carrier: &str) -> Result<String> {
     let value = format!("({carrier})::pg_catalog.numeric");
     let facets = &logical_type.facets;

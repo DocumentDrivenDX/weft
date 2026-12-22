@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original guarded graph handoff and result correspondence. No native admission or release permit.
 use crate::{
     security_graph_binding::GraphSource,
     security_graph_parameters::{GraphParameterBindings, GraphPolicyParameterCodec},
@@ -113,12 +112,6 @@ impl std::io::Write for Buffer {
         Ok(())
     }
 }
-/// Immutable original request/source/query/parameter/result declarations. This
-/// checked value contains no caller or native subject value and grants no permit.
-/// ```compile_fail
-/// use weft_postgresql::security_guarded_transport::GuardedGraphCandidate;
-/// fn replace(c: &mut GuardedGraphCandidate) { c.json = "{}".into(); }
-/// ```
 pub struct GuardedGraphCandidate {
     json: String,
     source_request_sha256: String,
@@ -127,7 +120,6 @@ pub struct GuardedGraphCandidate {
     query: GraphQueryCandidate,
 }
 impl GuardedGraphCandidate {
-    /// Exact canonical producer output INCLUDING its final newline.
     pub fn json(&self) -> &str {
         &self.json
     }
@@ -161,8 +153,6 @@ impl GuardedGraphCandidate {
         )
     }
 }
-/// Source-only candidate preparation via the original closed mapping request.
-/// Native source/caller/current-authority admission and guarded release remain required.
 pub fn prepare_guarded_graph_candidate(raw: &str) -> Result<GuardedGraphCandidate> {
     if raw.len() > 4_000_000 {
         return Err(fail());
@@ -216,8 +206,6 @@ struct ResultInput {
     source_output_json: String,
     batch_json: String,
 }
-/// Regenerate original producer output and check complete original-owner result
-/// cells. Does not authenticate native rows, authorize selection or publish data.
 pub fn inspect_guarded_graph_result(raw: &str) -> Result<String> {
     if raw.len() > 32_000_000 {
         return Err(fail());

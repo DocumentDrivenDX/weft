@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Build-issued, single-root fragments for compiler-free composed reads.
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlparser::{
@@ -1281,9 +1280,6 @@ pub fn prepare_generated_read_algebra_v5_json(raw: &str) -> Result<String> {
     Ok(output)
 }
 
-// Ordinary typed Page issuance is deliberately a separate family from the
-// Relay connection added in v5. The descriptor carries only compiler-owned
-// fragments; runtimes bind the requested size and continuation value.
 fn build_v6(request: Request, binding_digest: String, require_eligible: bool) -> Result<Value> {
     build_v6_internal(request, binding_digest, require_eligible, false)
 }
@@ -1359,8 +1355,6 @@ fn build_v6_internal(mut request: Request, binding_digest: String, require_eligi
         key_output["name"] = json!("__weft_page_key");
         key_output["nativeType"] = native_type;
         key_output["oid"] = json!(expected_oid);
-        // Page selection exposes public carrier metadata joined to the exact
-        // source Field, authored table column and request binding.
         let mut field_outputs = Vec::new();
         for (field_id, public_field) in root["fields"].as_object().ok_or("generated ordinary page fields absent")? {
             let source_ref = &public_field["sourceField"];
@@ -1423,8 +1417,6 @@ fn build_v6_internal(mut request: Request, binding_digest: String, require_eligi
                 "requestInputs":{"selectedFieldIds":{"allowed":root["fields"].as_object().ok_or("generated ordinary page fields absent")?.keys().cloned().collect::<Vec<_>>(),"ordered":true,"identity":true},"filterProgram":{"profile":"weft.generated-page-filter-program/1","identity":"canonical-exact-tree","predicateIdSet":"predicateIds.allowed","operators":["predicate","and","or","not"],"valueOrder":"depth-first-left-to-right","emptyExpression":null,"emptySql":"TRUE"},"predicateInputs":predicate_inputs,"predicateIds":{"allowed":root["predicates"].as_object().ok_or("generated ordinary page predicates absent")?.keys().cloned().collect::<Vec<_>>(),"ordered":true,"identity":true},"normalizedPredicateValues":{"occurrenceOrder":"depth-first-left-to-right-arity-one-predicate-leaves","exactCodecNormalization":true,"identity":true},"size":{"minimum":1,"maximum":1000,"exactInteger":true,"identity":true}}}
         });
         root["ordinaryPage"] = descriptor;
-        // Bind the complete root algebra (including inherited select/predicate
-        // SQL and all output metadata) without creating a recursive digest.
         let mut digest_root = root.clone();
         digest_root["ordinaryPage"]["continuation"]["fixed"].as_object_mut()
             .ok_or("generated Page continuation identity absent")?.remove("issuedProgramDigest");
@@ -1439,8 +1431,6 @@ fn build_v6_internal(mut request: Request, binding_digest: String, require_eligi
     Ok(output)
 }
 
-// Combined opt-in artifact: same independently issued /5 and /6 semantics,
-// with only the Page root digest rebound over the complete combined root.
 fn build_v7(request: Request, binding_digest: String) -> Result<Value> {
     build_v7_internal(request, binding_digest, false)
 }
@@ -1749,9 +1739,6 @@ mod tests {
             eprintln!("WEFT_GENERATED_READ_V6_BYTEA_JSON={}", weft_core::mutation::canonical(&artifact));
         }
 
-        // This helper vector exercises the exact compiler-owned join/output
-        // branch for char. The lifecycle admission profile rejects authored
-        // char storage before public Page issuance (text/varchar only).
         let char_ref = json!({"module":"demo","element":"short_code"});
         let char_public = json!({"sourceField":char_ref,"output":{"name":"field","carrier":"string","nullable":false}});
         let char_column = weft_core::raw_read::Column { logical:"short_code".into(), native:"short_code".into(), carrier:weft_core::raw_read::Carrier::String, nullable:false };
@@ -1817,8 +1804,6 @@ mod tests {
             .find(|p| p["operator"] == "eq" && p["arity"] == 1).unwrap()["sql"].as_str().unwrap();
         let predicate_pg = predicate.replace("%s", "$1");
         let nested_filter = format!("({}) AND (({}) OR ({}))", predicate_pg.replace("$1", "$1"), predicate_pg.replace("$1", "$2"), predicate_pg.replace("$1", "$3"));
-        // Runtime filter composition assigns a depth-first value slot to each
-        // repeated leaf; page continuation slots follow the filter group.
         let mut assembled_source = page["page"]["sourceSqlTemplate"].as_str().unwrap().replace("{{PUBLIC_PROJECTION}}", "");
         assembled_source = assembled_source.replace("$3::pg_catalog.int8", "$6::pg_catalog.int8").replace("$2::pg_catalog.text", "$5::pg_catalog.text").replace("$1::pg_catalog.text", "$4::pg_catalog.text");
         assembled_source = assembled_source.replace("{{FILTER}}", &nested_filter);

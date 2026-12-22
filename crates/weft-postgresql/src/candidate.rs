@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 mod application;
 mod relationships;
-// Candidate registered Truss adapter. Qualification remains explicit and host-owned.
 use crate::{
     access::ObjectProperty,
     binding::{Admission, PropertyHome},
@@ -270,8 +269,6 @@ impl Backend for Candidate {
                 return Err(fail("Selected field mapping is missing"));
             }
             for i in indexes {
-                // These are the registered synthetic codec pins for this candidate,
-                // never a claim that an arbitrary owner profile has been adopted.
                 let expected = json!({"identity":"candidate-test-profile","version":"0.1.0","sha256":weft_core::json::sha256(b"{}")});
                 if admitted.value["properties"][i]["homeProfile"] != expected {
                     return Err(fail(

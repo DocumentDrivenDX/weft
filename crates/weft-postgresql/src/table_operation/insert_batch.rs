@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Narrow set-based lowering for source-independent plain INSERT batches.
 use super::{Lower, q};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -27,7 +26,7 @@ fn slot_kind(slot: &Value) -> Option<&str> {
 }
 
 fn encoded_size<'a>(values: impl IntoIterator<Item = &'a Value>) -> Result<usize> {
-    let mut size = 2usize; // JSON array brackets.
+    let mut size = 2usize;
     let mut first = true;
     for value in values {
         if !first {
@@ -78,8 +77,6 @@ fn matrix_size(
         .ok_or("batch payload capacity exceeded")
 }
 
-/// Return `None` when the source profile cannot use the independent INSERT
-/// lowering; the caller then retains the established sequential SQL.
 pub(super) fn compile(
     operation: &AdmittedOperation,
     lower: &Lower<'_>,
@@ -153,8 +150,6 @@ pub(super) fn compile(
             row_expressions.insert(index, format!("i.{slot_name}"));
         }
     }
-    // Both per-input CTEs have one consumer. Keep them inline so the USING
-    // sort does not follow a redundant full-input tuplestore.
     ctes.push(format!(
         "umf_batch_source AS NOT MATERIALIZED (SELECT {} FROM pg_catalog.jsonb_array_elements($1::pg_catalog.jsonb) WITH ORDINALITY AS v(umf_value, umf_ordinality))",
         source_columns.join(", ")

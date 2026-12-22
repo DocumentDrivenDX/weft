@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Current Truss tagged-value selection. Pure compiler; host owns cuts and execution.
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use weft_core::{
@@ -98,7 +97,6 @@ impl CurrentTrussMutationBackend {
             local: None,
         })
     }
-    /// Separately admitted browser correspondence, never native release admission.
     pub fn new_browser(model:Artifact,binding:Artifact,pin:ModelPin)->MResult<Self>{
         let document=model.read()?;
         if document["umf"]!="0.10.0"||document["id"]!=pin.document_id||pin.sha256!=model.sha256{return Err(fail("Original browser model pin required"));}
@@ -412,14 +410,11 @@ mod native066_tests {
         assert!(result["sql"].as_str().unwrap().contains("\"truss\".\"object\""));
         assert_eq!(result["parameters"][0]["value"],json!({"string":"bar"}));
         assert!(result["obligations"][0].as_str().unwrap().contains("runtime0.66"));
-        // A runtime label cannot bypass native66's original manifest hash.
         let mut changed=binding.read().unwrap();changed["releaseSha256"]=json!("0".repeat(64));
         let utf8=changed.to_string();let bad=Artifact{media_type:"application/json".into(),sha256:weft_core::json::sha256(utf8.as_bytes()),utf8};
         let backend=CurrentTrussMutationBackend::new(model.clone(),bad.clone(),pin,vec!["Changed manifest refusal".into()]).unwrap();
         let refused=serde_json::to_value(backend.lower_selection(&selection,&model,&bad,2).unwrap()).unwrap();
         assert_eq!(refused["status"],"blocked");
-        // A recognized0.68 registration also cannot upgrade a wrong original
-        // manifest hash into qualified native selection lowering.
         let mut changed=bad.read().unwrap();changed["releaseId"]=json!("truss-catalog-runtime/0.68-candidate");
         let utf8=changed.to_string();let native068=Artifact{media_type:"application/json".into(),sha256:weft_core::json::sha256(utf8.as_bytes()),utf8};
         let pin:ModelPin=serde_json::from_value(fixture["modelPin"].clone()).unwrap();

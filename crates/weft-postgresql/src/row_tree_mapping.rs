@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/// Trusted compiler procedures selected by the embedding host, never model code.
 #[derive(Debug, Clone, Copy)]
 pub struct Procedures {
     pub field_identity: fn(&serde_json::Value) -> weft_core::error::Result<Vec<u8>>,
@@ -8,7 +7,6 @@ pub struct Procedures {
     pub node_source:
         fn(usize, &crate::value_definition::LayoutNode<'_>) -> weft_core::error::Result<String>,
 }
-// Original native topology packet for SQL lowering; identities are selected code.
 use crate::{
     property_definition::PropertyAdmission,
     registered_access::{Access, Location},
@@ -22,18 +20,13 @@ use weft_core::{
 };
 pub struct Mapping {
     pub topology_parameter: String,
-    /// Private custody SQL, not the public value carrier.
     pub custody_sql: String,
-    /// Native rows paired with original topology and stored-member paths.
     pub walk_sql: String,
     pub structural_integrity: String,
 }
 fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "emit", message)
 }
-/// Admit original topology and stage one typed metadata parameter atomically.
-/// The backend-selected procedure determines exact native field identity bytes;
-/// model bytes cannot select or load executable code.
 pub fn encode(
     property: &PropertyAdmission,
     access: &Access<'_>,
@@ -167,9 +160,6 @@ pub struct Body {
     pub structural_integrity: String,
     native_walk_prefix: String,
 }
-/// Intermediate assembly only: native structural/source prerequisites must still
-/// be established before publishing the logical body. Scalar SQL is trusted
-/// backend code and returns exact JSONB under alias w.r's native custody cells.
 pub fn body(
     property: &PropertyAdmission,
     access: &Access<'_>,
@@ -242,7 +232,6 @@ fn structure(parameter: &str, custody: &str) -> String {
     )
 }
 
-/// Backend-selected scalar rendering and its independent native/source predicate.
 pub struct NativeLeaf {
     pub value_sql: String,
     pub integrity_sql: String,
@@ -251,9 +240,6 @@ pub struct GuardedBody {
     pub body: Body,
     pub native_integrity: String,
 }
-/// Trusted procedures own byte/source and typed scalar meaning; guards cannot
-/// be omitted merely because the reconstructed logical body satisfies UMF.
-/// All per-row predicates require TRUE (NULL is a refusal).
 pub fn guarded_body(
     property: &PropertyAdmission,
     access: &Access<'_>,

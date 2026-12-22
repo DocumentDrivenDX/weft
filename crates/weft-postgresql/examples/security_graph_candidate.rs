@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-only reified graph compiler handoff; no native execution permission.
 use std::io::{Read,Write};
 use serde_json::json;
 use weft_core::{error::{Diagnostic,Result},json::{checked_json,sha256},security_mapping_transport::with_security_mapping_context};

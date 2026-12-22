@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original relationship/key custody and trusted directed edge access.
 use crate::{
     binding::Admission, leaf_codec_definition::OriginalArtifact,
     record_definition::RecordAdmission, row_join_definition::Column, Identifier, Parameters,
@@ -18,8 +17,6 @@ use weft_core::{
 fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "binding", message)
 }
-/// All physical meanings are selected by trusted Rust composition over an exact
-/// inventory. Binding content cannot select executable procedures or SQL.
 pub struct Selection<'a> {
     pub profile: &'a Value,
     pub inventory: &'a OriginalArtifact,
@@ -233,9 +230,6 @@ impl RelationshipAdmission {
             to_type_column: column(to_type_column)?,
         })
     }
-    /// Prepare a separate key-reading target scan using the original target
-    /// Record and every authored key component. Target fields retain independent
-    /// admissions even when source and target keys have different arities.
     pub fn prepare_target<'a>(
         &self,
         context: &weft_core::backend::Context<'_>,
@@ -342,8 +336,6 @@ impl RelationshipAdmission {
         )?;
         Ok(PreparedTarget { plan, prepared })
     }
-    /// Observe all selected relationship edges and owners independently of
-    /// result filters/limits. Hosts must enforce zero violations before results.
     pub fn integrity_checks(
         &self,
         binding: &Admission,
@@ -420,8 +412,6 @@ impl RelationshipAdmission {
         *parameters = staged;
         Ok(vec![endpoint, cardinality])
     }
-    /// Direction and binding cut must match the admitted original traversal.
-    /// Correlation uses native object IDs, never logical key tokens.
     pub fn correlate(
         &self,
         binding: &Admission,
@@ -663,7 +653,6 @@ mod tests {
                     3 => wrong.to.revision = "wrong".into(),
                     _ => wrong.target_key.id = "wrong".into(),
                 }
-                // A single-field reverse is unchanged; explicitly substitute its identity.
                 if mutation == 2 {
                     wrong.source_key.fields[0].element = "wrong".into();
                 }
@@ -732,8 +721,6 @@ mod tests {
     }
 }
 
-/// Target key preparation carries its exact synthetic plan for downstream
-/// custody checks. It is not a detached target result query or publication gate.
 pub struct PreparedTarget<'a> {
     pub plan: weft_core::application_ir::Plan,
     pub prepared: crate::registered_access::Prepared<'a>,

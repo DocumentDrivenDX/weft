@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Experimental raw PostgreSQL 18 reads. No connection or execution authority.
-//! WR-B7 / WR-A14: one schema, declared to-one joins, closed read-only SQL AST.
 use serde::Serialize;
 use serde_json::{json, Value as Json};
 use sqlparser::ast::*;
@@ -378,9 +376,6 @@ impl<'a> Lower<'a> {
             let numerator=format!("(pg_catalog.sum({}::pg_catalog.numeric) * {power}::pg_catalog.numeric)",c.sql);
             let quotient=format!("pg_catalog.div({numerator}, {count})");
             let remainder=format!("pg_catalog.abs(pg_catalog.mod({numerator}, {count}))");
-            // Integer quotient and exact remainder select the nearest integer;
-            // exact half ties choose its even neighbor for either sign. Decimal
-            // multiplication restores the scale without rounded division.
             let sql=format!("CASE WHEN {count}=0 THEN NULL::pg_catalog.numeric ELSE pg_catalog.round(({quotient} + CASE WHEN (2*{remainder})>{count} OR ((2*{remainder})={count} AND pg_catalog.mod(pg_catalog.abs({quotient}),2)=1) THEN pg_catalog.sign({numerator}) ELSE 0 END) * {factor}::pg_catalog.numeric, {scale}) END");
             return Ok(Scalar{sql,carrier:Carrier::Decimal,nullable:true,aggregate:true,fields:c.fields});
         }
@@ -539,8 +534,6 @@ impl<'a> Lower<'a> {
                     let query_terms=format!("pg_catalog.tsvector_to_array(pg_catalog.to_tsvector('{configuration}'::pg_catalog.regconfig, {}))",prefix.sql);
                     return Ok(if function==["matches_all_terms"] {format!("({query_terms} OPERATOR(pg_catalog.<@) {field_terms})")} else {format!("({query_terms} OPERATOR(pg_catalog.&&) {field_terms})")});
                 }
-                // PostgreSQL's strict prefix function compares the actual UTF-8
-                // text bytes. No pattern is formed and NULL remains UNKNOWN.
                 self.used_functions.borrow_mut().insert("pg_catalog.starts_with".into());
                 Ok(format!("pg_catalog.starts_with({} COLLATE pg_catalog.\"C\", {} COLLATE pg_catalog.\"C\")", field.sql, prefix.sql))
             }
@@ -673,9 +666,6 @@ impl<'a> Lower<'a> {
     }
 }
 pub(crate) fn lower(admitted: &AdmittedRead) -> Result<Json> { lower_profile(admitted,true) }
-/// `lower` without the binding echo (`binding` is null) and without
-/// `structuralDigest`. The generated-read issuer compiles many statements and
-/// reads neither; both only serialize the whole binding, and neither can refuse.
 pub(crate) fn lower_unsealed(admitted: &AdmittedRead) -> Result<Json> {lower_profile_inner(admitted,true,false,false,&[],None,source_core_version(admitted),false)}
 fn source_core_version(_admitted:&AdmittedRead)->&'static str{"0.10.0"}
 pub(crate) fn lower_search_input(admitted:&AdmittedRead)->Result<Json>{lower_profile_inner(admitted,false,false,false,&[],None,source_core_version(admitted),true)}
@@ -844,9 +834,6 @@ fn lower_profile_inner(admitted: &AdmittedRead, bounded:bool,preserve_source_lim
             sql,
             l.predicate(on, false)?
         );
-        // Equality to a required target Key rejects NULL source tuples. An
-        // INNER edge proves this source and its exact ancestor chain present;
-        // independent LEFT siblings and descendants remain nullable.
         if !left {
             let mut ancestor=Some(old.clone());
             while let Some(alias)=ancestor {
@@ -1177,8 +1164,6 @@ fn lower_profile_inner(admitted: &AdmittedRead, bounded:bool,preserve_source_lim
     let mut result = json!({"version":if bounded{"weft.raw-read/0.1"}else{"weft.search-input/0.1"},"status":"compiled","target":r.target,"sql":sql,"parameters":r.parameters,"parameterOrder":l.slots,"outputs":outputs,"obligations":obligations,"binding":sealed.then_some(&r.binding),"sourceSql":r.sql,"lockSql":lock_sql,"cursorParameters":cursor_parameters,"cursorOutputs":cursor_outputs,"cursorOrdering":cursor_ordering,"referencedTables":referenced_tables});
     result["privilegeInventory"]=privilege_inventory;
     if admitted.native_lifecycle().is_some(){result["version"]=json!("weft.table-read/0.1");}
-    // Related target fragments may contain source slots not merged until the
-    // final composition. Only seal DBAPI transport once that inventory is final.
     if additional_predicate.is_none() { crate::dbapi::attach(&mut result)?; }
     crate::native_catalog_fence::seal_version(&mut result)?;
     if sealed {

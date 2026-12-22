@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Candidate scalar access templates for JSONB and typed row storage.
-//! Returned integrity predicates are prerequisites, never query filters.
 use crate::{qualified, CatalogDomain, Identifier, Parameters};
 use serde_json::json;
 use weft_core::{
@@ -22,7 +20,6 @@ pub struct ObjectProperty<'a> {
     pub property_id: &'a str,
     pub logical_type: &'a LogicalType,
 }
-/// Exact native numeric predicates; no casts to a narrowing SQL domain.
 fn numeric_domain(ty: &LogicalType, value: &str) -> Result<String> {
     let invalid = || Diagnostic::new("WFT-BINDING", "lower", "Numeric facets are incomplete");
     Ok(match ty.family {
@@ -57,9 +54,6 @@ fn numeric_domain(ty: &LogicalType, value: &str) -> Result<String> {
     })
 }
 impl ObjectProperty<'_> {
-    /// Location templates consume a separately validated candidate mapping.
-    /// A host must validate integrity and exact domain in the same admitted view
-    /// before evaluating casts, filters or publishing any result.
     pub fn props(&self, parameters: &mut Parameters) -> Result<ScalarAccess> {
         self.require_scalar_domain()?;
         let mut native = Parameters::default();

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! ABI1.2 source choices from the original typed plan; no SQL recognition.
 use super::*;
 
 pub(super) fn query_abi_pin()->serde_json::Value {
@@ -21,8 +20,6 @@ impl Build<'_> {
         let alias=Identifier::new(&scan.occurrence)?.sql();
         let binding=self.binding_slot.clone();
         if self.selective_sources {
-            // Every other filter remains outside this complete bounded candidate
-            // source. Exceeding its budget refuses, never cuts a sparse page.
             for predicate in &self.plan.filters {
                 if let app::Predicate::Equal{left,right}=predicate {
                     if left.scan!=scan.occurrence {continue;}
@@ -59,8 +56,6 @@ impl Build<'_> {
                 }
             }
         }
-        // Preserve the old source's complete bag and source-bound-before-filter
-        // contract for every path outside the new finite optimization subset.
         if let Some(key)=&self.plan.page_key {
             Ok(format!("\"truss\".\"{}\"({binding}::pg_catalog.jsonb,{native_type}::pg_catalog.int4,{}) AS {alias}",self.native("query_page_objects"),literal(&key.id)?))
         } else {

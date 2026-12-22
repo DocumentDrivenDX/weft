@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Diagnostic native predicate lowering from the original admitted IR.
-//! Not a registered security backend, result contract, or execution permit.
 use std::collections::BTreeMap;
 use serde_json::{Value,json};
 use weft_core::{error::{Diagnostic,Result},model::Catalog,security_ir::{SecurityLogicalPlan,Expression,Term,Binding,Effect,Disposition},security_ontology::SecurityRef};
@@ -71,13 +69,7 @@ impl Render<'_>{
   Expression::Exists{slot,association,condition}=>{if vars.contains_key(slot){return Err(fail());}let a=association.record().ok_or_else(fail)?;let tid=self.type_id(a)?;let mut nested=vars.clone();nested.insert(*slot,a.clone());let condition=self.expression(condition,resource,&nested,depth+1,&format!("{path}/where"))?;format!("(SELECT CASE WHEN pg_catalog.bool_or(t.truth IS TRUE) THEN TRUE WHEN pg_catalog.bool_or(t.truth IS NULL) THEN NULL::pg_catalog.bool ELSE FALSE END FROM (SELECT ({condition}) AS truth FROM truss.object AS v{slot} WHERE v{slot}.type_id={tid}) AS t)")}
  };if sql.len()>1_048_576{return Err(fail());}Ok(sql)}
 }
-/// Requires actual owner plan/catalog objects and a truthful native assessment.
-/// Subjects are explicit fixture rows, not authenticated principals. Complete
-/// field-domain-valid facts and valid declared witness keys are prerequisites;
-/// the SQL expression does not itself establish native fact admission.
 pub fn render(plan:&SecurityLogicalPlan,catalog:&Catalog,assessment:&Value)->Result<Value>{Ok(render_inner(plan,catalog,assessment,None)?.value)}
-/// Explicit graph-source correspondence with mandatory complete endpoint guards.
-/// Success remains a pure candidate declaration, not a native permission.
 pub fn render_graph(plan:&SecurityLogicalPlan,catalog:&Catalog,source:&crate::security_graph_binding::GraphSource)->Result<Value>{Ok(render_graph_with_sources(plan,catalog,source)?.value)}
 pub(crate) struct RenderedGraph {pub(crate) value:Value,pub(crate) policy_source_paths:Vec<String>}
 pub(crate) fn render_graph_with_sources(plan:&SecurityLogicalPlan,catalog:&Catalog,source:&crate::security_graph_binding::GraphSource)->Result<RenderedGraph>{

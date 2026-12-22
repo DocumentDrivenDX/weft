@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Parameterized PG18 programs for original declared operations. No execution.
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use weft_core::raw_read::Carrier;
@@ -455,8 +454,6 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
                         )
                     }
                 } else {
-                    // Mixed directions require a lexicographic disjunction. Bind
-                    // each scalar once; no sign flips, casts or precision loss.
                     (0..fields.len())
                         .map(|i| {
                             let mut terms = (0..i)
@@ -664,9 +661,6 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
             _ => return Err("operation mutation unsupported"),
         }
     };
-    // A data-modifying CTE always completes its effects. The aggregate gate
-    // raises a runtime SQL error on excess effects, so PG rolls back the entire
-    // statement rather than clipping a write or returning an unbounded frame.
     let sql = if read {
         let visible = outputs
             .iter()
@@ -677,8 +671,6 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
                 ))
             })
             .collect::<Result<Vec<_>>>()?;
-        // octet_length measures uncompressed data even when PostgreSQL keeps a
-        // small TOAST pointer/compressed datum; pg_column_size is insufficient.
         let sizes = visible
             .iter()
             .map(|name| {

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original-admission PostgreSQL selection lowering; no connection, guard or authorization issuer.
 use crate::native_comparator_definition::{Operation, Strategy};
 use crate::{
     binding::Admission,
@@ -18,8 +17,6 @@ use weft_core::{
     mutation::{Artifact, MResult, MutationDiagnostic},
     mutation_backend::*,
 };
-/// Original inventory interpretation supplied by trusted host registration.
-/// Host must qualify exact native int8 columns/source custody before executing output.
 pub struct NativeObjectColumns {
     pub inventory: crate::leaf_codec_definition::OriginalArtifact,
     pub relation_identity: String,
@@ -211,7 +208,6 @@ impl OriginalMutationBackend {
                 "Mutation read only admits original object homes",
             ));
         }
-        // Fixed Truss object roles are explicit host selections, never inferred from a business name.
         if read.mutation_relation_identity() != self.columns.relation_identity {
             return Err(fail(
                 "ACTION",
@@ -245,8 +241,6 @@ impl OriginalMutationBackend {
             alias.sql(),
             original(Identifier::new(&self.columns.version.name))?.sql()
         );
-        // inspect_selection above validated structure and domains; the shared
-        // decoder only re-reads the admitted predicate.
         let predicate = selection::walk(
             &program["predicate"],
             |_| Ok(()),
@@ -343,7 +337,6 @@ impl OriginalMutationBackend {
                     "Native row mutation selection needs separate qualification",
                 ));
             };
-            // Reuse the original scalar codec and source-home admission. Metadata member/type constants are admitted and quoted.
             let mut slots = crate::Parameters::default();
             let location = original(property.home.props_location(&alias, &mut slots))?;
             let replace = |text: &str| -> MResult<String> {
@@ -428,7 +421,6 @@ impl OriginalMutationBackend {
                 let range = original(comparator.numeric_domain_sql(&carrier))?;
                 domain = format!("({domain}) AND CASE WHEN {lexical} THEN {range} ELSE FALSE END");
             }
-            // Every referenced Key/predicate value is checked over the complete owner population before WHERE.
             preflight.push(SelectionPreflight{sql:format!("SELECT count(*)::pg_catalog.text AS violations FROM {source} WHERE ({scope}) AND ({domain}) IS DISTINCT FROM TRUE"),parameters:vec![]});
             fields.insert(
                 weft_core::mutation::canonical(&reference),
@@ -528,8 +520,6 @@ fn render(
             let token = value["integerToken"]
                 .as_str()
                 .ok_or_else(|| fail("ACTION", "Integer token absent"))?;
-            // An explicit native representation subset, independent of exact mathematical-domain admission.
-            // Preserve the original token; refuse representations outside the qualified PostgreSQL cast range.
             let exponent = token.split(['e', 'E']).nth(1);
             if token.len() > 256
                 || exponent.is_some_and(|e| {
