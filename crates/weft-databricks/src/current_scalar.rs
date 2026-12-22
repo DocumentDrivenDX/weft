@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Same-original conditional Databricks scalar SQL. Native hosts own authority.
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -112,7 +111,6 @@ pub struct ResultColumn {
     pub exposure: String,
     pub encoding: String,
 }
-/// Immutable compiler output, never a native permit or imported report.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum CurrentTarget { Databricks, Spark }
 impl CurrentTarget {
@@ -310,23 +308,18 @@ impl Build<'_> {
         }
     }
 }
-/// Lower only through the actual issued typed operand context. The supplied
-/// native materialization binding is a declaration, not authentication or proof
-/// of its values/modes. It must be supplied and verified by a held native issuer.
 pub fn lower<'a>(
     context: &'a CurrentQueryOperands<'a>,
     binding_json: &str,
 ) -> Result<CurrentScalarSql<'a>> {
     parse(context, binding_json, false, CurrentTarget::Databricks,false)
 }
-/// Explicit original signed64 SUM context; never a native permission.
 pub fn lower_original_sum<'a>(
     context: &'a CurrentQueryOperands<'a>,
     binding_json: &str,
 ) -> Result<CurrentScalarSql<'a>> {
     parse(context, binding_json, true, CurrentTarget::Databricks,false)
 }
-/// Explicit bounded Unicode scalar contributor compiler; host admission remains mandatory.
 #[cfg(feature="bounded-current-string-candidate")]
 pub fn lower_bounded_contributors<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str)->Result<CurrentScalarSql<'a>> {parse(context,binding_json,false,CurrentTarget::Databricks,true)}
 fn parse<'a>(
@@ -493,8 +486,6 @@ fn lower_binding<'a>(
         {
             return Err(fail());
         }
-        // Both the original selected meaning and its effective domain must be supported;
-        // a different DTO cannot hide an unsupported original structured/nullable Field.
         for id in [field, &value.domain] {
             let descriptor = original
                 .catalog()
@@ -572,8 +563,6 @@ fn lower_binding<'a>(
     if selected.len() != expected.len() {
         return Err(fail());
     }
-    // Grouped scalar projection requires the exact same effective scalar expression.
-    // Different read/raw domains or contributors need a separately qualified fold.
     for (i, o) in plan.outputs.iter().enumerate() {
         if let app::Expression::Field { scan, identity } = &o.expression {
             if plan.aggregate {
@@ -1299,7 +1288,6 @@ mod tests {
     }
 }
 
-/// Optional conditional result comparison; actual lowering precedes all input evaluation.
 #[cfg(feature="current-query-refinement-candidate")]
 pub fn check_contributors<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str,input_json:&str)->Result<Value>{
     (||{
@@ -1308,7 +1296,6 @@ pub fn check_contributors<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:
         refine_actual(context,actual,binding.values,binding_json,input_json,weft_core::current_query_refinement::Encoding::Contributors)
     })().map_err(|_|refinement_failure())
 }
-/// Optional conditional result comparison; actual lowering precedes all input evaluation.
 #[cfg(feature="current-query-refinement-candidate")]
 pub fn check_original_sum<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str,input_json:&str)->Result<Value>{
     (||{
@@ -1353,12 +1340,10 @@ fn refine_actual<'a>(context:&'a CurrentQueryOperands<'a>,actual:CurrentScalarSq
     Ok(report)
 }
 
-/// Explicit local Spark contributor dialect; never a Databricks fallback or SUM profile.
 #[cfg(feature="current-spark-scalar-candidate")]
 pub fn lower_spark_contributors<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str)->Result<CurrentScalarSql<'a>>{
     parse(context,binding_json,false,CurrentTarget::Spark,false).map_err(|_|Diagnostic::new("WFT-CURRENT-SPARK-SQL","capability","Conditional current Spark SQL refused"))
 }
-/// The same-original Spark lowerer owns the artifact anchors before comparison.
 #[cfg(feature="current-spark-scalar-candidate")]
 pub fn check_spark_contributors<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str,input_json:&str)->Result<Value>{
     (||{

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-bound finite Unity Catalog current scalar-predicate compiler (request 0.2).
-//! This module is additive to unity_current_read/0.1 and performs no host I/O.
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use weft_core::raw_read;
@@ -33,10 +31,6 @@ pub(super) fn checked_ref(v: &Value) -> Result<(String, String)> {
 }
 fn quote_literal(s: &str) -> Result<String> {
     if s.contains('\0') || s.len() > 4096 { return Err("bounded non-NUL STRING literal required"); }
-    // The shared Weft SQL parser uses PostgreSQL string rules with
-    // backslash-escapes disabled: doubled quotes decode to the authored value,
-    // while authored backslashes remain ordinary UTF-8 data. Lower recognizes
-    // this private typed marker and emits only an ASCII UTF-8 hex decode.
     Ok(format!("__weft_utf8_value('{}')", s.replace('\'', "''")))
 }
 pub(super) fn valid_parameter_name(s: &str) -> bool {
@@ -49,8 +43,6 @@ pub(super) struct Source {
     pub(super) table_module: String,
     pub(super) record_id: String,
     pub(super) record_name: String,
-    fields: BTreeMap<String, SourceField>, // Record membership identity -> source facts
-    sum_fields: BTreeMap<String, SumField>, // Only the additive SUM owner reads this map.
 }
 pub(super) struct SumField {
     pub(super) name: String,
@@ -114,10 +106,6 @@ pub(super) fn source_profile(model: &Value, table_ref: &Value) -> Result<Source>
     Ok(Source{table_module:module_id,record_id,record_name,fields,sum_fields:BTreeMap::new()})
 }
 
-/// SUM-only predicate facts. Unlike the historical predicate profile, this
-/// constructor retains every original Record member but admits only reached
-/// STRING/BOOLEAN predicate leaves; unselected vectors/binary/extensions stay
-/// present in the checked source and are never projected into these facts.
 pub(super) fn source_profile_for_sum(model: &Value, table_ref: &Value) -> Result<Source> {
     let (module_id,record_id)=checked_ref(table_ref)?;
     let modules=model["modules"].as_array().ok_or("source modules required")?;
@@ -427,8 +415,6 @@ mod tests {
         let in_text=in_sql["sql"].as_str().unwrap();let not_in_text=not_in_sql["sql"].as_str().unwrap();
         assert!(in_text.contains("WHEN `r`.`customer_id` IS NULL THEN CAST(NULL AS BOOLEAN)"), "SQL: {in_text}");
         assert!(in_text.contains("WHEN FALSE THEN TRUE ELSE FALSE END"), "SQL: {in_text}");
-        // S8 deliberately treats explicit NULL elements as non-matching:
-        // non-null LHS is FALSE for IN and TRUE after NOT; null LHS stays UNKNOWN.
         assert!(not_in_text.contains("NOT ((CASE WHEN `r`.`customer_id` IS NULL THEN CAST(NULL AS BOOLEAN)"), "SQL: {not_in_text}");
         assert!(not_in_text.contains("WHEN FALSE THEN TRUE ELSE FALSE END"), "SQL: {not_in_text}");
         let empty_in=response(request(json!({"kind":"in","fieldRef":{"module":"sales","element":"note"},"values":[]}),json!([])));

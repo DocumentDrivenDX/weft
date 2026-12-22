@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Raw Spark/Delta lowering from the same core-admitted read AST.
-//! Administrative local profile; no Unity Catalog service qualification.
 use serde_json::{json, Value as J};
 use sqlparser::ast::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -151,9 +149,6 @@ impl Lower<'_> {
                     };
                     Ok((
                         if self.unity_current_binary_strings {
-                            // Generic string AST literals are not an admissible escape hatch
-                            // for this profile; typed authored strings use the private
-                            // __weft_utf8_value marker and an unambiguous native hex decode.
                             return Err("current STRING literals require the typed UTF-8 marker");
                         } else {
                             format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'"))
@@ -455,7 +450,6 @@ pub(crate) fn lower_transaction(a: &AdmittedRead) -> Result<J> {
 pub(crate) fn lower_current(a: &AdmittedRead, catalog: &str) -> Result<J> {
     lower_inner(a, false, Some(catalog), None, false, false, false, false, false)
 }
-// Only sibling compiler admission may supply these already validated projections.
 pub(crate) fn lower_current_projected(
     a: &AdmittedRead,
     catalog: &str,
@@ -466,22 +460,18 @@ pub(crate) fn lower_current_projected(
 pub(crate) fn lower_current_shaped(a: &AdmittedRead, catalog: &str) -> Result<J> {
     lower_inner(a, false, Some(catalog), None, true, false, false, false, false)
 }
-/// Finite keyless current reads have no cursor or uniqueness preflight. This
-/// distinct internal entrypoint is used only by the source-bound v0.2 owner.
 pub(crate) fn lower_current_finite_keyless_shaped(
     a: &AdmittedRead,
     catalog: &str,
 ) -> Result<J> {
     lower_inner(a, false, Some(catalog), None, true, false, true, false, false)
 }
-/// Finite current predicate profile: same bounded keyless shape, with explicit binary STRING ordering.
 pub(crate) fn lower_current_finite_predicate_shaped(
     a: &AdmittedRead,
     catalog: &str,
 ) -> Result<J> {
     lower_inner(a, false, Some(catalog), None, true, false, true, true, false)
 }
-/// Exact finite-current count/group lowering; separate from administrative HLL.
 pub(crate) fn lower_current_finite_summary_shaped(a: &AdmittedRead, catalog: &str) -> Result<J> {
     if let SetExpr::Select(select) = a.query().body.as_ref() {
         if matches!(select.projection.as_slice(), [SelectItem::ExprWithAlias { expr: Expr::Exists { .. }, .. }]) {
@@ -490,8 +480,6 @@ pub(crate) fn lower_current_finite_summary_shaped(a: &AdmittedRead, catalog: &st
     }
     lower_inner(a, false, Some(catalog), None, true, false, true, true, true)
 }
-/// Dedicated exact finite-SUM lowering. This does not enter the older COUNT
-/// projection branch or widen its native admission profile.
 pub(crate) fn lower_current_finite_sum_shaped(a: &AdmittedRead, catalog: &str) -> Result<J> {
     crate::unity_current_sum_lowering::lower_current_exact(a, catalog)
 }
@@ -692,8 +680,6 @@ fn lower_inner(
     {
         return Err("keyless lowering is reserved for finite current selections without a Key");
     }
-    // Spark LONG has a finite native domain. Unbounded core integers must never
-    // be silently narrowed by this backend. Decimal shapes require own profile.
     if !(current_catalog.is_some() && current_shapes || spark_shapes)
         && table
             .columns
@@ -868,8 +854,6 @@ fn lower_inner(
                         .ok_or("aggregate ordering must name an original projected output")?,
                     e => {
                         let c = l.column(e)?;
-                        // groups holds the same UTF8_BINARY-collated
-                        // comparison keys emitted into GROUP BY.
                         let key = if c.1 == Carrier::String {
                             format!("{} COLLATE UTF8_BINARY", c.0)
                         } else {
@@ -1023,8 +1007,6 @@ mod tests {
             assert_eq!(actual["version"], response);
             assert_eq!(actual["status"], "blocked");
             assert_eq!(actual["diagnostics"][0]["code"], code);
-            // A generic raw-read target is not stripped to manufacture a valid
-            // owner request; the exact SUM/AVG grammar rejects the extra key.
             let extra = output(json!({"version":version,"target":"spark-delta4"}));
             assert_eq!(extra["version"], response);
             assert_eq!(extra["status"], "blocked");
@@ -1040,9 +1022,6 @@ mod tests {
     }
     #[test]
     fn aggregate_grouping_projection_and_approx_argument_collate_strings() {
-        // Finding 3: case variants of a UTF8_LCASE grouping key must stay
-        // separate groups, so grouping, its projection and the approximate
-        // argument all compare under UTF8_BINARY.
         let mut r = request();
         r["parameters"] = json!([]);
         r["sql"] = json!("SELECT o.status AS status, APPROX_COUNT_DISTINCT(o.id) AS estimated FROM sales.order o GROUP BY o.status ORDER BY o.status DESC LIMIT 3");

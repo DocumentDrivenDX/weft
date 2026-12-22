@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact base-10^19 signed-limb arithmetic used by the finite Unity SUM profile.
-//! This module is pure arithmetic; it does not authorize or execute native SQL.
 
 const BASE: u128 = 10_000_000_000_000_000_000;
 const MAX_POPULATION: u64 = i64::MAX as u64;
@@ -30,8 +28,6 @@ struct Magnitude {
     low: u64,
 }
 
-/// Reconstruct a canonical coefficient from checked aggregate state.
-/// `None` denotes the SQL NULL result for empty/all-null input.
 pub(crate) fn coefficient(state: SignedLimbs) -> Result<Option<String>, &'static str> {
     if state.malformed {
         return Err("WFT-CAPABILITY: malformed native numeric text");
@@ -73,8 +69,6 @@ pub(crate) fn coefficient(state: SignedLimbs) -> Result<Option<String>, &'static
 }
 
 fn normalize(high: u128, low_total: u128, n: u64) -> Result<Magnitude, &'static str> {
-    // Each term is < B and there are at most n terms. The proof bound also
-    // guards corrupted owner/native aggregate state before reconstruction.
     let bound = (n as u128)
         .checked_mul(BASE - 1)
         .ok_or("WFT-CAPABILITY: limb bound overflow")?;
@@ -136,8 +130,6 @@ fn subtract(larger: Magnitude, smaller: Magnitude) -> Result<Magnitude, &'static
     }
 }
 
-/// Lower the closed owner-generated SUM SELECT into a complete bounded native
-/// program. The query AST is inspected before any identifier enters SQL.
 pub(crate) fn lower_current_exact(a: &AdmittedRead, catalog: &str) -> JsonResult<JsonValue> {
     let r = a.request();
     if r.target != "unity-catalog-current" || r.binding.tables.len() != 1 || r.row_cap == 0 {
@@ -182,7 +174,6 @@ pub(crate) fn lower_current_exact(a: &AdmittedRead, catalog: &str) -> JsonResult
     }
     let mut measure_specs=Vec::new();
     if select.projection.is_empty() || select.projection.len() > 8 { return Err("SUM output bound required"); }
-    // Emit the public schema once, below, from the checked grouped plan.
     let mut outputs=Vec::new();
     let mut seen= BTreeSet::new();
     let mut projected_groups=Vec::new();
@@ -297,10 +288,6 @@ pub(crate) fn lower_current_exact(a: &AdmittedRead, catalog: &str) -> JsonResult
         let present=pos("__present");
         let n=pos("__n"); let ph=pos("__ph"); let pl=pos("__pl"); let nh=pos("__nh"); let nl=pos("__nl");
         let bad=pos("__bad");
-        // Preserve the three distinct native states: truly empty global
-        // aggregate (all MAX/SUM values NULL), nonempty all-null input (0
-        // flags/count/limbs), and at least one exact nonnull value. Every
-        // other combination is uncertain and therefore a capability error.
         let empty=format!("{present} IS NULL AND {bad} IS NULL AND {n} IS NULL AND {ph} IS NULL AND {pl} IS NULL AND {nh} IS NULL AND {nl} IS NULL");
         let all_null=format!("{present}=0 AND {bad}=0 AND {n}=0 AND {ph}=0 AND {pl}=0 AND {nh}=0 AND {nl}=0");
         let populated=format!("{present}=1 AND {bad}=0 AND {n} BETWEEN 1 AND {MAX_POPULATION} AND {ph} IS NOT NULL AND {pl} IS NOT NULL AND {nh} IS NOT NULL AND {nl} IS NOT NULL AND {ph}>=0 AND {pl}>=0 AND {nh}>=0 AND {nl}>=0 AND {} IS NOT NULL AND {} IS NOT NULL AND {} IS NOT NULL AND {} IS NOT NULL",
@@ -456,9 +443,6 @@ mod tests {
         assert_eq!((term_high, term_low), (BASE - 1, BASE - 1));
         let high = 2 * term_high;
         let low = 2 * term_low;
-        // Two non-null maximum coefficients are represented by the true
-        // aggregate limb totals; `nonnull_count` validates population and is
-        // never used as an implicit multiplier.
         assert_eq!(coefficient(state(high, low, 0, 0, 2)).unwrap(),
             Some("199999999999999999999999999999999999998".into()));
         let mut bad = state(0, 0, 0, 0, 1);

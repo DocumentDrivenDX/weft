@@ -4,28 +4,21 @@ pub mod binding;
 pub mod candidate;
 pub mod mathematical_integer;
 
-/// Engine-pinned candidate registration for the B-007 native support review.
 pub mod native_profile;
 pub mod managed_20261016;
 
-/// Native-semantics-qualified registration; explicit host obligations remain mandatory.
 pub mod qualified_profile;
 
-/// Explicit finite coefficient lowering for exact 0.3 row arithmetic.
 pub mod arithmetic;
 
-/// Explicit required String set/count composition; preserves prior arithmetic profile.
 pub mod count_distinct;
 
 pub mod count_having;
 
-/// Explicit scalar String outer-join profile.
 pub mod left_join;
 
-/// Explicit Backend03 candidate; native acceptance remains a host obligation.
 pub mod paths;
 
-/// Separate required-root bounded key candidate; no implicit upgrade.
 pub mod paths_keys;
 
 pub mod paths_keys_having;
@@ -37,10 +30,8 @@ pub mod managed_current_pages_xxhash64;
 
 pub mod implicit_arithmetic;
 
-/// Explicit candidate-only compatible physical revisions; historical versions reject it.
 pub mod compatible_profile;
 
-/// Conditional same-original current-value SQL; hosts own native admission.
 pub mod current_scalar;
 
 pub mod raw_read;
@@ -55,12 +46,10 @@ pub mod raw_action;
 
 pub mod raw_bulk;
 
-/// Separate authored-Key page language candidates; no historical profile relabeling.
 pub mod authored_pages;
 
 pub mod unity_search;
 
-/// Source-pinned finite Unity Catalog current-read compilation.
 pub mod unity_current_read;
 mod unity_current_predicate;
 mod unity_current_summary;
