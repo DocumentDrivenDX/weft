@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact literal tokens and their value-domain checks. Tokens are never converted
-//! through native floats; the original text is what a compiler retains.
 use crate::{
     diagnostic::{Diagnostic, Result},
     types::{FamilySet, LogicalType, ScalarFamily, Span},
@@ -13,23 +11,14 @@ pub enum LiteralKind {
     String,
     Boolean,
 }
-/// A source literal token: base-ten number text, string text, or `true`/`false`.
 #[derive(Debug, Clone)]
 pub struct Literal {
     pub value: String,
     pub kind: LiteralKind,
     pub span: Span,
 }
-/// Largest token any exact check reads.
 pub const MAX_TOKEN: usize = 4_000_000;
 
-/// Check that `input` is a value of `expected`'s family and facets.
-///
-/// Core families keep their weft-sql 0.1 rules. `Timestamp` takes a string token
-/// in the RFC 3339 exact-instant profile ([`crate::exact_instant`]); `Float`
-/// takes a number token whose nearest binary64 value is finite. Those two
-/// families exist only in [`ScalarFamily`]; weft's core [`crate::types::Family`]
-/// cannot name them.
 pub fn check_literal<F: FamilySet>(input: &Literal, expected: &LogicalType<F>) -> Result<()> {
     let error = |code, message| Diagnostic::new(code, "type", message).at(&input.span);
     match (&input.kind, expected.family.widen()) {
@@ -115,8 +104,6 @@ pub fn check_literal<F: FamilySet>(input: &Literal, expected: &LogicalType<F>) -
     Ok(())
 }
 
-/// UMF `floatToken` grammar (`-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?`) whose
-/// nearest IEEE 754 binary64 value is finite. The token itself stays the value.
 pub fn validate_float_token(value: &str) -> Result<()> {
     let fail = || Diagnostic::new("WFT-NUMERIC-DOMAIN", "type", "Finite float token required");
     if value.len() > MAX_TOKEN { return Err(fail()); }
@@ -142,11 +129,6 @@ pub fn validate_float_token(value: &str) -> Result<()> {
     }
 }
 
-/// Exact decimal arithmetic: the integer coefficient `c` with `token == c * 10^-scale`.
-///
-/// Accepts UMF number tokens with an optional exponent. Returns `None` when the
-/// token is malformed, needs more than `scale` fractional digits, or has more than
-/// `precision` coefficient digits. Callers attach their own diagnostic.
 pub fn coefficient(token: &str, scale: u64, precision: Option<u64>) -> Option<BigInt> {
     if token.len() > MAX_TOKEN { return None; }
     let (negative, body) = if let Some(v) = token.strip_prefix('-') { (true, v) } else { (false, token) };
@@ -182,7 +164,6 @@ pub fn coefficient(token: &str, scale: u64, precision: Option<u64>) -> Option<Bi
     BigInt::parse_bytes(digits.as_bytes(), 10)
 }
 
-/// Fixed-point finite token grammar; no conversion through native floats.
 pub fn validate_mathematical_decimal(value:&str)->Result<()> {
     let unsigned=value.strip_prefix('-').unwrap_or(value);let mut parts=unsigned.split('.');
     let whole=parts.next().unwrap_or("");let fraction=parts.next();
@@ -192,7 +173,6 @@ pub fn validate_mathematical_decimal(value:&str)->Result<()> {
     }Ok(())
 }
 
-/// Byte values use bounded canonical standard base64; original tokens are retained.
 pub fn validate_binary_token(value:&str)->Result<()> {
     use base64::Engine;
     if value.len()>1048576 {return Err(Diagnostic::new("WFT-LIMIT","type","Binary token exceeds one MiB"));}
@@ -201,8 +181,6 @@ pub fn validate_binary_token(value:&str)->Result<()> {
     Ok(())
 }
 
-/// Explicit Truss canonical date subset: Gregorian YYYY-MM-DD, years 0001..9999.
-/// UMF core declares the family; temporal refinements are not inferred here.
 pub fn validate_date_token(value:&str)->Result<()> {
     let fail=||Diagnostic::new("WFT-DATE-DOMAIN","type","Canonical Gregorian YYYY-MM-DD required");
     if value.len()!=10 || !value.is_ascii() {return Err(fail());}
@@ -247,7 +225,6 @@ mod tests {
         let decimal: LogicalType = LogicalType { family: Family::Decimal, facets: json!({"precision": 4, "scale": 2}), nullable: false };
         assert_eq!(check_literal(&lit("1e2", LiteralKind::Number), &decimal).unwrap_err().code, "WFT-NUMERIC-DOMAIN");
         let string = LogicalType::plain(Family::String, false);
-        // The same tokens refuse the core families that cannot carry them.
         let integer = LogicalType::plain(Family::Integer, false);
         assert_eq!(check_literal(&lit("1.5", LiteralKind::Number), &integer).unwrap_err().code, "WFT-NUMERIC-DOMAIN");
         check_literal(&lit("2024-01-01T00:00:00Z", LiteralKind::String), &string).unwrap();

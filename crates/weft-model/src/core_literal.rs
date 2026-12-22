@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! UMF CoreLiteral admission against a selected Field's value domain: exact
-//! scalar literals, facets, ranges, allowed values, examples and defaults.
-//! Diagnostic codes `WFT-SECURITY-LITERAL` and `WFT-SECURITY-ONTOLOGY` are the
-//! historical codes of weft's security subset, where this module started; they
-//! are kept so existing reports do not change. No native authorization.
 use crate::diagnostic::{Diagnostic,Result};
 use num_bigint::{BigInt,Sign};
 use serde_json::{json,Value};
@@ -14,8 +9,6 @@ fn ontology_fail()->Diagnostic{Diagnostic::new("WFT-SECURITY-ONTOLOGY","model","
 fn ontology_members(v:&Value,known:&[&str])->Result<()>{let object=v.as_object().ok_or_else(ontology_fail)?;if object.keys().any(|k|!known.contains(&k.as_str())){return Err(ontology_fail());}Ok(())}
 #[derive(Debug,Clone,PartialEq,Eq,PartialOrd,Ord)]
 pub enum ScalarLiteral{Boolean(bool),String(String),Binary(String),Number(BigInt)}
-/// A validated scalar Field with its authored allowed-value domain normalized once.
-/// Reusing this avoids reparsing an allowed-value list for every invocation value.
 #[derive(Debug,Clone)]
 pub struct PreparedLiteral {
  base: Value,
@@ -53,10 +46,6 @@ impl PreparedLiteral {
   Ok(())
  }
 
- /// Export the already validated, normalized operands needed by the closed
- /// generated query codec VM. This does not emit source text or attest to a
- /// trusted build; it serializes only the constraints this owner has already
- /// admitted and compiled.
  pub fn generated_query_refinements(&self)->Result<Value>{
   let facets=&self.base["facets"];
   let range=if let Some(range)=facets.get("range"){
@@ -83,7 +72,6 @@ impl PreparedLiteral {
   }))
  }
 }
-/// Exact decimal coefficient ([`crate::exact::coefficient`]) with this module's diagnostic.
 pub fn coefficient(token:&str,scale:u64,precision:Option<u64>)->Result<BigInt>{
  crate::exact::coefficient(token,scale,precision).ok_or_else(fail)
 }
@@ -161,8 +149,6 @@ pub fn validate_field(field:&Value)->Result<()>{
 
 pub fn normalized_literal(field:&Value,value:&Value)->Result<Option<ScalarLiteral>>{validate_field(field)?;scalar(field,value,true)}
 
-/// Normalize a selected scalar Field's UMF value domain (scalar type, cardinality,
-/// nullability, facets, allowed values), or refuse it.
 pub fn field_domain(field:&Value)->Result<Value>{
  ontology_members(field,&["id","kind","name","description","extensions","scalarType","nullability","cardinality","facets","references","title","aliases","examples","allowedValues","default"])?;
  if field["kind"]!="field"||field["cardinality"]!="one"||!matches!(field["scalarType"].as_str(),Some("boolean"|"string"|"integer"|"decimal"|"binary"))||field["references"].as_array().is_some_and(|r|!r.is_empty()){return Err(ontology_fail());}

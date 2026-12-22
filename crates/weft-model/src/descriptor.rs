@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Identity-based application descriptors; native encodings remain backend obligations.
 use crate::{
     diagnostic::{Diagnostic, Result},
     types::{Family, FamilySet, Identity, LogicalType, Span},
@@ -15,12 +14,9 @@ pub struct Member {
     pub name: String,
     pub identity: Identity,
 }
-/// A descriptor's value shape. `F` is the admitted family set (see
-/// [`crate::types::FamilySet`]); weft's profiles use the default [`Family`].
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Shape<F = Family> {
-    /// Projection-only exact token. This is not a comparable LogicalType.
     ExactScalar {
         #[serde(rename = "scalarType")]
         scalar_type: ExactScalarType,
@@ -94,7 +90,6 @@ impl Catalog {
         identity.element = eid.into();
         Ok((identity, element))
     }
-    /// Count authored names before interpreting any matching Field's value meaning.
     pub fn member_name_matches(&self, record: &Record, name: &Name) -> Result<usize> {
         let refs = record.value["members"].as_array()
             .ok_or_else(|| fail("Record needs explicit ordered members"))?;
@@ -129,14 +124,12 @@ impl Catalog {
         }
         Ok(members)
     }
-    /// Original ordered membership metadata, without interpreting unselected values.
     pub fn record_members(&self, record: &Record) -> Result<Vec<Member>> {
         self.members(record, &record.value)
     }
     pub fn entity_descriptor(&self, record: &Record) -> Result<EntityDescriptor> {
         self.entity_descriptor_as(record)
     }
-    /// [`Catalog::entity_descriptor`] over an explicit family set.
     pub fn entity_descriptor_as<F: FamilySet>(&self, record: &Record) -> Result<EntityDescriptor<F>> {
         Ok(EntityDescriptor {
             members: self.members(record, &record.value)?,
@@ -150,7 +143,6 @@ impl Catalog {
     ) -> Result<(Member, Vec<Descriptor>)> {
         self.member_descriptor_as(record, name)
     }
-    /// [`Catalog::member_descriptor`] over an explicit family set.
     pub fn member_descriptor_as<F: FamilySet>(
         &self,
         record: &Record,
@@ -181,7 +173,6 @@ impl Catalog {
         let graph = self.type_graph(record, member.identity.clone(), v)?;
         Ok((member, graph))
     }
-    /// Exact authored membership lookup for backend admission after resolution.
     pub fn member_descriptor_by_identity(
         &self,
         record: &Record,
@@ -189,7 +180,6 @@ impl Catalog {
     ) -> Result<(Member, Vec<Descriptor>)> {
         self.member_descriptor_by_identity_as(record, identity)
     }
-    /// [`Catalog::member_descriptor_by_identity`] over an explicit family set.
     pub fn member_descriptor_by_identity_as<F: FamilySet>(
         &self,
         record: &Record,
@@ -357,7 +347,6 @@ impl Catalog {
     pub fn authored_key(&self, record: &Record, key_id: &str) -> Result<AuthoredKey> {
         self.authored_key_as(record, key_id)
     }
-    /// [`Catalog::authored_key`] over an explicit family set.
     pub fn authored_key_as<F: FamilySet>(&self, record: &Record, key_id: &str) -> Result<AuthoredKey<F>> {
         let keys = record.value["keys"]
             .as_array()
@@ -495,7 +484,6 @@ impl Catalog {
         let (module, rel, inverse) = matches[0];
         self.relationship_read_definition(source,module,rel,inverse)
     }
-    /// Resolve original relationship identity and direction without a name alias.
     pub fn relationship_read_identity(&self,source:&Record,module_id:&str,id:&str,inverse:bool)->Result<RelationshipRead>{
         let mut found=Vec::new();
         for module in self.documents[source.document]["modules"].as_array().unwrap(){
@@ -526,7 +514,6 @@ impl Catalog {
                 return Err(fail("Relationship multiplicity is inconsistent"));
             }
         }
-        // Validate the authored target key even for inverse traversal; neither direction invents a key.
         let (target_id, target_value) = self.local_element(source, &rel["target"][0])?;
         if target_value["kind"] != "record" {
             return Err(fail("Relationship target must be a Record"));
@@ -586,12 +573,9 @@ impl Catalog {
 }
 
 impl Catalog {
-    /// Inspect a declared scalar domain, including a standalone read DTO. This
-    /// does not establish Record membership, a physical source or read permission.
     pub fn scalar_descriptor_by_identity(&self, identity: &Identity) -> Result<Descriptor> {
         self.scalar_descriptor_by_identity_as(identity)
     }
-    /// [`Catalog::scalar_descriptor_by_identity`] over an explicit family set.
     pub fn scalar_descriptor_by_identity_as<F: FamilySet>(&self, identity: &Identity) -> Result<Descriptor<F>> {
         let mut found = Vec::new();
         for (index,input) in self.inputs().iter().enumerate() {
