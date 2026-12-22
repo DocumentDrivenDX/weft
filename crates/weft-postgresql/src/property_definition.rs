@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Compose original value and home admissions. Operation/native qualification follows.
 use crate::{
     binding::Admission, leaf_codec_definition, presence_definition, value_definition::Graph,
 };
@@ -61,13 +60,9 @@ impl ValueAdmission {
     pub fn descriptors(&self) -> &[Descriptor] {
         &self.descriptors
     }
-    /// Scalar extraction uses the captured registry meaning; compound roots
-    /// return no scalar template and require recursive decoding.
     pub fn props_scalar_storage(&self, location: &PropsLocation) -> Result<Option<ScalarStorage>> {
         self.props_node_storage(self.graph.root, location)
     }
-    /// The supplied location must correspond to this node in the recursive
-    /// decoder; original field/slot/presence correspondence is checked separately.
     pub fn props_node_storage(
         &self,
         index: usize,
@@ -144,8 +139,6 @@ pub struct PropertyAdmission {
     pub value: ValueAdmission,
     pub home: HomeAdmission,
 }
-/// Physical JSONB location only. Codec interpretation and operation admission
-/// must be completed before using a leaf as a logical operand or result.
 #[derive(Debug)]
 pub struct PropsLocation {
     pub root: String,
@@ -155,7 +148,6 @@ pub struct PropsLocation {
     pub native_null: String,
     pub root_integrity: String,
 }
-/// Original admitted physical owner mapping, independent of property storage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnerMapping {
     pub record_kind: crate::row_join_definition::RecordKind,
@@ -165,7 +157,6 @@ pub struct OwnerMapping {
 #[derive(Debug)]
 pub struct OwnerSource {
     pub sql: String,
-    /// Selects the admitted owner type; never substitutes for integrity checks.
     pub discriminator: String,
 }
 impl HomeAdmission {
@@ -257,8 +248,6 @@ impl HomeAdmission {
         })
     }
 }
-/// Storage carrier extraction retains numeric tokens as text. Structural
-/// integrity does not replace the selected source/native domain procedure.
 #[derive(Debug)]
 pub struct LeafStorage {
     pub location: PropsLocation,
@@ -284,8 +273,6 @@ impl PropertyAdmission {
         Ok(self)
     }
 
-    /// Presence is observed under the original field availability, before codec
-    /// decoding. An observed present value is not yet a publishable logical value.
     pub fn observe_props_presence<'a>(
         &self,
         root: Option<&'a Value>,
@@ -388,8 +375,6 @@ impl PropertyAdmission {
         })
     }
 }
-/// Registered metadata must already correspond to original inventory bytes.
-/// This function checks selectors against that metadata; it does not create it.
 pub fn admit_home(
     binding: &Admission,
     index: usize,
@@ -600,8 +585,6 @@ pub fn admit_property(
 fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "binding", message)
 }
-/// Compute closure from the frontend descriptors, never from binding-selected
-/// nodes. Thus an omitted authored dependency cannot make a smaller graph valid.
 fn closure(descriptors: &[Descriptor], root: &Identity) -> Result<Vec<Descriptor>> {
     let id = |identity: &Identity| {
         serde_json::to_string(identity).map_err(|_| fail("Identity encoding refused"))
@@ -644,8 +627,6 @@ fn closure(descriptors: &[Descriptor], root: &Identity) -> Result<Vec<Descriptor
         })
         .collect()
 }
-/// This gate establishes original value correspondence. It does not grant SQL
-/// operations, physical inventory interpretation or host execution authority.
 pub fn admit_value(
     binding: &Admission,
     index: usize,
@@ -817,7 +798,6 @@ mod tests {
             );
         }
     }
-    /// The first application case. The file is large, so a test parses it once.
     fn original_application_case() -> Value {
         let mut cases: Vec<Value> = serde_json::from_str(include_str!(
             "../../../tests/truss-postgresql/fixtures/application-cases.json"
@@ -1320,7 +1300,6 @@ mod tests {
                 std::fs::write(path,serde_json::to_vec_pretty(&json!({"sql":page_compiled.select.sql,"columns":page_compiled.select.columns,"checks":page_compiled.select.structural_checks.iter().cloned().chain(page_compiled.select.payload_checks.iter().map(|check|check.sql.clone())).collect::<Vec<_>>(),"parameters":page_compiled.parameters})).unwrap()).unwrap();
             }
         }
-        // Positive native-home coupling using the same original UMF field.
         let mut row_fixture = crate::row_join_definition::tests::fixture(false);
         row_fixture.value["layoutInventory"] = binding["basis"]["layoutInventory"].clone();
         row_fixture
@@ -1669,7 +1648,6 @@ mod tests {
             )
             .is_err());
             assert!(failed.into_slots().is_empty());
-            // Admit both endpoint key properties at the final binding cut.
             let source_identity = read.source_key.fields[0].clone();
             let source_index = row_binding["properties"]
                 .as_array()
@@ -2054,7 +2032,6 @@ mod tests {
                 )
                 .unwrap();
             }
-            // Independently choose endpoint homes without changing logical meanings.
             let native_selections: Vec<_> = owned
                 .properties
                 .iter()
@@ -3106,7 +3083,6 @@ mod tests {
                 binding_value: &admitted.value,
                 selection: &selection,
             };
-            // Same original UMF graph, independently admitted complete native home.
             let mut row_fixture = crate::row_join_definition::tests::fixture(false);
             row_fixture.value["layoutInventory"] = binding["basis"]["layoutInventory"].clone();
             row_fixture
@@ -3491,10 +3467,6 @@ mod tests {
                 .filter(|case| case["fixture"] == fixture_name)
                 .collect();
             assert_eq!(native_cases.len(), 2);
-            // The checked-in native receipt records a historical source
-            // identity. It remains evidence for that original cohort, not a
-            // byte oracle for the current UMF 0.10 owner fixture. Decode the
-            // cells generated from the current prepared source below.
             assert!(native_cases.iter().all(|case| case["cells"].is_array()));
             let cells: Vec<[Option<String>; 23]> =
                 serde_json::from_value(json!(synthetic_cells)).unwrap();
@@ -4999,7 +4971,6 @@ mod tests {
         .is_err());
         let mut changed = binding.clone();
         changed["basis"]["namespace"] = json!("later_schema");
-        // A valid namespace change still changes the exact original binding basis.
         let changed_json = changed.to_string();
         Admission::parse(&changed_json, &input.profile).unwrap();
         let changed_input = weft_core::backend::BindingInput {
@@ -5455,7 +5426,6 @@ mod tests {
         )
         .is_err());
 
-        // Positive native-home coupling using the same original UMF field.
         let mut row_fixture = crate::row_join_definition::tests::fixture(false);
         row_fixture.value["layoutInventory"] = binding["basis"]["layoutInventory"].clone();
         row_fixture
@@ -5598,8 +5568,6 @@ mod tests {
         .unwrap();
         assert_eq!(row_accesses.len(), 1);
 
-        // Synthetic text custody exercises the admitted original-property gate;
-        // source/codec interpretation is explicitly supplied by this fixture.
         let mut cells: [Option<String>; 23] = std::array::from_fn(|_| None);
         for (index, text) in [
             (0, "1"),

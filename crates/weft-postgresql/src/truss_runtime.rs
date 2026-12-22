@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Fixed Truss runtime mapping over its independently authorized scalar source.
-//! The host constructs this binding from accepted bytes and actual catalog IDs.
 use crate::{Identifier, Parameters};
 use serde::Deserialize;
 use serde_json::json;
@@ -258,9 +256,6 @@ fn obligation() -> Obligation {
         failure_code: "WFT-OBLIGATION".into(),
     }
 }
-// Exact source cells and SQL representation are unchanged. Older runtime
-// registrations retain their original facet subset; explicit backend0.4.39
-// admits the consumer's narrower decimal(12,2) domain alongside the existing decimal(18,2) domain.
 fn fixed_decimal_facets(facets: &serde_json::Value, scale2: bool, decimal12: bool) -> bool {
     facets == &json!({"precision":18,"scale":4})
         || scale2 && facets == &json!({"precision":18,"scale":2})
@@ -427,7 +422,6 @@ impl Backend for Runtime {
             if members.len() != r.fields.len() {
                 return Err(fail("Complete original record member mapping required"));
             }
-            // Entity selections carry the Record root and require its whole graph.
             if self.selected_metadata && c.selection.types.contains(&r.identity) {
                 let entity = c.catalog.entity_descriptor(&original)?;
                 for descriptor in &entity.graph {
@@ -715,10 +709,6 @@ impl Backend for Runtime {
         if let Some(navigation)=&plan.navigation{filters.push(build.navigation(navigation)?);}
         let mut projections = vec![];
         let mut columns = vec![];
-        // Current runtime metadata helpers each return a whole JSON object.
-        // Materialize each (source occurrence, helper) once per selected row;
-        // projecting five members must not execute its authority/source scan
-        // five times. Older registrations keep their original emission.
         let mut metadata_sources: BTreeMap<(String, String), String> = BTreeMap::new();
         for (i, o) in plan.outputs.iter().enumerate() {
             let (sql, representation, ids) = match &o.expression {
@@ -1206,11 +1196,9 @@ impl Build<'_> {
 pub fn compile_json(request: &str) -> String {
     compile_internal(request, None, false)
 }
-/// Authored-key SQL page composition over the same accepted Truss runtime binding.
 pub fn compile_page_json(request: &str, page_size: u16, after: Option<Vec<String>>) -> String {
     compile_internal(request, Some((page_size, after)), false)
 }
-/// Separate cursor-delivery registration; ordinary runtime compilation cannot select it.
 pub fn compile_cursor_json(request:&str,batch_size:u16)->String {
     compile_internal(request,Some((batch_size,None)),true)
 }
@@ -1323,8 +1311,6 @@ fn compile_internal_navigation(request: &str, page: Option<(u16, Option<Vec<Stri
                     match plan { Plan::V02(p) => Some(p.filters.len()-1), _ => return Err(fail("Page application plan required")) }
                 } else { None },
             };
-            // Existing export/ordinary compiler tests inspect the actual
-            // selected manifest, not a reconstructed artifact-side label.
             #[cfg(test)]
             assert_eq!(backend.describe()?.target_profiles[0].session_settings["read_context"],
                 if cursor_delivery {json!("fixed-insensitive-cursor")} else {json!("live")});
@@ -1352,7 +1338,6 @@ fn compile_internal_navigation(request: &str, page: Option<(u16, Option<Vec<Stri
     }
 }
 
-// Same tagged scalar interpretation as ordinary current runtime reads.
 #[cfg(test)]
 mod selected_entity_projection_tests {
     use serde_json::Value;
@@ -1442,8 +1427,6 @@ mod native066_tests{
 mod native068_tests {
  use super::*;
  use serde_json::{json,Value};
- // Compiler-only namespace fixture over unchanged original named products model.
- // The native68 stamp does not claim this historical installation was upgraded.
  fn bundle()->Value {let f:Value=serde_json::from_str(include_str!("../../../tests/mutation/fixtures/truss066-products-current010.json")).unwrap();let mut binding:Value=serde_json::from_str(f["binding"]["utf8"].as_str().unwrap()).unwrap();binding["releaseId"]=json!("truss-catalog-runtime/0.68-candidate");binding["releaseSha256"]=json!("3588cf030cb46c7d12368557e351bd767c10b4dd2e1644f7f100cec54602a2fc");json!({"binding":binding,"bindingJson":binding.to_string(),"modules":[{"pin":f["modelPin"],"documentJson":f["model"]["utf8"],"selectedModuleIds":["sales"]}]})}
  fn request(bundle:&Value,sql:&str,version:&str)->Value{let binding=bundle["bindingJson"].as_str().unwrap();json!({"interfaceVersion":"weft-compile/0.2.6","dialect":"weft-sql/0.2.0","timestampComparisonProfile":"umf-rfc3339-exact-instant/1.0.0","modules":bundle["modules"],"sql":sql,"parameters":{},"exactParameters":{},"options":{"allowCandidate":true},"target":{"backendId":"truss.postgresql.runtime","backendVersion":version,"targetProfile":"truss-runtime-pg18.6/0.4","bindingJson":binding,"bindingSha256":weft_core::json::sha256(binding.as_bytes())}})}
  fn run(r:&Value)->Value {serde_json::from_str(&compile_json(&r.to_string())).unwrap()}
@@ -1463,7 +1446,6 @@ mod native068_tests {
  }
  #[test]
  fn native070_has_its_own_exact_query_and_page_contract() {
-  // Compiler-only namespace fixture. Actual native70 evidence is separate.
   let b=edit_binding(&bundle(),|v| {v["releaseId"]=json!("truss-catalog-runtime/0.70-candidate");v["releaseSha256"]=json!("0d292c3681986b3664ff3af9927039d10cf20ef029511e33ccd7d76c566041e3");});
   for sql in ["SELECT p.name FROM products p","SELECT COUNT(*) FROM products p"] {
    let out=run(&request(&b,sql,"0.4.40"));assert_eq!(out["status"],"compiled","{out}");
@@ -1497,11 +1479,6 @@ mod decimal12_runtime_tests {
     use super::*;
     #[test]
     fn genuine_unnamed_northwind_binding_compiles_under_current_metadata_profile() {
-        // Genuine source and original owner binding remain frozen. The older
-        // 0.4.39 registration has no authority for this source's DDD/Hohfeld
-        // metadata and must refuse it. For the positive compiler-only check,
-        // derive an explicit 0.71/query-ABI 1.1 binding from the preserved
-        // mapping; this is not a captured installation or native qualification.
         let mut r: serde_json::Value=serde_json::from_str(include_str!("../../../tests/truss-decimal12/fixtures/genuine-northwind-compile-request.json")).unwrap();
         let original_binding=r["target"]["bindingJson"].as_str().unwrap().to_owned();
         let original_modules=r["modules"].clone();
@@ -1512,9 +1489,6 @@ mod decimal12_runtime_tests {
         binding["queryAbi"]=current_binding["binding"]["queryAbi"].clone();
         binding["releaseId"]=current_binding["binding"]["releaseId"].clone();
         binding["releaseSha256"]=current_binding["binding"]["releaseSha256"].clone();
-        // Retarget the derived binding's exact source identities to the
-        // validated successor model bytes; the frozen captured binding is
-        // unchanged in its fixture.
         let model_pin=&r["modules"][0]["pin"];
         for document in binding["documents"].as_array_mut().unwrap() {
             if document["documentId"]==model_pin["documentId"] {
@@ -1540,7 +1514,6 @@ mod decimal12_runtime_tests {
     }
 
     fn request(sql: &str) -> serde_json::Value {
-        // Derived compiler-only model, never an accepted native fixture.
         let mut bundle: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/truss-query-abi/fixtures/native-query-bundle.json")).unwrap();
         let mut document: serde_json::Value = serde_json::from_str(bundle["modules"][0]["documentJson"].as_str().unwrap()).unwrap();
@@ -1594,7 +1567,6 @@ mod decimal12_runtime_tests {
 #[cfg(test)]
 mod canonical_date_runtime_tests {
     use super::*;
-    // Derived compiler fixture; native execution is separately tested by Truss.
     fn request(sql:&str)->serde_json::Value {
         let mut b:serde_json::Value=serde_json::from_str(include_str!("../../../tests/truss-query-abi/fixtures/native-query-bundle.json")).unwrap();
         let mut d:serde_json::Value=serde_json::from_str(b["modules"][0]["documentJson"].as_str().unwrap()).unwrap();
@@ -1646,8 +1618,6 @@ mod canonical_date_runtime_tests {
     use super::*;
     #[test]
     fn explicit_cursor_and_ordinary_registrations_keep_distinct_data_contexts() {
-        // These calls execute the cfg(test) assertion on each actual selected
-        // manifest, including the cursor registration hidden from ordinary APIs.
         let request:serde_json::Value=serde_json::from_str(include_str!("../../../tests/engine-catalog/native-truss-export-request.json")).unwrap();
         let ordinary:serde_json::Value=serde_json::from_str(&compile_json(&request.to_string())).unwrap();
         assert_eq!(ordinary["status"],"compiled","{ordinary}");
@@ -1697,9 +1667,6 @@ mod canonical_date_runtime_tests {
         assert_eq!(output["modelPins"][0]["umfVersion"], "0.10.0");
         assert_eq!(output["modelPins"][0]["sha256"], request["modules"][0]["pin"]["sha256"]);
 
-        // Compile through the selected Truss registration for each source control.
-        // Payload content stays opaque; only the same owner's exact declaration,
-        // object shape, and supported carrier are admitted.
         let compile_variant = |source: serde_json::Value| {
             let document_json = source.to_string();
             let document_sha = weft_core::json::sha256(document_json.as_bytes());

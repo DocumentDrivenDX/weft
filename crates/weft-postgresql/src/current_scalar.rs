@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Conditional current-source scalar SQL. Declarations are not native admission.
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -103,7 +102,6 @@ pub struct ResultColumn {
     pub exposure: String,
     pub encoding: String,
 }
-/// Immutable compiler output, never a native permit or imported report.
 pub struct CurrentScalarSql<'a> {
     context: &'a CurrentQueryOperands<'a>,
     binding_sha256: String,
@@ -296,9 +294,6 @@ impl Build<'_> {
         }
     }
 }
-/// Lower only through the actual issued typed operand context. The supplied
-/// native materialization binding is a declaration, not authentication or proof
-/// of its values/modes. It must be supplied and verified by a held native issuer.
 pub fn lower<'a>(
     context: &'a CurrentQueryOperands<'a>,
     binding_json: &str,
@@ -426,8 +421,6 @@ fn lower_binding<'a>(
         {
             return Err(fail());
         }
-        // Both the original selected meaning and its effective domain must be supported;
-        // a different DTO cannot hide an unsupported original structured/nullable Field.
         for id in [field, &value.domain] {
             let descriptor = original
                 .catalog()
@@ -505,8 +498,6 @@ fn lower_binding<'a>(
     if selected.len() != expected.len() {
         return Err(fail());
     }
-    // Grouped scalar projection requires the exact same effective scalar expression.
-    // Different read/raw domains or contributors need a separately qualified fold.
     for (i, o) in plan.outputs.iter().enumerate() {
         if let app::Expression::Field { scan, identity } = &o.expression {
             if plan.aggregate {
@@ -858,8 +849,6 @@ struct RowBinding {
     scans: Vec<RowScan>,
     values: Vec<BindingValue>,
 }
-/// Nonaggregate current rows with private source contribution, never native admission.
-/// The host must validate private TEXT keys and keep the sideband from public release.
 pub fn lower_rows<'a>(
     context: &'a CurrentQueryOperands<'a>,
     binding_json: &str,
@@ -872,8 +861,6 @@ pub fn lower_rows<'a>(
         false,
     )
 }
-/// Complete joined contributor bags for supported direct/grouped COUNT operations.
-/// Native source/mapping/domain admission and guarded decoding/release are mandatory.
 pub fn lower_contributors<'a>(
     context: &'a CurrentQueryOperands<'a>,
     binding_json: &str,
@@ -886,7 +873,6 @@ pub fn lower_contributors<'a>(
         false,
     )
 }
-/// Explicit live-original signed64 SUM capability with exact nullable integer output.
 pub fn lower_original_sum<'a>(
     context: &'a CurrentQueryOperands<'a>,
     binding_json: &str,
@@ -899,12 +885,10 @@ pub fn lower_original_sum<'a>(
         true,
     )
 }
-/// Explicit bounded Unicode scalar candidate; no native authorization is conferred.
 #[cfg(feature="bounded-current-string-candidate")]
 pub fn lower_bounded_rows<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str)->Result<CurrentScalarSql<'a>> {
     lower_keyed(context,binding_json,"weft.postgresql.current-values/0.5-candidate",false,false)
 }
-/// Explicit bounded Unicode scalar candidate with complete contributor bags.
 #[cfg(feature="bounded-current-string-candidate")]
 pub fn lower_bounded_contributors<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str)->Result<CurrentScalarSql<'a>> {
     lower_keyed(context,binding_json,"weft.postgresql.current-values/0.5-candidate",true,false)
@@ -1484,7 +1468,6 @@ mod tests {
     }
 }
 
-/// Optional conditional result comparison; actual lowering precedes all input evaluation.
 #[cfg(feature="current-query-refinement-candidate")]
 pub fn check_rows<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str,input_json:&str)->Result<Value>{
     (||{
@@ -1493,7 +1476,6 @@ pub fn check_rows<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str,inp
         refine_actual(context,actual,binding.values,binding_json,input_json,weft_core::current_query_refinement::Encoding::Rows)
     })().map_err(|_|refinement_failure())
 }
-/// Optional conditional result comparison; actual lowering precedes all input evaluation.
 #[cfg(feature="current-query-refinement-candidate")]
 pub fn check_contributors<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str,input_json:&str)->Result<Value>{
     (||{
@@ -1502,7 +1484,6 @@ pub fn check_contributors<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:
         refine_actual(context,actual,binding.values,binding_json,input_json,weft_core::current_query_refinement::Encoding::Contributors)
     })().map_err(|_|refinement_failure())
 }
-/// Optional conditional result comparison; actual lowering precedes all input evaluation.
 #[cfg(feature="current-query-refinement-candidate")]
 pub fn check_original_sum<'a>(context:&'a CurrentQueryOperands<'a>,binding_json:&str,input_json:&str)->Result<Value>{
     (||{

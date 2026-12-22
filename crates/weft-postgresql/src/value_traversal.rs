@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded traversal of runtime JSONB values under original finite UMF topology.
-//! Leaf and member presence procedures remain explicitly selected callbacks.
 use crate::value_definition::{Layout, LayoutShape, MemberSlot};
 use serde_json::{Map, Value};
 use weft_core::error::{Diagnostic, Result};
@@ -13,9 +11,6 @@ pub struct Budget {
 fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-DECODE", "decode", message)
 }
-/// Couple traversal to the original property graph/descriptor custody before
-/// invoking any leaf or member procedure. The returned body is intermediate;
-/// public result-envelope decoding still owns logical member representation.
 pub fn decode_property(
     property: &crate::property_definition::PropertyAdmission,
     value: &Value,
@@ -27,8 +22,6 @@ pub fn decode_property(
     let layout = property.value.graph.layout()?;
     decode(&layout, value, budget, scalar, absent)
 }
-/// Original-property entry point for logical record assembly. Recheck graph and
-/// descriptor custody before invoking any selected host procedure.
 pub fn decode_property_with_records(
     property: &crate::property_definition::PropertyAdmission,
     value: &Value,
@@ -41,9 +34,6 @@ pub fn decode_property_with_records(
     let layout = property.value.graph.layout()?;
     decode_with_records(&layout, value, budget, scalar, absent, record)
 }
-/// Default logical member bridge using captured original presence definitions.
-/// Leaf decoding remains selected by its original codec. Compound explicit null
-/// is refused until the model supplies an admitted nullable compound meaning.
 pub fn decode_admitted_logical_property(
     property: &crate::property_definition::PropertyAdmission,
     value: &Value,
@@ -111,9 +101,6 @@ fn member_envelope(
         Some(v) => Ok(v),
     }
 }
-/// Decode storage bodies with original UMF logical member names. Selected
-/// member procedures own availability/null envelopes; this bridge only supplies
-/// the exact descriptor, original presence bytes and explicit decoded presence.
 pub fn decode_logical_property(
     property: &crate::property_definition::PropertyAdmission,
     value: &Value,
@@ -183,11 +170,6 @@ fn assemble_logical_record(
     }
     Ok(Value::Object(object))
 }
-/// Normalize a complete recursive value body, preserving literal stored names.
-/// Every runtime occurrence is visited even when metadata nodes are shared/cyclic.
-/// Scalar callbacks own original codec/type/facet/null semantics and allocation
-/// bounds. Presence callbacks decide each missing record member from original
-/// field identity, presence bytes and UMF descriptor; no default is inferred.
 pub fn decode(
     layout: &Layout<'_>,
     value: &Value,
@@ -207,10 +189,6 @@ pub fn decode(
         Ok(Value::Object(object))
     })
 }
-/// Assemble every original record slot after its children have decoded. Missing
-/// slots have already passed the original presence callback and remain explicit
-/// here. Hosts can map storage names to authored identities/names and construct
-/// their selected member envelopes without revisiting or dropping slots.
 pub fn decode_with_records(
     layout: &Layout<'_>,
     value: &Value,
@@ -372,8 +350,6 @@ pub fn decode_with_records(
     }
     Ok(results.pop().unwrap())
 }
-// Charge queued occurrences, rather than only visits. Shared/cyclic topology
-// cannot accumulate uncharged pending work through nested wide containers.
 fn reserve_nodes(count: usize, budget: &mut Budget) -> Result<()> {
     budget.remaining_nodes = budget.remaining_nodes.checked_sub(count).ok_or_else(|| {
         Diagnostic::new(
@@ -790,8 +766,6 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.code, "WFT-LIMIT");
-        // Root and its three queued children consume four slots. The first
-        // nested three-child reservation refuses with only two slots left.
         assert_eq!(limited.remaining_nodes, 2);
         let mut exact = budget();
         exact.remaining_nodes = 7;
