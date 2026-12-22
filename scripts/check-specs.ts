@@ -15,14 +15,11 @@ async function walk(p: string): Promise<string[]> {
 const files = await walk('docs/helix');
 const schemaDir = 'docs/helix/02-design/contracts';
 const ajv = new Ajv2020({ allErrors: true, strict: false });
-// Security contract literals reference the separately pinned UMF 0.8 envelope.
 const core08Text = await read('spec/upstream/umf-0.8.0.schema.json');
 const core08Pin = await json('spec/upstream/umf-0.8.0.source.json');
 assert(createHash('sha256').update(core08Text, 'utf8').digest('hex') === core08Pin.sha256,
   'Pinned UMF 0.8 schema bytes differ');
 ajv.addSchema(JSON.parse(core08Text));
-// Current security contracts use the owner-pinned 0.10 bundle, including its
-// semantic-type reference resource. Retain 0.8 for historical contracts.
 const core010Pin = await json('spec/upstream/umf-0.10.0-bundled.source.json');
 const core010Text = await read(core010Pin.bundlePath);
 assert(createHash('sha256').update(core010Text, 'utf8').digest('hex') === core010Pin.bundleSha256,
@@ -60,7 +57,6 @@ for (const c of cases) {
   if (c.setup.rows) await read(`docs/helix/03-test/fixtures/${c.setup.rows}`);
 }
 assert(cases.length >= 636 && structuralNegatives > 0, 'Corpus floor / deliberate negatives missing');
-// Nested declarations must admit only explicitly paired language versions.
 for (const version of ['0.1.0','0.2.0','0.3.0']) {
   const schema = schemas.find(s => s.$id.endsWith(`/compile-response${version === '0.1.0' ? '' : '-v'+version.slice(0,3)}.schema.json`));
   const profiles = schema.oneOf[1].properties.qualification.properties.operations.items.properties.declaration.properties.languageProfiles;

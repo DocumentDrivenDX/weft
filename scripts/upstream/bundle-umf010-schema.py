@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Generate the checked-in UMF 0.10 core schema bundle from owner-pinned sources."""
 from __future__ import annotations
 import hashlib
 import json

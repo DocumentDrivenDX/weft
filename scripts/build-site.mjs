@@ -2,8 +2,6 @@
 import {mkdir,copyFile,rm,readFile,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 
-// The site shows the latest released version: the newest `v*` tag, or the
-// manifest version when the checkout has no tags (for example a shallow clone).
 function releasedVersion() {
  try {
   const tag=execFileSync('git',['describe','--tags','--abbrev=0','--match','v*'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();

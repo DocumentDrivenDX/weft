@@ -1,26 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fail unless a release tag matches every version field in the repository.
-
-Usage: check-release-version.py vX.Y.Z
-       check-release-version.py --shared-crates   (only the shared-crate check; CI runs it on every PR)
-
-Checks that the tag, both pyproject.toml files and the Cargo workspace version
-carry the same version as the nested `bindings/go` module, that no Cargo.toml
-pins UMF by commit (`rev =`), that
-CHANGELOG.md has a section for the version, and that each shared compiler crate
-(SHARED_CRATES, published to crates.io) inherits the workspace version, is
-publishable only to crates.io, and is pinned at exactly that version in
-[workspace.dependencies].
-"""
 import re
 import sys
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# Crates other compilers depend on, published to crates.io at the workspace
-# version by the release workflow, in this (dependency) order.
 SHARED_CRATES = ("weft-model", "weft-expr", "weft-backend", "weft-postgresql-emit")
 
 
@@ -94,5 +79,5 @@ def shared_only() -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit(__doc__)
+        sys.exit("Usage: check-release-version.py vX.Y.Z | --shared-crates")
     sys.exit(shared_only() if sys.argv[1] == "--shared-crates" else main(sys.argv[1]))
