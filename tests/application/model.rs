@@ -54,7 +54,6 @@ fn ordered_members_and_optional_availability() {
         vec!["id", "name", "active"]
     );
     assert_eq!(e.graph[2].availability.as_deref(), Some("absent-allowed"));
-    // Availability cannot become SQL nullable.
     let v = serde_json::to_value(e).unwrap();
     assert_eq!(v["graph"][2]["type"]["nullable"], false);
     assert!(c
@@ -643,7 +642,6 @@ fn graph_dependencies_maps_and_member_ambiguity_are_explicit() {
     assert_eq!(graph[0]["availability"], "absent-allowed");
     assert_eq!(graph[1]["identity"]["module"], "types");
     assert_eq!(graph[1]["type"]["family"], "string");
-    // Selected module discovery does not discard dependencies in its owning document.
     d["modules"][0]["elements"]
         .as_array_mut()
         .unwrap()
@@ -719,7 +717,6 @@ fn relationship_selection_missing_duplicate_and_endpoint_roles_are_explicit() {
         .push(json!({"module":"sales","element":"customer","key":"customer-pk"}));
     let c = catalog(d);
     assert_eq!(c.relationship_read(&customer(&c),&name("orders")).unwrap_err().message,"Relationship requires a supported monomorphic directed traversal without an association Record");
-    // Inverse selection lets the original source endpoint's role be checked.
     let mut d = relationship_document();
     d["modules"][0]["relationships"][0]["source"][0]["element"] = json!("customer-name");
     let c = catalog(d);

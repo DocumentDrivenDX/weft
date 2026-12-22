@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Statement builder (CONTRACT-020 section 2.4).
-//!
-//! Every statement is `SELECT <cast>(truss.<routine>(<arguments>))`: one
-//! schema-qualified installed routine, positional `$n` text parameters cast in
-//! the SQL text, SQL `NULL` written inline, bytea as base64 text, one row, one
-//! column.
 
 use serde_json::{json, Map, Value};
 
-/// One statement of a program.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Statement {
     pub sql: String,
@@ -34,17 +27,12 @@ impl Statement {
     }
 }
 
-/// How a routine's result becomes the single text cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cast {
-    /// `pg_catalog.encode(<call>,'base64')` for a bytea result.
     Base64,
-    /// `<call>::pg_catalog.text` for a bigint or text result.
     Text,
 }
 
-/// Argument list under construction; parameters are numbered densely in
-/// argument order.
 #[derive(Debug, Default)]
 pub struct Args {
     params: Vec<String>,
@@ -79,7 +67,6 @@ impl Args {
         self.param(canonical_json, "jsonb")
     }
 
-    /// A bytea argument sent as standard base64 text and decoded in SQL.
     pub fn bytea_base64(&mut self, base64_text: &str) -> &mut Self {
         self.params.push(base64_text.to_string());
         self.parts.push(format!(
@@ -89,14 +76,12 @@ impl Args {
         self
     }
 
-    /// A SQL NULL, never a parameter.
     pub fn null(&mut self, pg_type: &str) -> &mut Self {
         debug_assert!(pg_type.bytes().all(|b| b.is_ascii_alphanumeric()));
         self.parts.push(format!("NULL::pg_catalog.{pg_type}"));
         self
     }
 
-    /// A fixed numeric limit written as a literal.
     pub fn literal(&mut self, digits: u64) -> &mut Self {
         self.parts.push(digits.to_string());
         self
