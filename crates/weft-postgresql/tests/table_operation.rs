@@ -1688,3 +1688,33 @@ fn connection_binding_is_additive_bounded_and_issues_exact_previous_probe() {
     let refused: Value = serde_json::from_str(&other.bind_connection_json(&json!({"call":r["call"]}).to_string())).unwrap();
     assert_eq!(refused["status"], "blocked");
 }
+
+#[test]
+fn query_admission_refuses_unnamed_sql_placeholders() {
+    let mut operation = query_request();
+    let mut model: Value =
+        serde_json::from_str(operation["binding"]["modelJson"].as_str().unwrap()).unwrap();
+    let command = model["modules"][0]["extensions"]["umf.tables"]["commands"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|command| command["id"] == "read_many")
+        .unwrap();
+    command["body"]["sql"] = json!(
+        "SELECT 'fixed' AS id FROM notes WHERE id = :note_id AND owner = :owner AND id = $1"
+    );
+    repin(&mut operation, model);
+    let request = json!({
+        "version": "weft.table-query/0.1",
+        "target": operation["target"],
+        "binding": operation["binding"],
+        "module": operation["module"],
+        "operation": operation["operation"],
+    });
+    let Err(error) =
+        weft_postgresql::table_query::PreparedQuery::prepare(&request.to_string())
+    else {
+        panic!("query with unnamed placeholder was admitted");
+    };
+    assert_eq!(error, "query SQL placeholders must be named");
+}

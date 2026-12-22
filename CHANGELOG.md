@@ -4,6 +4,8 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+- Table-query SQL admits only named `:parameter` placeholders. A placeholder
+  written in the native `$n` form is refused when the query is prepared.
 - The READMEs now state that the Linux wheels are install-tested before publish
   while the macOS arm64 wheel is built but not install-tested.
 - The stored-record audit report keeps `verifiedFully` false unless the last
