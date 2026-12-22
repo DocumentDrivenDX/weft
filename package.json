@@ -6,7 +6,8 @@
   "scripts": {
     "specs:check": "bun scripts/check-specs.ts",
     "browser:build": "tsc -p packages/weft-browser/tsconfig.json",
-    "modules:check": "python3 scripts/checks/check-module-boundaries.py && bun scripts/module-boundaries.ts && bun test scripts/module-boundaries.test.ts"
+    "modules:check": "python3 scripts/checks/check-module-boundaries.py && bun scripts/module-boundaries.ts && bun test scripts/module-boundaries.test.ts",
+    "comments:check": "uv run --script skills/helix/scripts/check-comments.py --base origin/main"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",

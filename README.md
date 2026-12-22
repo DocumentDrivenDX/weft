@@ -25,8 +25,8 @@ contracts in `docs/helix/02-design/contracts/`.
   PostgreSQL 18.6 table-operation tests (see `.github/workflows/ci.yml`).
 - Releases build abi3 wheels (Python 3.9 or later) for manylinux x86_64,
   manylinux aarch64 and macOS arm64, an sdist, and two WebAssembly tarballs. Each
-  wheel is installed into a fresh virtualenv and runs the quickstart before
-  anything is published.
+  Linux wheel is installed into a fresh virtualenv and runs the quickstart before
+  anything is published; the macOS arm64 wheel is built but not install-tested.
 
 The Truss/PostgreSQL and Ashlar/Databricks backends are compile-only in this
 repository. Nothing here is tested against a running Databricks warehouse.

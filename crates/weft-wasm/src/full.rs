@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+use crate::strict_text;
 /// Original ontology Subject/Record/Key source selection only; no authority.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn inspect_security_mapping_subject_key_json(request: js_sys::JsString, selection: js_sys::JsString) -> String {
@@ -162,25 +163,6 @@ pub fn compile_native_bulk_json(request:&js_sys::JsString)->Result<String,wasm_b
 #[cfg(feature="raw-postgresql-reads")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_search_json(request:&js_sys::JsString)->Result<String,wasm_bindgen::JsValue> { let original=strict_text(request,4_194_304)?;Ok(weft_runtime::compile_search_json(&original)) }
-/// Validate the primitive JS string before wasm-bindgen can replace unpaired
-/// UTF-16 units. Work and allocation are bounded by the actual framed input.
-fn strict_text(value:&js_sys::JsString,maximum:usize)->Result<String,wasm_bindgen::JsValue>{
-    let fail=||wasm_bindgen::JsValue::from_str("WFT-CURRENT-QUERY-TEXT: Original Unicode text refused");
-    let raw:&wasm_bindgen::JsValue=value.as_ref();if !raw.is_string(){return Err(fail());}
-    let length=value.length();if length as usize>maximum{return Err(fail());}
-    let mut i=0;let mut bytes=0usize;
-    while i<length {
-        let unit=value.char_code_at(i) as u16;
-        let width=if (0xd800..=0xdbff).contains(&unit){
-            if i+1>=length || !(0xdc00..=0xdfff).contains(&(value.char_code_at(i+1) as u16)){return Err(fail());}
-            i+=1;4
-        }else if (0xdc00..=0xdfff).contains(&unit){return Err(fail());}
-        else if unit<=0x7f {1}else if unit<=0x7ff {2}else {3};
-        bytes=bytes.checked_add(width).ok_or_else(fail)?;if bytes>maximum{return Err(fail());}i+=1;
-    }
-    let text=raw.as_string().ok_or_else(fail)?;if text.len()!=bytes{return Err(fail());}Ok(text)
-}
-
 /// Original source preparation object; metadata never confers native authority.
 #[cfg(feature="bounded-current-string-candidate")]
 #[wasm_bindgen::prelude::wasm_bindgen]
@@ -285,8 +267,8 @@ pub fn check_engine_temporal_page_json(program:&js_sys::JsString,request:&js_sys
 
 /// Truss host operations (Truss CONTRACT-015). Pure JSON; no I/O or authority.
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_installation_inspect_json(request: &str) -> String {
-    weft_runtime::truss_host::compile_truss_installation_inspect_json(request)
+pub fn compile_truss_installation_inspect_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_host::compile_truss_installation_inspect_json(&strict_text(&request, usize::MAX)?))
 }
 
 /// Truss host protocol advertised by this embedding.
@@ -297,148 +279,148 @@ pub fn truss_host_protocol() -> String {
 
 /// Generic Truss host operation dispatcher used by protocol transcript harnesses.
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn call_truss_host_json(name: &str, input: &str) -> String {
-    weft_runtime::truss_host::call_json(name, input)
+pub fn call_truss_host_json(name: js_sys::JsString, input: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_host::call_json(&strict_text(&name, usize::MAX)?, &strict_text(&input, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_installation_inspect_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_host::check_truss_installation_inspect_json(program, results)
+pub fn check_truss_installation_inspect_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_host::check_truss_installation_inspect_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 /// Truss graph operations (Truss CONTRACT-020). Pure JSON; no I/O or authority.
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_object_read_by_key_json(request: &str) -> String {
-    weft_runtime::truss_graph::object_read::compile_json(request)
+pub fn compile_truss_object_read_by_key_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::object_read::compile_json(&strict_text(&request, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_object_read_by_key_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::object_read::check_json(program, results)
+pub fn check_truss_object_read_by_key_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::object_read::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_edge_read_by_key_json(request: &str) -> String {
-    weft_runtime::truss_graph::edge_read::compile_json(request)
+pub fn compile_truss_edge_read_by_key_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::edge_read::compile_json(&strict_text(&request, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_edge_read_by_key_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::edge_read::check_json(program, results)
+pub fn check_truss_edge_read_by_key_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::edge_read::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_graph_apply_json(request: &str) -> String {
-    weft_runtime::truss_graph::apply::compile_json(request)
+pub fn compile_truss_graph_apply_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::apply::compile_json(&strict_text(&request, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_graph_apply_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::apply::check_json(program, results)
+pub fn check_truss_graph_apply_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::apply::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_feed_read_after_json(request: &str) -> String {
-    weft_runtime::truss_graph::feed::compile_json(request)
+pub fn compile_truss_feed_read_after_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::feed::compile_json(&strict_text(&request, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_feed_read_after_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::feed::check_json(program, results)
+pub fn check_truss_feed_read_after_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::feed::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_history_revisions_json(request: &str) -> String {
-    weft_runtime::truss_graph::history::compile_json(request)
+pub fn compile_truss_history_revisions_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::history::compile_json(&strict_text(&request, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_history_revisions_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::history::check_json(program, results)
+pub fn check_truss_history_revisions_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::history::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_edges_neighborhood_json(request: &str) -> String {
-    weft_runtime::truss_graph::neighborhood::compile_json(request)
+pub fn compile_truss_edges_neighborhood_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::neighborhood::compile_json(&strict_text(&request, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_edges_neighborhood_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::neighborhood::check_json(program, results)
+pub fn check_truss_edges_neighborhood_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::neighborhood::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_graph_closure_inspect_json(request: &str) -> String {
-    weft_runtime::truss_graph::closure::compile_json(request)
+pub fn compile_truss_graph_closure_inspect_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::closure::compile_json(&strict_text(&request, usize::MAX)?))
 }
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_graph_closure_inspect_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::closure::check_json(program, results)
-}
-
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_graph_changes_json(request: &str) -> String {
-    weft_runtime::truss_graph::copy::compile_changes_json(request)
+pub fn check_truss_graph_closure_inspect_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::closure::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_graph_changes_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::copy::check_changes_json(program, results)
+pub fn compile_truss_graph_changes_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::copy::compile_changes_json(&strict_text(&request, usize::MAX)?))
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_graph_changes_row_json(program: &str, state: &str, row: &str) -> String {
-    weft_runtime::truss_graph::copy::check_changes_row_json(program, state, row)
+pub fn check_truss_graph_changes_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::copy::check_changes_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_graph_reset_positions_json(request: &str) -> String {
-    weft_runtime::truss_graph::copy::compile_reset_json(request)
+pub fn check_truss_graph_changes_row_json(program: js_sys::JsString, state: js_sys::JsString, row: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::copy::check_changes_row_json(&strict_text(&program, usize::MAX)?, &strict_text(&state, usize::MAX)?, &strict_text(&row, usize::MAX)?))
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_graph_reset_positions_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::copy::check_reset_json(program, results)
+pub fn compile_truss_graph_reset_positions_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::copy::compile_reset_json(&strict_text(&request, usize::MAX)?))
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_graph_replace_json(request: &str) -> String {
-    weft_runtime::truss_graph::replace::compile_json(request)
+pub fn check_truss_graph_reset_positions_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::copy::check_reset_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_graph_replace_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::replace::check_json(program, results)
+pub fn compile_truss_graph_replace_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::replace::compile_json(&strict_text(&request, usize::MAX)?))
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_graph_apply_batch_json(request: &str) -> String {
-    weft_runtime::truss_graph::apply_batch::compile_json(request)
+pub fn check_truss_graph_replace_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::replace::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_graph_apply_batch_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::apply_batch::check_json(program, results)
+pub fn compile_truss_graph_apply_batch_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::apply_batch::compile_json(&strict_text(&request, usize::MAX)?))
 }
 
-#[cfg(feature = "truss-admin")]
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_installation_install_json(request: &str) -> String {
-    weft_runtime::truss_graph::install::compile_json(request)
+pub fn check_truss_graph_apply_batch_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::apply_batch::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 
 #[cfg(feature = "truss-admin")]
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_installation_install_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::install::check_json(program, results)
+pub fn compile_truss_installation_install_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::install::compile_json(&strict_text(&request, usize::MAX)?))
 }
 
 #[cfg(feature = "truss-admin")]
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_catalog_accept_json(request: &str) -> String {
-    weft_runtime::truss_graph::accept::compile_json(request)
+pub fn check_truss_installation_install_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::install::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 
 #[cfg(feature = "truss-admin")]
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_catalog_accept_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::accept::check_json(program, results)
+pub fn compile_truss_catalog_accept_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::accept::compile_json(&strict_text(&request, usize::MAX)?))
 }
 
 #[cfg(feature = "truss-admin")]
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile_truss_module_access_grant_json(request: &str) -> String {
-    weft_runtime::truss_graph::grant::compile_json(request)
+pub fn check_truss_catalog_accept_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::accept::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 
 #[cfg(feature = "truss-admin")]
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_truss_module_access_grant_json(program: &str, results: &str) -> String {
-    weft_runtime::truss_graph::grant::check_json(program, results)
+pub fn compile_truss_module_access_grant_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::grant::compile_json(&strict_text(&request, usize::MAX)?))
+}
+
+#[cfg(feature = "truss-admin")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_module_access_grant_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::grant::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }

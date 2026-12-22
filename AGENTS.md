@@ -1,5 +1,13 @@
 # Working in Weft
 
+## Comment and suppression contract
+
+Comments are only for URL-backed external quirks, Rust `// SAFETY:`, `@covers` /
+`ADR-` / `CONTRACT-` / `TD-` references where intent is not obvious, public API
+docs on externally consumed libraries, license headers, and build or codegen
+directives. Every suppression carries a reason. No history, bead IDs, review
+findings, section dividers, commented-out code, or unlinked TODOs.
+
 Weft compiles UMF-described queries to backend SQL (Truss on PostgreSQL, Ashlar on
 Databricks). Rust core in `crates/`, Python bindings in `crates/weft-python`, WASM in
 `crates/weft-wasm`, browser wrapper in `packages/`, specs and contracts in `docs/helix/`.
