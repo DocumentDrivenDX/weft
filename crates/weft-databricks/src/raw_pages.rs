@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit administrative Spark keyset pages; native snapshot SQL is owner-emitted.
-//! Current UC and mutation transaction lowerers do not route through this profile.
 use crate::raw_read::{ident,name,Lower};
 use serde_json::{json,Value};
 use sqlparser::ast::*;
@@ -50,7 +48,6 @@ fn lower_mode(a:&AdmittedRead,snapshot:bool)->Result<Value>{
  let (root_alias,root)=scan(r,&s.from[0].relation,false,snapshot)?;
  let root_table=root.table;let mut from=format!("{} AS {}",root.native,ident(&root_alias)?);
  let mut scans=BTreeMap::from([(root_alias.clone(),root)]);
- // Prepare the complete native inventory before lowering predicates/projections.
  for join in &s.from[0].joins{
   if join.global{return Err("GLOBAL page joins unsupported")};
   let(left,on)=match &join.join_operator{JoinOperator::Inner(JoinConstraint::On(on))|JoinOperator::Join(JoinConstraint::On(on))=>(false,on),JoinOperator::LeftOuter(JoinConstraint::On(on))|JoinOperator::Left(JoinConstraint::On(on))=>(true,on),_=>return Err("page joins require declared inner/left ON relationships")};

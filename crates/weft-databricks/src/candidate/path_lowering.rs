@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Two-hop SQL assembly from original typed views. No native execution lives here.
 use super::arithmetic as scalar;
 use super::*;
 use weft_core::{
@@ -145,15 +144,12 @@ fn enumerate<'a>(
     let t = key_columns("t", "t", &second.target_key);
     let columns = m.iter().chain(&t).cloned().collect::<Vec<_>>().join(", ");
     lower.ctes.push(format!("{} AS (SELECT e1.{} AS __root, m.__id AS __intermediate, t.__id AS __terminal, e1.id AS __edge1, e2.id AS __edge2, {columns} FROM {} e1 JOIN {} m ON e1.{}=m.__id JOIN {} e2 ON e2.{}=m.__id JOIN {} t ON e2.{}=t.__id)",binding::quote(&rows),a.from_id,binding::quote(a.edge),binding::quote(&mid),a.to_id,binding::quote(b.edge),b.from_id,binding::quote(&terminal),b.to_id));
-    // These are full scoped native edge populations, before either path join can hide corruption.
     let edge_bad=[a.edge,b.edge].into_iter().map(|e|format!("SELECT id FROM {edge} WHERE id IS NULL OR typeof(id)<>'bigint' OR CAST(CAST(id AS STRING) AS BIGINT)<>id OR NOT (CAST(id AS STRING) RLIKE '^(0|-?[1-9][0-9]*)$') UNION ALL SELECT id FROM {edge} GROUP BY id HAVING {}>1",count_sql(),edge=binding::quote(e))).collect::<Vec<_>>().join(" UNION ALL ");
     checks.push(path_check(
         index,
         "edgeEncoding",
         violations(lower, &edge_bad),
     ));
-    // Each hop's endpoint integrity proves type/source/revision, not just equal local IDs.
-    // The bridge is the same original Record and authored key in both directions.
     let mut bridge=format!("SELECT e1.id FROM {} e1 LEFT JOIN {} m ON e1.{}=m.__id WHERE m.__id IS NULL UNION ALL SELECT e2.id FROM {} e2 LEFT JOIN {} m ON e2.{}=m.__id WHERE m.__id IS NULL",binding::quote(a.edge),binding::quote(&mid),a.to_id,binding::quote(b.edge),binding::quote(&mid),b.from_id);
     for record in [path.start_scan(), mid.as_str(), terminal.as_str()] {
         bridge.push_str(&format!(
@@ -176,8 +172,6 @@ fn enumerate<'a>(
         let mut order = mk.iter().chain(&tk).cloned().collect::<Vec<_>>();
         order.extend(["p.__edge1".into(), "p.__edge2".into()]);
         let item=format!("named_struct('intermediate',{},'terminal',{},'edges',array(CAST(p.__edge1 AS STRING),CAST(p.__edge2 AS STRING)))",key_strings(&mk),key_strings(&tk));
-        // ROW_NUMBER uses a signed 32-bit counter in Spark 4.0.1. The decimal
-        // prefix is independently guarded across the full population instead.
         lower.ctes.push(format!("{} AS (SELECT p.__root, {item} AS __item, TRY_SUM(CAST(1 AS DECIMAL(38,0))) OVER (PARTITION BY p.__root ORDER BY {} ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS __ordinal FROM {} p)",binding::quote(&ranked),order.join(", "),binding::quote(&rows)));
         let items=format!("transform(slice(sort_array(collect_list(named_struct('ordinal',__ordinal,'item',__item))),1,{bound}),x -> x.item)");
         lower.ctes.push(format!("{} AS (SELECT __root, {items} AS __items, MAX(__ordinal)>CAST({bound} AS DECIMAL(38,0)) AS __truncated FROM {} WHERE __ordinal<=CAST({} AS DECIMAL(38,0)) GROUP BY __root)",binding::quote(&encoded),binding::quote(&ranked),u32::from(bound)+1));
@@ -200,8 +194,6 @@ fn enumerate<'a>(
     })
 }
 
-/// Capacity is computed from independent wide additions over the full filtered
-/// bag, never from a native COUNT that may already have overflowed.
 fn capacity(
     lower: &Lower<'_>,
     from: &str,
@@ -356,8 +348,6 @@ fn lower_profile(
             }
         }
     }
-    // Missing LEFT inputs are absence, never a numeric capacity failure. This
-    // initial profile refuses numeric consumption of such scans explicitly.
     for ((scan, _), (_, ty)) in &lower.fields {
         if lower.left_scans.contains(scan) && ty.family != Family::String {
             return Err(fail(

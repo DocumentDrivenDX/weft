@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit managed UC Spark target for the physical Ashlar .4 xxhash64 layout.
-//! The lookup hash is storage metadata; this route preserves the graph query SQL.
 use crate::{
     binding::Binding, paths::PathTargetPlan, paths_keys_having_spark42::CountStarHavingSpark42,
 };

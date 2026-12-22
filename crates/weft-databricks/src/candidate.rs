@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Candidate registered SQL lowering. Native execution/custody stays in hosts.
 mod application;
 mod arithmetic;
 pub(crate) fn lower_arithmetic(context: &Context<'_>, binding: &Binding, plan: &weft_core::arithmetic_plan::Plan) -> Result<TargetPlan> { arithmetic::lower(context,binding,plan) }
@@ -515,8 +514,6 @@ impl<'a> Lower<'a> {
             ),
             Expression::Sum { argument, .. } => {
                 let value = self.expression(argument)?;
-                // TRY_SUM makes finite aggregate overflow observable regardless
-                // of ANSI settings. Empty global aggregates retain SQL NULL.
                 let failure=if self.mathematical_profile || crate::mathematical_integer::unbounded(argument.logical_type()) { "WFT-CAPABILITY" } else { "WFT-NUMERIC-DOMAIN" };
                 format!("CASE WHEN MAX(1) IS NOT NULL AND TRY_SUM({value}) IS NULL THEN raise_error('{failure}') ELSE TRY_SUM({value}) END")
             }
@@ -586,7 +583,6 @@ fn numeric_guard(value: &str, ty: &LogicalType) -> String {
     }
 }
 
-// All historical registrations retain the single-revision admission boundary.
 pub(crate) fn validate_mapping(c: &Context<'_>, allow_compatible: bool) -> Result<Validated<Binding>> {
         let binding = if c.target.id==crate::local_spark4_sdk::PROFILE {binding::admit_sdk(c.catalog,c.binding_value)?}else if c.target.id==crate::managed_current_pages_xxhash64::PROFILE {binding::admit_managed_current_xxhash64(c.catalog,c.binding_value)?}else if c.target.id==crate::managed_current_pages::PROFILE {binding::admit_managed_current(c.catalog,c.binding_value)?}else if c.target.id==crate::managed_current_core::PROFILE {binding::admit_managed_current(c.catalog,c.binding_value)?}else if matches!(c.plan,Plan::V03(_)) {binding::admit03(c.catalog,c.binding_value)?}else{binding::admit(c.catalog, c.binding_value)?};
         if !allow_compatible && binding.records.iter().any(|r| !r.compatible_schema_revisions.is_empty()) {

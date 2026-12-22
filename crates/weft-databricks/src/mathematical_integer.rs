@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit finite exact representation of mathematical source integers.
-//! Does not narrow the original logical domain or establish source validity.
 use crate::{binding::Binding,candidate::{Candidate,TargetPlan}};
 use serde_json::json;
 use weft_core::{backend::*,error::{Diagnostic,Result},ir::{Family,LogicalType}};
@@ -49,7 +47,6 @@ impl Backend for MathematicalInteger {
  #[test]fn exact_representation_boundary_does_not_bound_logical_type(){assert!(representable(&"9".repeat(38)));assert!(representable(&format!("-{}","9".repeat(38))));assert!(representable("-0000"));assert!(!representable(&format!("1{}","0".repeat(38))));for s in ["", "-", "1.0", "1e2", "1x", "+1"]{assert!(!representable(s));}}
  fn request(sql:&str,math:bool)->serde_json::Value{
   let text=include_str!("../../../tests/fixtures/umf010/commerce-paths.json");let d:serde_json::Value=serde_json::from_str(text).unwrap();let pin=json!({"documentId":d["id"],"revision":"current010-1","umfVersion":"0.10.0","sha256":weft_core::json::sha256(text.as_bytes())});let logical=|e:&str|json!({"documentId":d["id"],"revision":"current010-1","module":"domain","element":e});
-  // Explicit compiler fixture; UUID-shaped locator has no native/publication authority.
   let binding=json!({"profile":"ashlar-databricks-candidate/0.1.0","layoutRevision":"ashlar-delta/0.3","layoutSha256":"ad4a264508c971aefcd94e3ae90f8f74dcf119b7d767f6060c638f4abde3284e","modelPins":[pin],"publication":{"id":"development-compiler-fixture","manifestUuid":"00000000-0000-4000-8000-000000000000","tables":[{"name":["spark_catalog","default","compiler_fixture"],"uuid":"00000000-0000-4000-8000-000000000000","version":1}]},"records":[{"logical":logical("order_lines"),"table":0,"kind":"object","sourceSystem":"development","typeId":"3","schemaRevision":"original-1","properties":[{"logical":logical("order_lines.quantity"),"home":{"kind":"props","propertyId":"7"}}]}]}).to_string();
   json!({"interfaceVersion":"weft-compile/0.2.0","dialect":"weft-sql/0.2.0","sql":sql,"modules":[{"documentJson":text,"pin":pin,"selectedModuleIds":["domain"]}],"target":{"backendId":if math{"ashlar.databricks.mathematical-integer"}else{"ashlar.databricks"},"backendVersion":"0.1.0-candidate","targetProfile":if math{PROFILE}else{"dbsql-candidate"},"bindingJson":binding,"bindingSha256":weft_core::json::sha256(binding.as_bytes())},"options":{"allowCandidate":true}})
  }
@@ -76,7 +73,6 @@ impl Backend for MathematicalInteger {
  #[test]fn explicit_profile_classifies_bounded_integer_and_decimal_sum_capacity(){
   for (family,facets) in [("integer",json!({"integerWidth":{"bits":64,"signed":true}})),("decimal",json!({"precision":28,"scale":2}))] {
    for math in [false,true] {
-    // Independent compiler control, not a replacement/relabel of commerce.
     let mut r=request("SELECT SUM(o.quantity) AS total FROM order_lines o",math);let mut source:serde_json::Value=serde_json::from_str(r["modules"][0]["documentJson"].as_str().unwrap()).unwrap();
     let field=source["modules"][0]["elements"].as_array_mut().unwrap().iter_mut().find(|e|e["id"]=="order_lines.quantity").unwrap();field["scalarType"]=json!(family);field["facets"]=facets.clone();let text=source.to_string();let sha=weft_core::json::sha256(text.as_bytes());r["modules"][0]["documentJson"]=json!(text);r["modules"][0]["pin"]["sha256"]=json!(sha.clone());let mut binding:serde_json::Value=serde_json::from_str(r["target"]["bindingJson"].as_str().unwrap()).unwrap();binding["modelPins"][0]["sha256"]=json!(sha);let bytes=binding.to_string();r["target"]["bindingSha256"]=json!(weft_core::json::sha256(bytes.as_bytes()));r["target"]["bindingJson"]=json!(bytes);
     let out=compile(&r);assert_eq!(out["status"],"compiled","{family}/{math}: {out}");let expected=if math{"WFT-CAPABILITY"}else{"WFT-NUMERIC-DOMAIN"};assert!(out["sql"].as_str().unwrap().contains(&format!("raise_error('{expected}')")));

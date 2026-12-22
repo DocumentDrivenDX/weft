@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed Spark HLL++ projection ownership; no deterministic error bound claim.
 use super::raw_read::{ident, name, Lower};
 use serde_json::{json, Value};
 use sqlparser::ast::*;
@@ -37,8 +36,6 @@ pub(crate) fn lower(l: &Lower<'_>, s: &Select, original_shapes: bool) -> Result<
         if !grouped.insert(c.0.clone()) {
             return Err("duplicate grouping Field");
         };
-        // GROUP BY collates string keys under UTF8_BINARY; `grouped` keeps the
-        // bare expression so projected Fields and ordering still resolve.
         group_sql.push(if c.1 == Carrier::String {
             format!("{} COLLATE UTF8_BINARY", c.0)
         } else {

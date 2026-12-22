@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original source-Plan identity selection; never parse a previously emitted SQL string.
 use super::*;
 use weft_core::application_ir as app;
 
@@ -40,13 +39,10 @@ pub(super) fn prepare(
         binding_value: context.binding_value,
         selection: &selection,
     };
-    // This is a fresh source admission, not a claim that target admission alone
-    // covers the source's physical homes, Fields or projection dependencies.
     let admitted = validate_mapping(&source_context, false)?;
     let mut source_lower = Lower::new(&admitted.mapping);
     source_lower.mathematical_profile = lower.mathematical_profile;
     source_lower.scalar_presence_profile=lower.scalar_presence_profile;
-    // Original parameter origins share one ordered native slot inventory.
     source_lower.parameters = std::mem::take(&mut lower.parameters);
     application::collect_plan(&source_context, &mut source_lower, source)?;
     source_lower
@@ -87,9 +83,6 @@ pub(super) fn prepare(
         let field=app::Field{scan:source.source.occurrence.clone(),identity:slot.identity().clone(),logical_type:slot.logical_type().clone(),span:weft_core::ir::Span{start:0,end:0}};
         source_lower.expression(&application::legacy(&field)).map(|value|format!("{value} {} NULLS {}",if slot.descending(){"DESC"}else{"ASC"},if slot.nulls_first(){"FIRST"}else{"LAST"}))
     }).collect::<Result<Vec<_>>>()?;}
-    // Projection is deliberately the original source object identity. Original
-    // output dependencies were still collected/admitted above; arbitrary source
-    // projection values never become graph identities.
     let mut selection_sql = format!(
         "WITH{} {} SELECT {}.__id AS __id FROM {from}",
         if source_lower.compounds.is_empty() {
@@ -137,17 +130,13 @@ pub(super) fn prepare(
         navigation.relationship(),
         &selected,
     )?;
-    // EXISTS deduplicates edge/source occurrences only for target membership;
-    // source LIMIT ran on its original ordered bag before this selection.
-    let _ = binding; // Admission above independently consumed the same full binding.
+    let _ = binding;
     let mut obligations=admitted.obligations;
     #[cfg(feature="sdk-ordered-page-candidate")]
     if let Some(obligation)=source_key_obligation{obligations.push(obligation);}
     Ok(Some((membership, obligations)))
 }
 
-/// A repeated identical whole-publication obligation is one obligation. A
-/// distinct source meaning must never disappear into an ID-indexed host map.
 pub(super) fn merge_source_obligations(
     target: &mut Vec<Obligation>,
     source: Vec<Obligation>,

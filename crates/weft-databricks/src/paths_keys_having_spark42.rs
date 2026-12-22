@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact Spark 4.2/Delta 4.4.1 realization for 0.4.1 grouped COUNT(*) HAVING.
-//! The existing Spark 4.0.1 path target remains independently registered.
 use crate::{binding::Binding, paths::PathTargetPlan, paths_keys::PathsKeys};
 use weft_core::{
     backend03::*, backend::ObligationOwner,

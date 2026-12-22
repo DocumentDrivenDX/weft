@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Candidate Backend03 target for managed Unity Catalog Spark Jobs.
-//! Native runtime, identity, publication and source authority remain host obligations.
 use crate::{binding::Binding, paths::PathTargetPlan, paths_keys_having_spark42::CountStarHavingSpark42};
 use weft_core::{backend03::*, backend::{Obligation,ObligationOwner}, error::{Diagnostic, Result}};
 

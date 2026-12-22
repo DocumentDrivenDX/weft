@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Compiler-owned asynchronous UC candidate search and current single-key hydration.
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use sqlparser::ast::*;
@@ -68,7 +67,6 @@ fn compile(raw:&str)->Result<Value>{
    let matches=members.iter().filter(|member|doc["modules"].as_array().unwrap().iter().find(|m|m["id"]==member["module"]).and_then(|m|m["elements"].as_array().unwrap().iter().find(|f|f["id"]==member["element"])).is_some_and(|f|f["name"]==c.logical)).collect::<Vec<_>>();
    if matches.len()!=1||c.nullable!=row_nullable(matches[0])?{return Err("current scalar nullability differs from original row view")}
  }
- // Additional current-only physical shapes are source-bound, never inferred.
  let mut shaped=std::collections::BTreeMap::new();let mut physical=table.columns.iter().map(|c|c.native.clone()).collect::<std::collections::BTreeSet<_>>();
  physical.insert(m.vector_binding.native.clone());
  for binding in &m.projection_bindings {
@@ -105,7 +103,6 @@ fn compile(raw:&str)->Result<Value>{
    let mut k:Value=serde_json::to_value(&original).unwrap();k["source"]=serde_json::to_value(source).unwrap();k["queryParameter"]=json!(text);
    let a=search::admit_unity_json(&k.to_string(),&m.target)?;
    if a.index()["kind"]!="keyword"||a.index()["record"]!=admitted.index()["record"]||a.binding()["native"]!=m.index_name{return Err("HYBRID original source/native owner differs")}
-   // Native HYBRID searches every indexed STRING column: require exact authored inventory.
    let fields=a.index()["keyword"]["source"].as_array().ok_or("HYBRID source inventory required")?;
    let strings=table.columns.iter().filter(|c|c.carrier==raw_read::Carrier::String).map(|c|{
      module["elements"].as_array().unwrap().iter().find(|f|f["name"]==c.logical&&f["kind"]=="field").map(|f|json!({"module":module["id"],"element":f["id"]})).ok_or("HYBRID source Field mapping absent")
@@ -114,7 +111,6 @@ fn compile(raw:&str)->Result<Value>{
    if predicate_refs.iter().any(|f|!a.index()["filterable"].as_array().unwrap().contains(f)){return Err("HYBRID predicate Field not declared filterable")}
    keyword=a.index().clone();
  }
- // Rebuild only the closed original logical AST; the runtime receives final native SQL.
  let mut native_projection=vec![];
  let mut current_columns=serde_json::to_value(&table.columns).unwrap().as_array().unwrap().clone();
  for (native,logical,metadata) in shaped.values(){

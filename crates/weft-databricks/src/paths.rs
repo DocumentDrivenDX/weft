@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit Backend03 candidate. Compiler fixtures do not qualify native execution.
 use crate::binding::{self, Binding, RecordKind};
 use serde_json::json;
 use weft_core::{
@@ -118,7 +117,6 @@ impl Backend for Paths {
     }
 }
 
-/// Shared original mapping validation; profile admission remains each backend owner.
 pub(crate) fn validate_sources(c: &Context<'_>) -> Result<Validated<Binding>> {
     let b = binding::admit03(c.catalog, c.binding_value)?;
     validate_sources_with(c, b)

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Required-root one-hop collection, using the independently guarded wide prefix.
 use super::*;
 use weft_core::application_model::RelationshipRead;
 
@@ -96,8 +95,6 @@ pub(super) fn collect(
 }
 
 fn fresh_base(lower: &Lower<'_>, position: usize) -> Result<String> {
-    // Every rejected candidate consumes at least one already owned scan/CTE name;
-    // this finite inventory bound guarantees either a fresh name or refusal.
     (0..=lower.scans.len() + lower.ctes.len())
         .map(|nonce| {
             if nonce == 0 {

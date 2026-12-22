@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact coefficients avoid fractional native arithmetic and its implicit rounding.
 use super::*;
 use weft_core::{
     application_ir as app,
@@ -726,8 +725,6 @@ pub(super) fn lower(
             .iter()
             .map(|f| {
                 if p.distinct || (_context.target.id == crate::count_having::PROFILE && !p.groups.is_empty()) {
-                    // DISTINCT and this grouped count profile expose only projected carriers.
-                    // Match original scan/Field identity; repeated positions use the first.
                     let index = p.outputs.iter().position(|o| matches!(&o.expression,
                         plan::Expression::Field { scan, identity } if scan == &f.scan && identity == &f.identity))
                         .ok_or_else(|| fail("WFT-CAPABILITY", if p.distinct { "DISTINCT ordering requires an exact projected Field" } else { "Count-group ordering requires an exact projected Field" }))?;

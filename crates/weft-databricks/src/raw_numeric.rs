@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact finite base-ten predicate ordering, without Spark numeric coercion.
-//! Inputs are owner-admitted plain text or native bounded Integer/Decimal casts.
 use serde_json::{json, Value};
 use weft_core::raw_read::{Carrier, Request};
 
@@ -15,8 +13,6 @@ pub(crate) fn parameters(request: &Request) -> Option<Value> {
 }
 
 pub(crate) fn comparison(left: &str, op: &str, right: &str) -> String {
-    // Each operand occurs once. Local lambda variables prevent an expression
-    // expansion from duplicating parameters or changing their original slots.
     let inputs = format!("array(named_struct('a',{left},'b',{right}))");
     let absolute = format!("transform({inputs}, p -> named_struct('a',regexp_replace(p.a,'^[+-]',''),'b',regexp_replace(p.b,'^[+-]',''),'an',startsWith(p.a,'-'),'bn',startsWith(p.b,'-'),'az',p.a IS NULL,'bz',p.b IS NULL))");
     let parts = format!("transform({absolute}, p -> named_struct('ai',regexp_replace(substring_index(p.a,'.',1),'^0+',''),'bi',regexp_replace(substring_index(p.b,'.',1),'^0+',''),'af',regexp_replace(CASE WHEN instr(p.a,'.')>0 THEN substring_index(p.a,'.',-1) ELSE '' END,'0+$',''),'bf',regexp_replace(CASE WHEN instr(p.b,'.')>0 THEN substring_index(p.b,'.',-1) ELSE '' END,'0+$',''),'an',p.an,'bn',p.bn,'az',p.az,'bz',p.bz))");

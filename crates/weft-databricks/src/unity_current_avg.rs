@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-bound exact finite exact AVG for Unity Catalog current reads.
-//! This additive request owner grants no host authority and performs no I/O.
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use super::unity_current_predicate;
@@ -487,10 +485,6 @@ mod tests {
         request["nativeColumns"]["sets"][0]["columnSet"]["documentSha256"] = json!(digest);
     }
 
-    // A genuine authored-source positive at the complete owner bound: eight
-    // disjoint numeric measures plus 31 original string Fields referenced by
-    // inline IS NULL leaves.  The n-ary AND has one root and 31 leaves (32
-    // nodes total); no parameter descriptors are needed.
     fn maximum_bound_request(predicate_leaves: usize, extra_target_column: bool) -> Value {
         let mut request = original_unity_request();
         let mut model: Value = serde_json::from_str(request["source"]["utf8"].as_str().unwrap()).unwrap();
@@ -552,10 +546,6 @@ mod tests {
         request
     }
 
-    // Derive source-authored variants from the pinned original pair.  This
-    // updates the source bytes, their source digest and the original
-    // ColumnSet type/facets together; it does not manufacture a native
-    // observation or bypass source custody.
     fn retarget_source_field(request: &mut Value, field_id: &str, native_type: &str, facets: Value) {
         let mut model: Value = serde_json::from_str(request["source"]["utf8"].as_str().unwrap()).unwrap();
         let module = &mut model["modules"][0];
@@ -650,8 +640,6 @@ mod tests {
         assert_eq!(response["parameterOrder"], json!(["p1"]));
         assert_eq!(response["summary"]["groupOutputIds"], json!(["body_group"]));
         assert!(response["sql"].as_str().unwrap().contains("ORDER BY"));
-        // Exact AVG ordering lowers decimal NULL placement to a rank expression
-        // before sign/length/magnitude ordering; it need not emit SQL NULLS FIRST.
         assert!(response["sql"].as_str().unwrap().contains(
             "CASE WHEN __weft_sort_0_sign IS NULL THEN 0 ELSE 1 END ASC"
         ));
@@ -759,9 +747,6 @@ mod tests {
         let mut model: Value = serde_json::from_str(request["source"]["utf8"].as_str().unwrap()).unwrap();
         let body = model["modules"][0]["elements"].as_array_mut().unwrap().iter_mut().find(|e|e["id"]=="body").unwrap();
         body["nullability"] = json!("absent-allowed");
-        // The actual Access row and original native ColumnSet remain NOT NULL.
-        // This proves the owner takes row semantics from the bound FieldView,
-        // rather than copying the wider core default into the result.
         replace_model_bytes(&mut request, &model);
         request["expectedTarget"]["columns"].as_array_mut().unwrap().push(json!({"fieldRef":{"module":"search","element":"body"},"nativeName":"body","nativeType":"STRING","nullable":false}));
         request["read"]["summary"]["groups"] = json!([{"id":"body_group","fieldRef":{"module":"search","element":"body"}}]);
