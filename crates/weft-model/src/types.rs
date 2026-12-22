@@ -1,16 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Resolved UMF identities and logical scalar types.
-//!
-//! A [`LogicalType`] is parameterized by the family set a profile admits:
-//!
-//! - [`Family`] is the closed set every existing weft dialect profile admits
-//!   (boolean, string, integer, decimal). `LogicalType` defaults to it, so weft's
-//!   IR and backends cannot represent anything wider.
-//! - [`ScalarFamily`] adds UMF `timestamp` and `float`. New profiles and other
-//!   compilers (Fireweed) select it explicitly, as [`ScalarType`].
-//!
-//! The split is enforced by the type system, not by refusal checks: an old
-//! profile has no value that could carry a timestamp or float.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -35,7 +23,6 @@ pub struct ModelPin {
     pub umf_version: String,
     pub sha256: String,
 }
-/// The four UMF scalar families every weft dialect profile admits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Family {
     #[serde(rename = "boolean")]
@@ -47,8 +34,6 @@ pub enum Family {
     #[serde(rename = "decimal")]
     Decimal,
 }
-/// UMF scalar families available to opt-in profiles: [`Family`] plus `timestamp`
-/// and `float`. Wire spellings are the UMF `scalarType` names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ScalarFamily {
@@ -56,15 +41,10 @@ pub enum ScalarFamily {
     String,
     Integer,
     Decimal,
-    /// An exact UTC instant: an RFC 3339 token with any fractional precision,
-    /// ordered and compared through [`crate::exact_instant::key`].
     Timestamp,
-    /// A finite IEEE 754 binary64 value written as a UMF float token. The
-    /// original token is retained.
     Float,
 }
 impl ScalarFamily {
-    /// Read a UMF `scalarType` name. Unknown and unsupported families are `None`.
     pub fn from_umf(name: &str) -> Option<Self> {
         Some(match name {
             "boolean" => Self::Boolean,
@@ -76,7 +56,6 @@ impl ScalarFamily {
             _ => return None,
         })
     }
-    /// The UMF `scalarType` spelling.
     pub fn umf_name(self) -> &'static str {
         match self {
             Self::Boolean => "boolean",
@@ -110,12 +89,8 @@ impl TryFrom<ScalarFamily> for Family {
         })
     }
 }
-/// A set of scalar families a profile admits. Implemented by [`Family`] and
-/// [`ScalarFamily`]; typing functions are generic over it.
 pub trait FamilySet: Clone + PartialEq + std::fmt::Debug {
-    /// Admit `family`, or `None` when it is outside this set.
     fn admit(family: ScalarFamily) -> Option<Self>;
-    /// This family as a [`ScalarFamily`].
     fn widen(&self) -> ScalarFamily;
 }
 impl FamilySet for Family {
@@ -126,25 +101,20 @@ impl FamilySet for ScalarFamily {
     fn admit(family: ScalarFamily) -> Option<Self> { Some(family) }
     fn widen(&self) -> ScalarFamily { *self }
 }
-/// A logical scalar type: family, UMF facets and nullability.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalType<F = Family> {
     pub family: F,
     pub facets: Value,
     pub nullable: bool,
 }
-/// A logical type over the opt-in family set.
 pub type ScalarType = LogicalType<ScalarFamily>;
 impl<F: FamilySet> LogicalType<F> {
-    /// A facetless type of `family`.
     pub fn plain(family: F, nullable: bool) -> Self {
         Self { family, facets: Value::Object(Default::default()), nullable }
     }
-    /// The same type over the opt-in family set.
     pub fn widen(&self) -> ScalarType {
         LogicalType { family: self.family.widen(), facets: self.facets.clone(), nullable: self.nullable }
     }
-    /// Narrow to another family set, or `None` when the family is outside it.
     pub fn narrow<G: FamilySet>(&self) -> Option<LogicalType<G>> {
         Some(LogicalType { family: G::admit(self.family.widen())?, facets: self.facets.clone(), nullable: self.nullable })
     }

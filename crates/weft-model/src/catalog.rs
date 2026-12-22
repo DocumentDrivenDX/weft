@@ -31,14 +31,11 @@ pub struct ModuleInput {
     pub selected_module_ids: Vec<String>,
 }
 #[derive(Debug, Clone)]
-/// A prepared snapshot retains exact source and parsed meaning together.
-/// Direct mutation is inaccessible:
 /// ```compile_fail
 /// fn tamper(catalog: &mut weft_model::catalog::Catalog) {
 ///     catalog.inputs[0].document_json.clear();
 /// }
 /// ```
-/// The public accessor also cannot mutate retained source:
 /// ```compile_fail
 /// fn tamper(catalog: &mut weft_model::catalog::Catalog) {
 ///     catalog.inputs()[0].document_json.clear();
@@ -52,44 +49,23 @@ pub struct Catalog {
     pub(crate) element_locations: Vec<ModuleElementIndex>,
     record_names: Vec<RecordNameIndex>,
 }
-/// Host-selected admission profile for a prepared [`Catalog`].
-///
-/// Every flag defaults to `false`; the default is weft-sql 0.1's profile. A
-/// compiler selects flags when it prepares a catalog ([`Catalog::prepare_with`],
-/// [`Catalog::admit`]); flags never widen on their own. `nullable_fields` admits
-/// UMF meanings that no existing weft dialect profile accepts. Which scalar
-/// families are admitted is chosen by the caller's family set
-/// ([`crate::types::FamilySet`]), not by a flag here.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Admission {
-    /// Facetless `integer` and `decimal` Fields as mathematical domains.
     pub exact_numbers: bool,
-    /// Decimal precision up to 38 instead of 28 for projected Fields.
     pub field_projection_decimal38: bool,
-    /// Evidence that the trusted SDK scalar-presence preparation path ran.
     pub sdk_scalar_presence: bool,
-    /// Security preparation: `absent-allowed` scalars are typed by their ideal domain.
     pub security_inputs: bool,
-    /// Unnamed elements are addressable by their identity.
     pub identity_name_fallback: bool,
-    /// Selected `umf.ddd`, `hohfeld.view` and declared `arras.view` extensions pass.
     pub raw_read_opaque_extensions: bool,
-    /// Field `allowedValues` pass selected-element validation.
     pub native_operation_domains: bool,
-    /// Closed non-null `default` on missing passes selected-element validation.
     pub logical_defaults020: bool,
-    /// Projection-only exact `timestamp` and `binary` descriptors.
     pub exact_scalars: bool,
-    /// Projection-only exact `date` descriptors.
     pub exact_dates: bool,
-    /// String `length` facets with unicode-scalar bounds.
     pub bounded_current_strings: bool,
-    /// `absent-allowed` scalar Fields type as nullable [`LogicalType`]s.
     pub nullable_fields: bool,
 }
 impl Admission {
-    /// The scalar rules this profile applies to selected Fields.
     pub fn scalar_rules(&self) -> ScalarRules {
         ScalarRules {
             mathematical_integer: self.exact_numbers,
@@ -110,9 +86,6 @@ pub struct Record {
 fn fail(code: &str, message: &str) -> Diagnostic {
     Diagnostic::new(code, "model", message)
 }
-/// UMF 0.10 selected semantics are admitted only where this compiler can
-/// preserve their value domain. External semantic type references are retained
-/// in source but remain outside the raw scalar profile.
 pub fn selected010(pin: &ModelPin, element: &Value) -> Result<()> {
     selected010_inner(pin, element, false, false, false, None)
 }
@@ -172,24 +145,18 @@ fn selected010_inner(pin: &ModelPin, element: &Value, allow_raw_read_metadata: b
 #[jsonschema::validator(path = "schema/umf-0.10.0-bundled.schema.json")]
 struct Envelope10;
 impl Catalog {
-    /// Immutable evidence of the trusted SDK scalar presence preparation path.
     pub fn sdk_scalar_presence(&self)->bool {self.admission.sdk_scalar_presence}
-    /// The admission profile this catalog was prepared under.
     pub fn admission(&self) -> &Admission { &self.admission }
-    /// Select admission flags for a freshly prepared catalog. Source custody is unchanged.
     pub fn admit(mut self, select: impl FnOnce(&mut Admission)) -> Self {
         select(&mut self.admission);
         self
     }
-    /// Prepare under an explicit admission profile.
     pub fn prepare_with(inputs: Vec<ModuleInput>, admission: Admission) -> Result<Self> {
         let mut catalog = Self::prepare(inputs)?;
         catalog.admission = admission;
         Ok(catalog)
     }
-    /// Parsed documents, in input order. Each equals `checked_json` of its input.
     pub fn documents(&self) -> &[Value] { &self.documents }
-    /// Re-check retained custody: digests, identities, versions and parsed meaning.
     pub fn verify_retained_sources(&self) -> bool {
         self.inputs.len() == self.documents.len()
             && self.inputs.iter().zip(&self.documents).all(|(input, document)| {
@@ -199,7 +166,6 @@ impl Catalog {
                     && checked_json(&input.document_json).is_ok_and(|parsed| parsed == *document)
             })
     }
-    /// New host-selected profile only; authored names always take precedence.
     pub fn query_name<'a>(&self, element: &'a Value) -> Option<&'a str> {
         element.get("name").and_then(Value::as_str).or_else(|| {
             self.admission.identity_name_fallback.then(|| element["id"].as_str()).flatten()
@@ -222,12 +188,9 @@ impl Catalog {
         else { selected010(pin, element) }
     }
 
-    /// Read-only original inputs. Clone and prepare a new Catalog to change them.
     pub fn inputs(&self) -> &[ModuleInput] {
         &self.inputs
     }
-    /// Explicit host-selected admission of facetless mathematical numeric fields.
-    /// Source bytes/pins remain original; default preparation is unchanged.
     pub fn prepare_exact_numbers(inputs: Vec<ModuleInput>) -> Result<Self> {
         let mut catalog=Self::prepare(inputs)?;catalog.admission.exact_numbers=true;Ok(catalog)
     }
@@ -240,7 +203,6 @@ impl Catalog {
         catalog.admission.raw_read_opaque_extensions = true;
         Ok(catalog)
     }
-    /// Source custody only; security activation remains independently gated.
     pub fn prepare_security(inputs: Vec<ModuleInput>) -> Result<Self> {
         Self::prepare_version(inputs, Some("0.10.0"), false)
     }
@@ -250,8 +212,6 @@ impl Catalog {
         catalog.admission.raw_read_opaque_extensions = true;
         Ok(catalog)
     }
-    /// Finite Unity aggregate admission retains the raw-read checks while
-    /// permitting source facets that its bounded aggregate owners validate.
     pub fn prepare_raw_read010_finite_current_aggregate(inputs: Vec<ModuleInput>) -> Result<Self> {
         let mut catalog = Self::prepare_raw_read010(inputs)?;
         catalog.admission.exact_numbers = true;
@@ -345,8 +305,6 @@ impl Catalog {
             }
             documents.push(doc);
         }
-        // Index coordinates only. Original immutable documents and their order
-        // remain authoritative; no Field meaning or authorization is cached.
         let element_locations = documents.iter().map(|document| {
             document["modules"].as_array().unwrap().iter().enumerate().map(|(mi, module)| {
                 let elements = module["elements"].as_array().unwrap().iter().enumerate()
@@ -399,7 +357,6 @@ impl Catalog {
     pub fn pins(&self) -> Vec<ModelPin> {
         self.inputs.iter().map(|i| i.pin.clone()).collect()
     }
-    /// Resolve a selected Record by complete original identity, never its name.
     pub fn record_by_identity(&self, identity: &Identity) -> Result<Record> {
         let mut found = Vec::new();
         for (document, input) in self.inputs.iter().enumerate() {
@@ -540,7 +497,6 @@ impl Catalog {
     pub fn field(&self, record: &Record, name: &Name) -> Result<(Identity, LogicalType, String)> {
         self.field_mode(record,name,self.admission.security_inputs)
     }
-    /// [`Catalog::field`] over an explicit family set, e.g. [`ScalarFamily`].
     pub fn field_as<F: FamilySet>(&self, record: &Record, name: &Name) -> Result<(Identity, LogicalType<F>, String)> {
         self.field_mode(record,name,self.admission.security_inputs)
     }
@@ -590,7 +546,6 @@ impl Catalog {
         self.validate_selected010(&record.pin, field)?;
         let ideal;
         let selected=if optional03 && field["nullability"]=="absent-allowed" {
-            // Derive the ideal scalar domain, leaving original selected source bytes untouched.
             ideal={let mut v=field.clone();v["nullability"]=Value::String("required".into());v};&ideal
         } else {field};
         let logical_type = scalar_type_with(selected, name, self.admission.scalar_rules())?;
@@ -644,7 +599,6 @@ mod selected_module020_tests {
     }
 }
 
-/// Rules for deriving a [`LogicalType`] from one selected UMF Field.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ScalarRules {
     pub mathematical_integer: bool,
@@ -659,8 +613,6 @@ pub fn scalar_type(field: &Value, name: &Name, mathematical_integer: bool, mathe
 pub fn scalar_type_projected(field: &Value, name: &Name, mathematical_integer: bool, mathematical_decimal: bool, bounded_strings: bool, field_decimal38:bool) -> Result<LogicalType> {
     scalar_type_with(field, name, ScalarRules { mathematical_integer, mathematical_decimal, bounded_strings, decimal38: field_decimal38, ..ScalarRules::default() })
 }
-/// Derive the logical type of a selected scalar Field over family set `F`, or
-/// refuse its meaning. A family outside `F` refuses like any unsupported meaning.
 pub fn scalar_type_with<F: FamilySet>(field: &Value, name: &Name, rules: ScalarRules) -> Result<LogicalType<F>> {
     let err = || {
         Diagnostic::new("WFT-TYPE", "type", "Selected field meaning is unsupported").at(&name.span)
@@ -797,7 +749,6 @@ mod core010_admission_tests {
             .iter().find(|element| element["kind"] == "field").unwrap();
         assert_eq!(catalog.validate_selected010(&input_b.pin, field_b).unwrap_err().code, "WFT-TYPE");
 
-        // The ordinary selected profile has no document metadata context.
         let ordinary = Catalog::prepare(vec![input_a.clone()]).unwrap();
         assert_eq!(ordinary.validate_selected010(&input_a.pin, field_a).unwrap_err().code, "WFT-TYPE");
         let mut foreign_pin = input_a.pin.clone();
@@ -834,7 +785,6 @@ mod core010_admission_tests {
         assert_eq!(catalog.record(None, &name("display", false)).unwrap_err().code, "WFT-NAME-AMBIGUOUS");
         assert_eq!(catalog.record(None, &name("Display", true)).unwrap().identity.element, "Note");
         assert_eq!(catalog.record(None, &name("DISPLAY", true)).unwrap().identity.element, "Note2");
-        // A declared display Name takes precedence over the identity-ID fallback.
         assert!(catalog.record(None, &name("Note", true)).is_err());
     }
 
@@ -944,7 +894,6 @@ mod core010_admission_tests {
         for field in ["seen", "score", "memo"] {
             assert_eq!(catalog.field(&record, &Name::quoted(field)).unwrap_err().code, "WFT-TYPE", "{field}");
         }
-        // Even with nullable admission, the core family set cannot name the new families.
         let nullable = Catalog::prepare(vec![input]).unwrap().admit(|a| a.nullable_fields = true);
         let record = nullable.record_by_identity(&identity).unwrap();
         assert!(nullable.field(&record, &Name::quoted("memo")).unwrap().1.nullable);
@@ -970,7 +919,6 @@ mod core010_admission_tests {
         let shape = |id: &str| &graph.iter().find(|d| d.identity.element == id).unwrap().shape;
         assert!(matches!(shape("seen"), crate::descriptor::Shape::Scalar { logical_type } if logical_type.family == ScalarFamily::Timestamp && !logical_type.nullable));
         assert!(matches!(shape("score"), crate::descriptor::Shape::Scalar { logical_type } if logical_type.family == ScalarFamily::Float && logical_type.nullable));
-        // Without nullable admission, absent-allowed Fields still refuse.
         let strict = Catalog::prepare(vec![input]).unwrap();
         let record = strict.record_by_identity(&identity).unwrap();
         assert_eq!(strict.field_as::<ScalarFamily>(&record, &Name::quoted("score")).unwrap_err().code, "WFT-TYPE");
