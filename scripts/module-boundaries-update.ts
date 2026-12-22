@@ -1,12 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Refresh the generated parts of docs/helix/02-design/module-boundaries.json:
-// each package's dependency edges and Rust source/public-declaration inventory,
-// and each host area's source list. Narrative fields (responsibility, ownedTypes,
-// constructionAndIntegration, coverage) stay human-owned: a workspace package
-// without an entry refuses until one is written. Review the resulting diff; the
-// checker (scripts/module-boundaries.ts) then enforces it.
-//
-// Usage: WEFT_CARGO="$(command -v cargo)" bun scripts/module-boundaries-update.ts
 import {readFile, writeFile, readdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {edgeIdentity, scanSurface} from './module-boundaries';

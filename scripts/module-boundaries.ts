@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {readFile, readdir, realpath} from 'node:fs/promises';
 import {resolve, dirname} from 'node:path';
-// A workspace path dependency's version requirement is the release version
-// (checked by scripts/check-release-version.py), not a boundary fact.
 export function edgeIdentity(d:any, root:string) {
   return {name:d.name,kind:d.kind ?? 'normal',optional:d.optional,source:d.source ?? null,req:d.path ? null : (d.req ?? null),rename:d.rename ?? null,target:d.target ?? null,features:[...(d.features ?? [])].sort(),defaultFeatures:d.uses_default_features ?? true,path:d.path ? resolve(d.path).slice(root.length+1) : null};
 }
@@ -28,8 +26,6 @@ export function checkGraph(metadata: any, map: any, root:string='') {
   }
   for(const name of graph.keys()) visit(name);
 }
-// Conservative lexical inventory, not a Rust parser/name-resolution proof.
-// Comments and quoted/raw literals are skipped before inspecting every pub token.
 function rustTokens(source:string) {
   const tokens:string[]=[]; const literals=new Map<number,{raw:boolean,value:string}>(); let i=0;
   while(i<source.length) {
@@ -60,7 +56,7 @@ export function publicDeclarations(source:string):string[] {
   for(let n=0;n<tokens.length;n++) {
     if(tokens[n]!=='pub')continue;
     let k=n+1;
-    if(tokens[k]==='(') { // pub(crate), pub(super), pub(in ...) are not exported.
+    if(tokens[k]==='(') {
       let depth=1;k++;while(k<tokens.length&&depth){if(tokens[k]==='(')depth++;if(tokens[k]===')')depth--;k++;}
       if(depth)throw Error('Malformed visibility');n=k-1;continue;
     }
@@ -131,7 +127,7 @@ export async function checkRepository(root:string,cargo:string) {
   const map=JSON.parse(await readFile(resolve(root,'docs/helix/02-design/module-boundaries.json'),'utf8'));
   const process=Bun.spawn([cargo,'metadata','--no-deps','--format-version','1','--locked','--offline'],{cwd:root,stdout:'pipe',stderr:'pipe'});
   const [raw,_stderr,code]=await Promise.all([new Response(process.stdout).text(),new Response(process.stderr).text(),process.exited]);
-  if(code!==0) throw Error('Cargo metadata failed'); // do not echo host paths or stderr
+  if(code!==0) throw Error('Cargo metadata failed');
   const metadata=JSON.parse(raw); checkGraph(metadata,map,root);
   for (const p of map.packages) {
     const actual=metadata.packages.find((a:any)=>a.name===p.name);
@@ -160,7 +156,6 @@ export async function checkRepository(root:string,cargo:string) {
 if(import.meta.main) {
   try {const count=await checkRepository(resolve(import.meta.dir,'..'),process.env.WEFT_CARGO ?? ''); console.log(`Module boundaries: ${count} workspace packages checked`);}
   catch(error) {
-    // Only checker-owned bounded diagnostics; never echo native Cargo stderr or host paths.
     const message=error instanceof Error ? error.message : '';
     const safe=/^(?:Workspace ownership set differs|Unowned package: [a-z0-9-]+|Dependency boundary differs: [a-z0-9-]+|Dependency cycle: [a-z0-9-]+|Cargo metadata failed|Package manifest ownership differs|Unowned path dependency|Unowned Rust source or public declaration|Unowned host tooling source|JavaScript dependency boundary differs|Unowned (?:symlink directory|symlink entry|symlink source|module path|host symlink source)|Unclosed Rust comment|Unclosed raw literal|Unclosed literal|Malformed visibility|Unclosed public reexport|Unsupported public declaration|Unsupported public surface|Malformed Rust attribute|Unsupported module path|Unsupported path escape)$/;
     console.error('Module boundary check failed'+(safe.test(message) ? ': '+message : ': checker infrastructure failure'));

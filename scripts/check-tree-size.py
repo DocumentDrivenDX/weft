@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fail if a tracked file is larger than 1 MiB outside the allowlist, or the tracked tree is too big.
-
-Run output belongs in CI artifacts, never in git.
-"""
 import fnmatch
 import os
 import subprocess
@@ -26,7 +22,7 @@ def main() -> int:
     for name in filter(None, names):
         path = os.path.join(root, name)
         if not os.path.isfile(path):
-            continue  # deleted in the working tree, or not checked out (sparse)
+            continue
         size = os.path.getsize(path)
         total += size
         if size > MAX_FILE and not any(fnmatch.fnmatchcase(name, pat) for pat in ALLOW):
