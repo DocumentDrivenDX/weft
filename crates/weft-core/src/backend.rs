@@ -18,8 +18,6 @@ pub fn validate_manifest_json(raw: &str) -> Result<Manifest> {
 pub fn validate_manifest(m: &Manifest) -> Result<()> {
     weft_backend::manifest::validate_manifest::<WeftPlans>(m)
 }
-/// Backend-owned mapping and target types remain statically checked inside this trait.
-/// Only an explicitly registered host object implements it; manifests never load code.
 pub trait Backend: Send + Sync + 'static {
     type Mapping: Send + Sync;
     type TargetPlan: Send + Sync;
@@ -76,18 +74,14 @@ impl Plan<'_> {
     }
 }
 pub use weft_backend::boundary::{Assessment, BindingInput, Selection, Target, Validated};
-/// The binding context a weft backend receives.
 pub type Context<'a> = weft_backend::boundary::Context<'a, WeftPlans>;
 pub use weft_backend::sql::{
     Column, Emission, ExactParameterKind, OuterJoin, ParameterSlot, ParameterType, Representation, ScalarCarrier,
     ScalarDecoder,
 };
 pub use weft_backend::boundary::Qualification;
-/// A weft compilation: a [`weft_backend::boundary::Compilation`] of SQL [`Emission`].
 pub type Compilation = weft_backend::boundary::Compilation<Emission>;
 
-/// weft's frontend for the shared backend pipeline: weft-sql 0.1-0.3 plans and
-/// engine pages, weft-backend/0.2.x manifests.
 pub struct WeftPlans;
 impl ManifestRules for WeftPlans {
     fn admits_interface(interface: &str) -> bool {
@@ -148,8 +142,6 @@ impl Frontend for WeftPlans {
     }
     fn preflight(manifest: &Manifest, plan: Plan<'_>, target: &Target, language: &LanguageProfile) -> Result<()> {
         let language = language.clone();
-        // Unbounded source integers are a new explicit opt-in. Refuse before
-        // unchanged backend binding code can assume an authored width.
         if plan.capabilities().iter().any(|c| c == "type.integer.unbounded")
             && !manifest.capabilities.iter().any(|c| c.id == "type.integer.unbounded"
                 && (c.status == Status::Supported || (c.status == Status::Candidate && target.allow_candidate))
@@ -162,8 +154,6 @@ impl Frontend for WeftPlans {
                 && c.target_profiles.contains(&target.profile_id) && c.language_profiles.contains(&language)) {
             return Err(failure("WFT-CAPABILITY", "Selected backend profile does not admit mathematical decimal source domains"));
         }
-        // New 0.3 comparisons must be admitted before any backend binding callback.
-        // Retain the ordering of older operations; do not retroactively preflight them.
         if matches!(plan, Plan::V03(_)) {
             let distinct_count=plan.capabilities().iter().any(|id|id=="aggregate.countDistinct");
             for id in plan.capabilities().iter().filter(|id| ["join.left", "value.outerJoinPresence", "compare.less", "compare.lessEqual", "compare.greaterEqual", "compare.notEqual", "compare.scalarJoin", "project.positionedOutputs", "project.distinct", "predicate.nativeNull", "compare.nullAwareStringEqual", "value.nativeNull", "predicate.stringIn", "aggregate.countDistinct", "aggregate.countDistinct.optional", "aggregate.havingCountDistinctGreater"].contains(&id.as_str()) || (distinct_count && ["aggregate","group"].contains(&id.as_str()))) {
@@ -207,7 +197,6 @@ impl SqlChecks for WeftPlans {
         crate::backend_emission::validate(plan, emission, selection, assessments)
     }
 }
-/// Bridges a weft [`Backend`] to the shared pipeline.
 struct Weft<B>(B);
 impl<B: Backend> weft_backend::boundary::Backend<WeftPlans> for Weft<B> {
     type Mapping = B::Mapping;
