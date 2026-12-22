@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The checked backend pipeline: a frontend's typed program, a trusted backend
-//! that validates its binding, assesses every required operation, lowers and
-//! emits a target artifact, and the registry that runs them in a fixed order.
 use crate::manifest::{
     failure, nonempty, unique_strings, validate_manifest, Capability, LanguageProfile, Manifest, ManifestRules, Obligation,
     Status, TargetProfile,
@@ -16,47 +13,30 @@ use weft_model::{
     types::ModelPin,
 };
 
-/// A compiler frontend: its typed program and the rules the shared pipeline
-/// applies to it. weft's dialect plans are one frontend; Fireweed's is another.
 pub trait Frontend: ManifestRules + Send + Sync + 'static {
-    /// A borrowed, typed program (logical plan).
     type Program<'a>: Copy;
-    /// Shorten a program borrow. Projections of `Program` are invariant in their
-    /// lifetime, so implementations write `program` here.
     fn reborrow<'s, 'l: 's>(program: Self::Program<'l>) -> Self::Program<'s>;
-    /// The program's dialect/IR pair.
     fn language(program: Self::Program<'_>) -> LanguageProfile;
-    /// The IR version the program itself carries; must equal `language().ir_version`.
     fn ir_version(program: Self::Program<'_>) -> String;
-    /// Operation identities the program requires.
     fn capabilities(program: Self::Program<'_>) -> Vec<String>;
-    /// Model pins the program was resolved against.
     fn pins(program: Self::Program<'_>) -> Vec<ModelPin>;
-    /// Every model identity the program reads; a binding must cover all of them.
     fn selection(program: Self::Program<'_>) -> Selection;
-    /// Parse binding JSON. Default: bounded, duplicate-refusing [`checked_json`].
     fn read_binding(_target: &Target, _ir_version: &str, json: &str) -> std::result::Result<Value, ()> {
         checked_json(json).map_err(|_| ())
     }
-    /// Refusals that must happen before any backend callback. Default: none.
     fn preflight(_manifest: &Manifest, _program: Self::Program<'_>, _target: &Target, _language: &LanguageProfile) -> Result<()> {
         Ok(())
     }
-    /// Refuse catalogs this pipeline must not compile. Default: none.
     fn admit_catalog(_catalog: &Catalog) -> Result<()> {
         Ok(())
     }
 }
-/// What a backend's `emit` returns. The pipeline merges its obligations and lets
-/// it check itself against the program.
 pub trait TargetArtifact<F: Frontend>: Send {
     fn obligations_mut(&mut self) -> &mut Vec<Obligation>;
     fn check(&self, _program: F::Program<'_>, _selection: &Selection, _assessments: &[Assessment]) -> Result<()> {
         Ok(())
     }
 }
-/// The artifact of a backend that emits nothing (for example an in-memory
-/// reference interpreter): only obligations.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct NoArtifact {
     pub obligations: Vec<Obligation>,
@@ -67,8 +47,6 @@ impl<F: Frontend> TargetArtifact<F> for NoArtifact {
     }
 }
 
-/// Backend-owned mapping and target types remain statically checked inside this trait.
-/// Only an explicitly registered host object implements it; manifests never load code.
 pub trait Backend<F: Frontend>: Send + Sync + 'static {
     type Mapping: Send + Sync;
     type TargetPlan: Send + Sync;
@@ -92,7 +70,6 @@ pub struct Target {
     pub profile_id: String,
     pub allow_candidate: bool,
 }
-/// Every selected identity must receive an explicit binding/codec assessment.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Selection {
     pub records: Vec<weft_model::types::Identity>,
@@ -137,7 +114,6 @@ pub struct Compilation<A> {
     pub binding_profile: String,
     pub binding_sha256: String,
     pub qualifications: Vec<Qualification>,
-    /// The backend's target artifact (wire name kept from the SQL-only boundary).
     pub emission: A,
 }
 trait Registered<F: Frontend, A>: Send + Sync {
@@ -337,8 +313,6 @@ impl<F: Frontend, B: Backend<F>> Registered<F, B::Artifact> for Adapter<F, B> {
         })
     }
 }
-/// Merge `from` into `into`: validate, de-duplicate by ID, refuse conflicting
-/// duplicates, keep ID order.
 pub fn merge_obligations(into: &mut Vec<Obligation>, from: &[Obligation]) -> Result<()> {
     for o in from {
         if !nonempty(&o.id)
@@ -368,7 +342,6 @@ pub fn merge_obligations(into: &mut Vec<Obligation>, from: &[Obligation]) -> Res
     into.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(())
 }
-/// Whether `coverage` contains every identity in `selected`.
 pub fn coverage_contains(coverage: &Selection, selected: &Selection) -> bool {
     selected
         .records
@@ -381,7 +354,6 @@ pub fn coverage_contains(coverage: &Selection, selected: &Selection) -> bool {
             .iter()
             .all(|i| coverage.relationships.contains(i))
 }
-/// Registered backends by ID, all emitting artifact type `A` for frontend `F`.
 pub struct Registry<F: Frontend, A> {
     backends: std::collections::BTreeMap<String, Box<dyn Registered<F, A>>>,
 }
@@ -448,7 +420,6 @@ mod tests {
     use serde_json::json;
     use weft_model::{catalog::ModuleInput, types::Identity};
 
-    /// A toy frontend: a program is a list of required operations over one Record.
     struct Toy;
     #[derive(Clone, Copy)]
     struct ToyProgram<'a> {
@@ -485,7 +456,6 @@ mod tests {
             Selection { records: vec![program.record.clone()], ..Selection::default() }
         }
     }
-    /// An in-memory backend: emits nothing, carries one host obligation.
     struct Memory {
         cover: bool,
     }
