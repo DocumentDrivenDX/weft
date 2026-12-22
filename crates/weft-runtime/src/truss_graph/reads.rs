@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The thirteen installed-routine calls R1 to R13 (CONTRACT-020 section 5),
-//! their read keys, and the per-site SQLSTATE mapping tables.
 
 use super::encodings::{canonical_bytes, EdgeCursor};
 use super::program::{Read, ReadKind, Stop};
@@ -17,7 +15,6 @@ fn release_args<'a>(args: &'a mut Args, release: &Release) -> &'a mut Args {
     args.text(&release.id).text(&release.sha256)
 }
 
-/// R1 reader catalog: demanded.
 pub fn reader_catalog(release: &Release) -> Read {
     let mut args = Args::new();
     args.literal(65536).literal(1_048_576);
@@ -29,7 +26,6 @@ pub fn reader_catalog(release: &Release) -> Read {
     }
 }
 
-/// R2 key lookup: prefetchable. `key_values` is E6.
 pub fn lookup(
     document: &str,
     module: &str,
@@ -56,7 +52,6 @@ pub fn lookup(
     }
 }
 
-/// R3 type reference: prefetchable.
 pub fn type_reference(document: &str, module: &str, record: &str, release: &Release) -> Read {
     let mut args = Args::new();
     args.text(document).text(module).text(record);
@@ -68,7 +63,6 @@ pub fn type_reference(document: &str, module: &str, record: &str, release: &Rele
     }
 }
 
-/// R4 relationship reference: prefetchable.
 pub fn relationship_reference(
     document: &str,
     module: &str,
@@ -85,8 +79,6 @@ pub fn relationship_reference(
     }
 }
 
-/// R5 original request: demanded only. `round` is `Some` for the fresh read
-/// after a request conflict.
 pub fn original_request(request_id: &str, round: Option<u32>, release: &Release) -> Read {
     let mut args = Args::new();
     args.text(request_id);
@@ -102,7 +94,6 @@ pub fn original_request(request_id: &str, round: Option<u32>, release: &Release)
     }
 }
 
-/// R6 edge by key: prefetchable.
 pub fn edge_by_key(
     document: &str,
     module: &str,
@@ -123,7 +114,6 @@ pub fn edge_by_key(
     }
 }
 
-/// R7 incident edges: prefetchable. Integers are canonical decimal strings.
 #[allow(clippy::too_many_arguments)]
 pub fn incident_edges(
     node_id: &str,
@@ -164,7 +154,6 @@ pub fn incident_edges(
     }
 }
 
-/// R8 feed read after: demanded only.
 pub fn read_after(
     after: Option<&str>,
     limit: &str,
@@ -187,8 +176,6 @@ pub fn read_after(
     }
 }
 
-/// R9 association partner: prefetchable. `side` is `o` (looking for the
-/// object of an edge) or `e` (looking for the edge of an object).
 pub fn association_partner(
     writer_xid: &str,
     document: &str,
@@ -221,9 +208,6 @@ pub fn association_partner(
     }
 }
 
-/// R14 entity events: prefetchable. Every retained event of one entity below
-/// the snapshot frontier, oldest first, in one bounded call. `id` is a canonical
-/// decimal string.
 pub fn entity_events(
     entity_kind: &str,
     document: &str,
@@ -251,7 +235,6 @@ pub fn entity_events(
     }
 }
 
-/// R11 group context: demanded only (it takes `schema_head FOR SHARE NOWAIT`).
 pub fn group_context(release: &Release) -> Read {
     let mut args = Args::new();
     release_args(&mut args, release);
@@ -283,7 +266,6 @@ fn group_call(
     }
 }
 
-/// R12 apply group: an effect.
 pub fn apply_group(
     round: u32,
     input: &[u8],
@@ -302,7 +284,6 @@ pub fn apply_group(
     )
 }
 
-/// R13 recover group request: an effect.
 pub fn recover_group(
     round: u32,
     input: &[u8],
@@ -321,41 +302,26 @@ pub fn recover_group(
     )
 }
 
-// -- SQLSTATE mapping ----------------------------------------------------------
-
-/// The call site whose table maps a native error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Site {
-    /// R1: P1403 → `authorization_denied`, 55P03 → `busy`, otherwise native.
     Catalog,
-    /// R2: `lookup_key_in_transaction` then `_read`.
     Lookup,
-    /// R3 and R4: P1403 → authorization_denied, 55P03 → busy, other native
-    /// errors retain SQLSTATE; only SQL NULL is "no pin".
     TypePin,
     RelationshipPin,
-    /// R5, R6, R7, R9: the `_refusal` table.
     Refusal,
-    /// R8: the feed table (`55P03` is `catalog_changed`).
     Feed,
-    /// R14 (and the superseded R10): the history table.
     History,
-    /// R11: `P1403` and `55P03` mappings.
     Context,
-    /// R12 and R13: `P1403` only.
     Group,
 }
 
-/// What a site makes of a native SQLSTATE.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mapped {
     Refused {
         code: &'static str,
         message: String,
     },
-    /// A history page that is unavailable, with its reason.
     HistoryUnavailable(&'static str),
-    /// `error` / `native` with this SQLSTATE.
     Error,
 }
 
@@ -421,8 +387,6 @@ pub fn map_native(site: Site, sqlstate: &str) -> Mapped {
     }
 }
 
-/// The terminal stop for a native error at a site; a history reason becomes
-/// the `history_unavailable` value.
 pub fn native_stop(site: Site, sqlstate: &str) -> Stop {
     match map_native(site, sqlstate) {
         Mapped::Refused { code, message } => super::program::refusal(code, None, &message),
@@ -599,7 +563,6 @@ mod tests {
             assert_eq!(s.matches("truss.").count(), 1, "{s}");
             assert_eq!(s.matches("SELECT").count(), 1, "{s}");
             assert!(!s.contains(';'), "{s}");
-            // Every parameter placeholder is typed and numbered densely.
             for n in 1..=read.statement.params.len() {
                 assert!(s.contains(&format!("${n}::pg_catalog.")), "{s} lacks ${n}");
             }
@@ -629,7 +592,6 @@ mod tests {
         );
         assert_eq!(map_native(Site::Context, "55P03"), r("busy", "55P03"));
         assert_eq!(map_native(Site::Context, "42P01"), Error);
-        // R3/R4: P1403 is denied, 55P03 is busy, all other native errors retain SQLSTATE.
         for site in [Site::TypePin, Site::RelationshipPin] {
             assert_eq!(
                 map_native(site, "P1403"),
@@ -640,7 +602,6 @@ mod tests {
                 assert_eq!(map_native(site, state), Error);
             }
         }
-        // R2.
         for (state, expected) in [
             ("P1403", r("authorization_denied", "unauthorized")),
             ("22023", r("invalid", "source_or_key")),
@@ -652,7 +613,6 @@ mod tests {
         ] {
             assert_eq!(map_native(Site::Lookup, state), expected, "{state}");
         }
-        // _refusal.
         for (state, expected) in [
             ("P1403", r("authorization_denied", "P1403")),
             ("22023", r("invalid", "22023")),
@@ -663,7 +623,6 @@ mod tests {
         ] {
             assert_eq!(map_native(Site::Refusal, state), expected, "{state}");
         }
-        // Feed: 55P03 is catalog_changed; 0A000 is not mapped.
         for (state, expected) in [
             ("P1403", r("authorization_denied", "P1403")),
             ("22023", r("invalid", "22023")),
@@ -673,7 +632,6 @@ mod tests {
         ] {
             assert_eq!(map_native(Site::Feed, state), expected, "{state}");
         }
-        // History reasons.
         for (state, reason) in [
             ("P1403", "authorization"),
             ("54000", "resource"),
@@ -690,7 +648,6 @@ mod tests {
         }
         assert_eq!(map_native(Site::History, "55P03"), r("busy", "55P03"));
         assert_eq!(map_native(Site::History, "XX000"), Error);
-        // Group context and effects.
         assert_eq!(
             map_native(Site::Group, "P1403"),
             r("authorization_denied", "")

@@ -1,24 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Truss host operations (Truss CONTRACT-019/020, `truss-host/0.3`).
-//!
-//! Each Truss operation is a pure compile/check pair. A host passes a request
-//! envelope to `compile_*`, executes the returned program's statements on its
-//! own PostgreSQL driver with text results, and passes the program and the
-//! results to `check_*`. Every response is a JSON object with exactly one of
-//! `program` (execute it, then check) or `outcome` (terminal). No I/O happens
-//! here, and nothing here begins, commits or retries a transaction.
 
 use serde::Deserialize;
 use serde_json::{json, value::RawValue, Map, Value};
 
-/// The protocol of the graph operations and the current protocol.
 pub const PROTOCOL: &str = "truss-host/0.3";
 pub const PROTOCOL_V2: &str = "truss-host/0.2";
-/// `installation.inspect` is also accepted under the original protocol.
 pub const PROTOCOL_V1: &str = "truss-host/0.1";
 const MAX_INPUT_BYTES: usize = 1 << 20;
 
-/// Operation names accepted by [`call_json`].
 pub const OPERATIONS: &[&str] = &[
     #[cfg(feature = "truss-admin")]
     "compile_truss_module_access_grant_json",
@@ -61,7 +50,6 @@ pub const OPERATIONS: &[&str] = &[
     "check_truss_graph_apply_batch_json",
 ];
 
-/// All protocol revisions are accepted for `installation.inspect`.
 fn accepts_protocol(value: Option<&str>) -> bool {
     matches!(value, Some(PROTOCOL | PROTOCOL_V2 | PROTOCOL_V1))
 }
@@ -95,14 +83,12 @@ pub(crate) fn digest(program_without_digest: &Value) -> String {
     format!("sha256:{}", weft_core::json::sha256(canonical.as_bytes()))
 }
 
-/// The program object with its digest member (no `program` wrapper).
 pub(crate) fn seal_program(program: Map<String, Value>) -> Value {
     let mut sealed = Value::Object(program);
     sealed["digest"] = Value::String(digest(&sealed));
     sealed
 }
 
-/// Recompute the digest of an existing program object.
 #[cfg(test)]
 pub(crate) fn seal_value(mut program: Value) -> Value {
     if let Some(object) = program.as_object_mut() {
@@ -118,7 +104,6 @@ fn seal(program: Map<String, Value>) -> Value {
     json!({ "program": seal_program(program) })
 }
 
-/// Verify a program returned by a host against its operation and digest.
 fn verify_program(program: &Value, operation: &str) -> Result<(), Value> {
     let object = program
         .as_object()
@@ -151,7 +136,6 @@ pub(crate) fn verify_digest(object: &Map<String, Value>) -> bool {
     claimed == format!("sha256:{}", weft_core::json::sha256(canonical.as_bytes()))
 }
 
-/// Map a failed statement to its terminal outcome (CONTRACT-015 error semantics).
 fn statement_error(error: &Value) -> Value {
     let class = error.get("class").and_then(Value::as_str).unwrap_or("");
     match class {
@@ -174,8 +158,6 @@ fn statement_error(error: &Value) -> Value {
     }
 }
 
-/// Validate the request envelope for an operation with an empty input.
-/// Returns the request's protocol, which the program echoes.
 fn empty_input_request(request: &str, operation: &str) -> Result<String, Value> {
     let value = parse_bounded(request)
         .ok_or_else(|| refused("invalid_request", "Bounded JSON request required"))?;
@@ -227,7 +209,6 @@ WHERE n.nspname OPERATOR(pg_catalog.=) 'truss' AND c.relname OPERATOR(pg_catalog
     )
 }
 
-/// Compile `installation.inspect`: one `pg_catalog`-only statement.
 pub fn compile_truss_installation_inspect_json(request: &str) -> String {
     const OPERATION: &str = "installation.inspect";
     let protocol = match empty_input_request(request, OPERATION) {
@@ -294,7 +275,6 @@ fn decode_installation_rows(rows: &Value) -> Result<Value, Value> {
     }))
 }
 
-/// Check `installation.inspect` results and return the terminal outcome.
 pub fn check_truss_installation_inspect_json(program: &str, results: &str) -> String {
     const OPERATION: &str = "installation.inspect";
     let (Some(program), Some(results)) = (parse_bounded(program), parse_bounded(results)) else {
@@ -325,7 +305,6 @@ pub fn check_truss_installation_inspect_json(program: &str, results: &str) -> St
     }
 }
 
-/// Graph `check` takes `{"program":…,"results":…}` with the larger byte bounds.
 fn call_graph_check(input: &str, check: fn(&str, &str) -> String) -> String {
     const BOUND: usize = (64 + 48) << 20;
     #[derive(Deserialize)]
@@ -349,9 +328,6 @@ fn call_graph_check(input: &str, check: fn(&str, &str) -> String) -> String {
         )
         .to_string();
     };
-    // Keep ordinary members borrowed. Only normalize an over-bound raw member,
-    // since the previous Value extraction compacted whitespace before applying
-    // the individual program/results byte limits.
     fn compact_if_over_bound<'a>(
         raw: &'a str,
         bound: usize,
@@ -372,8 +348,6 @@ fn call_graph_check(input: &str, check: fn(&str, &str) -> String) -> String {
     check(&program, &results)
 }
 
-/// Dispatch by operation name, for bindings that expose a single entry point
-/// (the C ABI). Check operations take `{"program": ..., "results": ...}`.
 pub fn call_json(name: &str, input: &str) -> String {
     for pair in crate::truss_graph::PAIRS {
         if name == pair.compile_name {
@@ -610,8 +584,6 @@ mod tests {
                 continue;
             }
             if let Some(hash) = case["responseSha256"].as_str() {
-                // Captured from 4225fc8a, including every graph compile and a check
-                // that advances to another round.
                 assert_eq!(
                     weft_core::json::sha256(raw.as_bytes()),
                     hash,

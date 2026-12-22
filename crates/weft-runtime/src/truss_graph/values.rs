@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact cells, operation admission and value checks (CONTRACT-020 sections
-//! 3.1 to 3.3 and 8.1).
-//!
-//! A cell is a closed JSON object (`{"kind":K,"text":T}`, boolean, null,
-//! sequence, map, localTimestamp). Cells stay `serde_json::Value`; equality is
-//! equality of canonical JSON text, which matches Python dataclass equality.
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 
-/// A native payload or input that does not have the exact expected shape. The
-/// Python reference raises for these; the operation reports
-/// `error`/`execution_obligation`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Malformed(pub(crate) &'static str);
 
@@ -36,7 +27,6 @@ pub fn string_cell(text: &str) -> Value {
     json!({"kind": "string", "text": text})
 }
 
-/// The text of a `string` cell.
 pub fn string_text(cell: &Value) -> Option<&str> {
     match (kind(cell), cell.get("text").and_then(Value::as_str)) {
         (Some("string"), Some(text)) => Some(text),
@@ -44,7 +34,6 @@ pub fn string_text(cell: &Value) -> Option<&str> {
     }
 }
 
-/// Section 3.1 admission: a closed exact cell.
 pub fn admit_cell(cell: &Value) -> bool {
     let Some(object) = cell.as_object() else {
         return false;
@@ -77,13 +66,10 @@ pub fn admit_cell(cell: &Value) -> bool {
     }
 }
 
-/// Cell equality: canonical JSON text.
 pub fn cells_equal(a: &Value, b: &Value) -> bool {
     weft_core::mutation::canonical(a) == weft_core::mutation::canonical(b)
 }
 
-/// `LocalTimestampValue` text: `YYYY-MM-DDTHH:MM:SS.ffffff`, a Gregorian date
-/// and a valid clock time (Truss `validate_local_timestamp_text`).
 pub fn valid_local_timestamp(text: &str) -> bool {
     let b = text.as_bytes();
     if b.len() != 26 {
@@ -122,8 +108,6 @@ pub fn valid_local_timestamp(text: &str) -> bool {
         && number(17..19) <= 59
 }
 
-/// Stored and retained cells (`_cell`): edge-row props, history values and
-/// asserted-origin values. Extra members are ignored, as in the reference.
 pub fn decode_stored_cell(cell: &Value) -> Result<Value, Malformed> {
     const BAD: Malformed = Malformed("Exact retained cell required");
     let object = cell.as_object().ok_or(BAD)?;
@@ -163,7 +147,6 @@ pub fn decode_stored_cell(cell: &Value) -> Result<Value, Malformed> {
     }
 }
 
-/// Flat object-read cells (`logical_object_cell(local=False)` then `_exact`).
 pub fn decode_flat_cell(cell: &Value) -> Result<Value, Malformed> {
     match cell {
         Value::String(text) => Ok(string_cell(text)),
@@ -217,7 +200,6 @@ fn exact_closed(cell: &Value) -> Result<Value, Malformed> {
     }
 }
 
-/// What the reader catalog declares for a property.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Declared<'a> {
     pub scalar_type: Option<&'a str>,
@@ -225,8 +207,6 @@ pub struct Declared<'a> {
     pub nullability: Option<&'a str>,
 }
 
-/// `_declared_kind`: an integer given for a decimal field is sent as the same
-/// exact decimal, the kind the engine stores.
 pub fn declared_kind(declared: Option<&Declared<'_>>, cell: &Value) -> Value {
     if let Some(d) = declared {
         if d.scalar_type == Some("decimal")
@@ -239,8 +219,6 @@ pub fn declared_kind(declared: Option<&Declared<'_>>, cell: &Value) -> Value {
     cell.clone()
 }
 
-/// `_value_problem`: a local check that names the field; the engine still
-/// validates every value.
 pub fn value_problem(declared: Option<&Declared<'_>>, cell: &Value) -> Option<String> {
     let Some(d) = declared else {
         return Some("undeclared field".into());
@@ -272,8 +250,6 @@ pub fn value_problem(declared: Option<&Declared<'_>>, cell: &Value) -> Option<St
         Some(format!("expected {scalar}"))
     }
 }
-
-// -- operations (section 8.1) ----------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeType {
@@ -329,7 +305,6 @@ impl EdgeType {
     }
 }
 
-/// A key: a non-empty-or-empty array of admitted cells.
 pub fn admit_key(value: &Value) -> Option<Vec<Value>> {
     let items = value.as_array()?;
     items.iter().all(admit_cell).then(|| items.clone())
@@ -339,7 +314,6 @@ pub fn admit_key(value: &Value) -> Option<Vec<Value>> {
 pub enum Expected {
     Any,
     Absent,
-    /// A live version, at least 1.
     Version(u128),
 }
 
@@ -358,7 +332,6 @@ impl Expected {
     }
 }
 
-/// A canonical decimal string (`0|[1-9][0-9]*`) as an integer.
 pub fn parse_decimal(text: &str) -> Option<u128> {
     let canonical = text == "0"
         || (text.starts_with(|c: char| ('1'..='9').contains(&c))
@@ -395,17 +368,13 @@ impl Kind {
     }
 }
 
-/// One admitted graph operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Operation {
     pub kind: Kind,
-    /// Present for object operations.
     pub node_type: Option<NodeType>,
-    /// Present for edge operations.
     pub edge_type: Option<EdgeType>,
     pub key: Vec<Value>,
     pub expected: Expected,
-    /// Caller order; puts only.
     pub values: Vec<(String, Value)>,
     pub source: Option<NodeRef>,
     pub target: Option<NodeRef>,
@@ -440,8 +409,6 @@ fn admit_values(value: &Value) -> Option<Vec<(String, Value)>> {
     Some(out)
 }
 
-/// One operation of section 8.1, or `None` when it is not exactly one of the
-/// four shapes.
 pub fn admit_operation(value: &Value) -> Option<Operation> {
     let o = value.as_object()?;
     let kind = match o.get("operation")?.as_str()? {
@@ -497,8 +464,6 @@ pub fn admit_operation(value: &Value) -> Option<Operation> {
     })
 }
 
-/// Section 8.1 steps 1 and 2: `Err` carries the refusal message
-/// (`operations` or `operation shape`).
 pub fn admit_operations(value: &Value) -> Result<Vec<Operation>, &'static str> {
     let items = value
         .as_array()
@@ -613,7 +578,6 @@ mod tests {
             json!({"kind": "boolean", "value": "t"}),
             json!({"kind": "sequence", "items": [5]}),
             json!({"kind": "bogus", "text": "a"}),
-            // Nested localTimestamp is not one of the six scalar kinds.
             json!({"kind": "sequence", "items": [{"kind": "localTimestamp", "text": "2026-12-08T10:11:12.123456"}]}),
         ] {
             assert!(decode_flat_cell(&bad).is_err(), "{bad}");
@@ -703,7 +667,6 @@ mod tests {
             value_problem(Some(&d("binary", "one", "required")), &s).as_deref(),
             Some("expected binary")
         );
-        // Other scalar types and cardinalities are not checked locally.
         assert_eq!(
             value_problem(Some(&d("string", "array", "required")), &i),
             None
@@ -720,7 +683,6 @@ mod tests {
             value_problem(Some(&d("localTimestamp", "one", "required")), &s),
             None
         );
-        // A declared property missing its scalar type is unchecked.
         assert_eq!(value_problem(Some(&Declared::default()), &s), None);
     }
 
@@ -790,7 +752,6 @@ mod tests {
         for case in cases {
             assert!(admit_operation(&case).is_none(), "{case}");
         }
-        // Section 8.1 steps 1 and 2.
         assert_eq!(admit_operations(&json!([])), Err("operations"));
         assert_eq!(admit_operations(&json!({})), Err("operations"));
         assert_eq!(

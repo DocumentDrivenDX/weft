@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Numeric-free strict JSON decoder (port of Truss `_acceptance_json.py`
-//! and the group-result decoder of `_group_runtime.py`).
-//!
-//! Admits only objects, arrays, strings, booleans and null: a number token is
-//! refused, duplicate object members are refused, and lone surrogate escapes
-//! are refused. Two limit profiles exist because the Python reference uses two
-//! decoders.
 
 use serde_json::{Map, Value};
 
-/// Why a document was refused. Informational; callers treat all as failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
     Grammar,
@@ -28,16 +20,12 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// `decode_acceptance_json`: 16 MiB, 128 open containers, 100,000 values,
-    /// 4,096 array items or object members each.
     pub const ACCEPTANCE: Limits = Limits {
         max_bytes: 16_777_216,
         max_depth: 128,
         max_nodes: 100_000,
         max_members: 4096,
     };
-    /// `_decode_group_result`: no count limits beyond the 18.5 MB result bound;
-    /// depth is bounded only to keep recursion safe.
     pub const GROUP_RESULT: Limits = Limits {
         max_bytes: 18_500_000,
         max_depth: 512,
@@ -46,7 +34,6 @@ impl Limits {
     };
 }
 
-/// Decode `original` with the given limits.
 pub fn decode(original: &[u8], limits: Limits) -> Result<Value, Refusal> {
     if original.len() > limits.max_bytes {
         return Err(Refusal::Resource);
@@ -65,7 +52,6 @@ pub fn decode(original: &[u8], limits: Limits) -> Result<Value, Refusal> {
     Ok(root)
 }
 
-/// `decode_acceptance_json`.
 pub fn decode_acceptance(original: &[u8]) -> Result<Value, Refusal> {
     decode(original, Limits::ACCEPTANCE)
 }
@@ -149,7 +135,6 @@ impl Decoder<'_> {
         serde_json::from_str::<String>(text).map_err(|_| Refusal::Grammar)
     }
 
-    /// `depth` is the number of containers open around this value.
     fn value(&mut self, depth: usize) -> Result<Value, Refusal> {
         self.whitespace();
         self.nodes = self.nodes.saturating_add(1);
@@ -335,7 +320,6 @@ mod tests {
             decode(&vec![b' '; 17_000_000], Limits::ACCEPTANCE).unwrap_err(),
             Refusal::Resource
         );
-        // The group-result profile has no count limits.
         assert!(decode(items(5000).as_bytes(), Limits::GROUP_RESULT).is_ok());
     }
 }

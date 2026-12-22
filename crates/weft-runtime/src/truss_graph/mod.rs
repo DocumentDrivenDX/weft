@@ -1,31 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Truss graph operations (CONTRACT-020, `truss-host/0.3`).
-//!
-//! Each server operation is a pure compile/check pair over a multi-round program:
-//! a planner runs over a read cache, demands the statements it needs, and a host
-//! executes them under its own custody. Nothing here performs I/O, and nothing
-//! begins, commits, retries or rolls back a transaction.
-//!
-//! | File | Content |
-//! |---|---|
-//! | `program.rs` | protocol driver: envelope, rounds, state, read cache, results |
-//! | `statement.rs` | statement text and parameter builder |
-//! | `release.rs` | release manifest identity |
-//! | `reads.rs` | the thirteen installed-routine calls and their error tables |
-//! | `strict_json.rs` | numeric-free strict JSON decoder |
-//! | `values.rs` | exact cells, operation admission, value checks |
-//! | `encodings.rs` | E1 to E8 canonical encodings |
-//! | `catalog.rs` | reader-catalog model |
-//! | `native.rs` | decoders for routine payloads |
-//! | `group_result.rs` | native group result, receipt position, replay observation |
-//! | `plan.rs` | planner helpers shared by operations |
-//! | `object_read.rs`, `edge_read.rs` | the key reads |
-//! | `record_read.rs` | `records.read`, the stored-record scan behind bulk-load audits |
-//! | `record_check.rs` | stored-record audit behind `records.read`; UMF-qualified re-proof, feature `truss-record-audit` |
-//! | `neighborhood.rs`, `apply.rs`, `translate.rs`, `history.rs`, `feed.rs` | the other graph operations |
-//! | `admin.rs`, `install.rs`, `accept.rs`, `grant.rs` | fresh installation and catalog administration |
-//! | `closure.rs` | `graph.closure.inspect`, the write-path closure check |
-//! | `local.rs` | single-round browser replica operations (`weft-copy/0.1`) |
 
 mod admin;
 pub mod install;
@@ -60,9 +33,7 @@ pub mod strict_json;
 pub mod translate;
 pub mod values;
 
-/// One compile/check pair as exposed to hosts and bindings.
 pub struct Pair {
-    /// The wire `operation` (CONTRACT-020 section 1).
     pub operation: &'static str,
     pub compile_name: &'static str,
     pub check_name: &'static str,
@@ -70,7 +41,6 @@ pub struct Pair {
     pub check: fn(&str, &str) -> String,
 }
 
-/// Every graph pair. `truss_host::OPERATIONS` lists their function names.
 pub const PAIRS: &[Pair] = &[
     #[cfg(feature = "truss-admin")]
     Pair {
