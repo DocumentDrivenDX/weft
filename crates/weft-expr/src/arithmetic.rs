@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact arithmetic over integer and fixed-scale decimal domains.
-//!
-//! An [`Expression`] keeps every original token; its [`Domain`] is derived
-//! exactly: integer op integer is integer, `*` adds decimal scales, `+` and `-`
-//! take the larger scale. Wire shapes are weft-sql 0.3's plan shapes
-//! (CONTRACT `exact-arithmetic-v0.3`). Division and float arithmetic are not
-//! exact and are not defined here.
 use crate::operand::Field;
 use serde::Serialize;
 use weft_model::{
@@ -13,7 +6,6 @@ use weft_model::{
     types::{Family, FamilySet, LogicalType, ScalarFamily, Span},
 };
 
-/// Largest numeric token an arithmetic expression reads.
 pub const MAX_LITERAL_BYTES: usize = 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -29,7 +21,6 @@ impl Domain {
             Self::Decimal { scale } => *scale,
         }
     }
-    /// The domain of `self operator right` for `operator` in `+`, `-`, `*`.
     pub fn combine(&self, right: &Self, operator: char, span: &Span) -> Result<Self> {
         if matches!((self, right), (Self::Integer, Self::Integer)) {
             return Ok(Self::Integer);
@@ -47,8 +38,6 @@ impl Domain {
         };
         Ok(Self::Decimal { scale })
     }
-    /// The domain of a Field operand: a required integer, or a required decimal
-    /// with an authored scale. Nullable, non-numeric and float Fields refuse.
     pub fn of_field<F: FamilySet>(logical_type: &LogicalType<F>, span: &Span) -> Result<Self> {
         if logical_type.nullable {
             return Err(fail("WFT-TYPE", "Arithmetic requires an admitted required scalar", span));
@@ -95,8 +84,6 @@ pub enum Kind<F = Family> {
 fn fail(code: &str, message: &str, span: &Span) -> Diagnostic {
     Diagnostic::new(code, "resolve", message).at(span)
 }
-/// The domain of an exact base-ten token. `family` is the declared family of a
-/// typed parameter; `None` derives the domain from the token's own digits.
 pub fn token_domain(token: &str, family: Option<ScalarFamily>, span: &Span) -> Result<Domain> {
     if token.len() > MAX_LITERAL_BYTES {
         return Err(fail(
