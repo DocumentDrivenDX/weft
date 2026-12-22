@@ -314,7 +314,6 @@ pub fn check_page_json(program:&str,current_request:&str,after_json:&str)->Strin
  let size=program["pageSize"].as_u64().and_then(|v|u16::try_from(v).ok()).ok_or("original page bound required")?;
  let original=&program["request"];
  if (if method=="truss-runtime-binary"{binary_page(original,size,None,program.get("selectedKey"))?}else{compile_page_original(method,original,size,None)?})!=program{return Err("original page program differs from its compiler")}
- // The existing read checker owns exact source/context and parameter inventory.
  let base=compile_original(method,original)?;let checked=bind(&base,&current)?;
  if checked["status"]!="compiled"{return Ok(json!({"version":"weft.engine-page/0.1","status":"blocked","original":checked}))}
  if method=="truss-runtime-binary"{binary_page(&current,size,after,program.get("selectedKey"))}else{compile_page_original(method,&current,size,after)}
@@ -405,7 +404,6 @@ mod related_output_tests {
   assert_eq!(out["status"],"compiled","{out}");out
  }
  fn truss_related_request(family:&str,facets:Value)->Value {
-  // Derived compiler-only fixture; no accepted native publication is claimed.
   let mut bundle:Value=serde_json::from_str(include_str!("../../../tests/truss-query-abi/fixtures/native-query-bundle.json")).unwrap();
   let mut doc:Value=serde_json::from_str(bundle["modules"][0]["documentJson"].as_str().unwrap()).unwrap();let field=doc["modules"][0]["elements"].as_array_mut().unwrap().iter_mut().find(|e|e["id"]=="A-value").unwrap();field["scalarType"]=json!(family);field["facets"]=facets;
   let source=doc.to_string();let sha=weft_core::json::sha256(source.as_bytes());bundle["modules"][0]["documentJson"]=json!(source);bundle["modules"][0]["pin"]["sha256"]=json!(sha);

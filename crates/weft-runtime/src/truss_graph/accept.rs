@@ -137,7 +137,6 @@ fn prepare(input: &Map<String, Value>) -> Option<Value> {
     )
 }
 
-// Only compatibility rows defined by the registrar can become refusals.
 fn violation(v: &Value) -> bool {
     let Some(fields) = v.as_object() else {
         return false;

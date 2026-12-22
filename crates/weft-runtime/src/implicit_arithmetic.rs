@@ -134,7 +134,6 @@ mod tests {
             if index < 2 {
                 let typed: weft_core::backend03::Manifest = serde_json::from_value(bad).unwrap();
                 let mut registry = weft_core::backend03::Registry::default();
-                // JSON boundary above plus typed registration through a passive fixed backend.
                 struct Fixed(weft_core::backend03::Manifest);
                 impl weft_core::backend03::Backend for Fixed {
                     type Mapping = ();

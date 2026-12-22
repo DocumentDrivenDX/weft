@@ -344,7 +344,6 @@ mod tests {
     }
     #[test]
     fn original_related_export_changes_only_outer_delivery_bound() {
-        // Derived compiler-only ABI1.1 fixture, never an accepted native binding.
         let mut packet = page_packet(truss());
         promote_truss_packet_to_current010(&mut packet);
         let header: Value = serde_json::from_str(include_str!(
