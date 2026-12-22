@@ -47,9 +47,6 @@ impl CheckedOperandValues {
         &self.counts
     }
 }
-/// Check every supplied operand at every original scan occurrence, against actual
-/// original fields or constant-transform sources. Complete native population,
-/// policy truth/selection, caller, source, cuts, codecs and release remain host obligations.
 pub fn check_operand_values(
     ctx: &SecurityBackendContext<'_>,
     raw: &str,

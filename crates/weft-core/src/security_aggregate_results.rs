@@ -41,9 +41,6 @@ fn require(ctx: &SecurityBackendContext<'_>) -> Result<()> {
     }
     Ok(())
 }
-/// This separate version is refused by the original result and registration APIs.
-/// Success checks source/shape/domain correspondence, never row selection, input
-/// authorization, aggregate arithmetic or native release.
 pub fn check_aggregate_result_declaration(
     ctx: &SecurityBackendContext<'_>,
     contract: &SecurityResultContract,
@@ -68,9 +65,6 @@ pub fn check_aggregate_result_cells(
         VERSION,
     )
 }
-/// Derive aggregate result nullability from the actual original query and its
-/// selected operand mode. Nullable/absent inputs or null constant disclosures
-/// can make grouped SUM null even when a group contains admitted rows.
 pub fn aggregate_result_type(
     ctx: &SecurityBackendContext<'_>,
     output: &Output,
@@ -208,8 +202,6 @@ pub(crate) fn scalar_source(expression: &Expression, t: &LogicalType) -> Result<
                 if o.len() != 1 || !o.contains_key("scale") {
                     return Err(fail());
                 }
-                // Synthetic normalization ceiling is the existing resource ledger, not an
-                // inherited model precision or a public semantic bound on SUM.
                 let scale = facets["scale"].as_u64().ok_or_else(fail)?;
                 if scale > 4_000_000 {
                     return Err(fail());

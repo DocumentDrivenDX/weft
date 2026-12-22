@@ -82,8 +82,6 @@ impl SecuritySubjectParameterSource {
         &self.key_fields
     }
 }
-/// Inventory tied to actual owner objects, rather than caller source labels.
-/// It does not grant permission to evaluate a policy or execute/release a query.
 /// ```compile_fail
 /// use weft_core::security_parameter_sources::SecurityParameterSources;
 /// fn forge(s: &mut SecurityParameterSources<'_, '_>) { s.policy.clear(); }

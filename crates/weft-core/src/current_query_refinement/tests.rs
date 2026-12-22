@@ -778,9 +778,6 @@ fn expected_cell_expansion_is_bounded_before_limit_zero() {
 
 #[test]
 fn cumulative_utf8_expected_payload_boundary_counts_repeated_cells() {
-    // Four two-byte keys contribute eight bytes independently of public cells.
-    // Repeating one UTF-8 source value twice leaves a one-byte field to probe
-    // immediately below, exactly at, and immediately above the semantic limit.
     for (characters, suffix, accepted) in [
         (4_194_301, "xxx", true),
         (4_194_302, "", true),

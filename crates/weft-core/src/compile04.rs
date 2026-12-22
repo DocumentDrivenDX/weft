@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit 0.4 transport. The existing Compiler and Backend02 factory stay intact.
 use super::{public_diagnostic, CompositionInput, Request};
 use crate::{
     backend03::{BindingInput, Plan04View, Registry, Status, Target},
@@ -17,11 +16,6 @@ struct Request04;
 pub type RegistryFactory<'a> =
     dyn FnMut(&Catalog, Plan04View<'_>, CompositionInput<'_>) -> Result<Registry> + 'a;
 
-/// Pure compiler for the exact compile/language 0.4 pair and Backend03.
-///
-/// The caller supplies registration and request configuration explicitly. A
-/// compiled response describes obligations; it does not execute SQL, observe
-/// native schemas, or discharge the host's publication and release checks.
 #[derive(Default)]
 pub struct Compiler {
     pub registry: Registry,
@@ -234,13 +228,9 @@ mod tests {
     }
 }
 impl Compiler {
-    /// Compile with this instance's explicitly registered Backend03 adapters.
     pub fn compile_json(&self, raw: &str) -> String {
         self.compile_json_internal(raw, None)
     }
-    /// Compose registered adapters once, after the complete request and typed
-    /// query have passed admission. Panic payloads are excluded from the response;
-    /// the process panic hook and its logging policy remain owned by the host.
     pub fn compile_json_with_factory(
         &self,
         raw: &str,
