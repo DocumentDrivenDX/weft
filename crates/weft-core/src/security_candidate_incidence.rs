@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Selected graph incidence values; normalization is not fact authority.
 use crate::{error::{Diagnostic,Result},model::Catalog,security_candidate_ir::{SecurityCandidateLogicalPlan,CandidateSide},security_candidate_ontology::SecurityCandidateOntologyClosure,security_association_ref::{SecurityAssociationRef,SecurityRelationshipRef},security_ontology::{SecurityRef,locate,domain},security_literals::{ScalarLiteral,normalized_literal}};
 use serde_json::Value;
 fn fail()->Diagnostic{Diagnostic::new("WFT-SECURITY-CANDIDATE-INCIDENCE","model","Graph incidence value refused")}
@@ -25,16 +24,12 @@ impl CandidateIncidenceValue{
   let expected_side=match endpoint["side"].as_str(){Some("source")=>CandidateSide::Source,Some("target")=>CandidateSide::Target,_=>return Err(fail())};
   if expected_side!=side||SecurityRef::read(&endpoint["target"])?!=*target||endpoint["keyId"]!=key_id{return Err(fail());}
   let binding=closure.types.get(target).ok_or_else(fail)?;if binding.source["keyId"]!=key_id||components.len()!=binding.keys.len()||components.len()>256{return Err(fail());}
-  // Exact carrier scalar text is bounded before scalar normalization; source metadata
-  // is retained by the plan and no digest substitutes for identity components.
   let mut remaining=4_000_000usize;for value in components{let object=value.as_object().filter(|o|o.len()==1).ok_or_else(fail)?;let (key,value)=object.iter().next().ok_or_else(fail)?;let size=if let Some(text)=value.as_str(){text.len()}else if value.is_boolean(){1}else{return Err(fail());};remaining=remaining.checked_sub(key.len()+size).ok_or_else(fail)?;}
   let mut normalized=Vec::new();let mut domains=Vec::new();for (value,field) in components.iter().zip(&binding.keys){let source=locate(catalog,field)?;let scalar=normalized_literal(source,value)?.ok_or_else(fail)?;let size=match &scalar{ScalarLiteral::String(v)|ScalarLiteral::Binary(v)=>v.len(),ScalarLiteral::Number(v)=>v.magnitude().bits().div_ceil(8) as usize,_=>1};normalized_remaining=normalized_remaining.checked_sub(size).ok_or_else(fail)?;normalized.push(scalar);domains.push(domain(source)?);}
   Ok(Self{relationship:relationship.clone(),role:role.into(),side,target:target.clone(),key_id:key_id.into(),components:normalized,component_domains:domains,model_pins:catalog.pins()})
  }
 }
 
-/// One caller-supplied endpoint bundle. No edge identity or population authority
-/// is inferred from this grouping; the eventual fact issuer must establish both.
 #[derive(Debug)]
 pub struct CandidateIncidenceBundle { association:SecurityAssociationRef,policy_digest:String,ontology_digest:String,values:Vec<CandidateIncidenceValue> }
 pub struct CandidateIncidenceInput<'a> {pub role:&'a str,pub side:CandidateSide,pub target:&'a SecurityRef,pub key_id:&'a str,pub components:&'a [Value]}
@@ -61,11 +56,8 @@ impl CandidateIncidenceBundle {
  }
 }
 
-/// Caller-declared simulation coverage, never native completeness evidence.
 #[derive(Debug,Clone,Copy)]
 pub enum SimulatedIncidenceCoverage { Complete,Incomplete }
-/// Bounded existential conjunction over endpoint constraints on each single
-/// bundle. Does not evaluate a general policy or issue an authorization permit.
 pub fn simulate_incidence_exists(plan:&SecurityCandidateLogicalPlan,catalog:&Catalog,association:&SecurityAssociationRef,bundles:&[CandidateIncidenceBundle],constraints:&[CandidateIncidenceInput<'_>],coverage:SimulatedIncidenceCoverage)->Result<crate::security_composition::Truth>{
  simulate_incidence_exists_bounded(plan,catalog,association,bundles,constraints,coverage,16_000_000)
 }
@@ -74,7 +66,6 @@ fn simulate_incidence_exists_bounded(plan:&SecurityCandidateLogicalPlan,catalog:
  if bundles.len()>4096||constraints.is_empty()||constraints.len()>2{return Err(fail());}
  let mut roles=std::collections::BTreeSet::new();let mut expected=Vec::new();let mut remaining=4_000_000usize;
  for input in constraints{if !roles.insert(input.role){return Err(fail());}let value=CandidateIncidenceValue::read_bounded(plan,catalog,association,input.role,input.side.clone(),input.target,input.key_id,input.components,remaining)?;for scalar in value.components(){let cost=match scalar{ScalarLiteral::String(v)|ScalarLiteral::Binary(v)=>v.len(),ScalarLiteral::Number(v)=>v.magnitude().bits().div_ceil(8) as usize,_=>1};remaining=remaining.checked_sub(cost).ok_or_else(fail)?;}expected.push(value);}
- // Validate all supplied bundles before observing truth, including later rows.
  for bundle in bundles{bundle.require_plan(plan,catalog)?;if bundle.association()!=association{return Err(fail());}}
  let mut found=false;
  for bundle in bundles{let mut matches=true;for wanted in &expected{let actual=bundle.values().iter().find(|value|value.role()==wanted.role()).ok_or_else(fail)?;
@@ -85,7 +76,6 @@ fn simulate_incidence_exists_bounded(plan:&SecurityCandidateLogicalPlan,catalog:
 }
 
 
-/// Source-bound logical Record identity shared by raw and graph bindings.
 #[derive(Debug)]
 pub struct CandidateEntityIdentity{target:SecurityRef,key_id:String,components:Vec<ScalarLiteral>,domains:Vec<Value>,pins:Vec<crate::ir::ModelPin>,policy_digest:String,ontology_digest:String}
 impl CandidateEntityIdentity{
@@ -106,8 +96,6 @@ impl CandidateEntityIdentity{
  pub fn require_plan(&self,plan:&SecurityCandidateLogicalPlan,catalog:&Catalog)->Result<()>{plan.require_catalog(catalog)?;if catalog.pins()!=self.pins||crate::json::sha256(plan.source().policy_json().as_bytes())!=self.policy_digest||crate::json::sha256(plan.source().ontology_json().as_bytes())!=self.ontology_digest{return Err(fail());}Ok(())}
 }
 
-/// Explicit selected field values; partial inventories are allowed at construction
-/// but every used field must exist before interpretation. No fact authority.
 #[derive(Debug)]
 pub struct CandidateEntityFact{identity:CandidateEntityIdentity,fields:std::collections::BTreeMap<SecurityRef,ScalarLiteral>}
 impl CandidateEntityFact{
@@ -122,8 +110,6 @@ impl CandidateEntityFact{
 }
 
 
-/// Same-cut known fields must agree across raw and graph projections. Missing
-/// fields stay unknown: this borrowed index never enriches an evaluated row.
 fn check_candidate_fact_consistency<'a>(facts:impl IntoIterator<Item=&'a CandidateEntityFact>,mut steps:usize,mut bytes:usize)->Result<()>{
  use std::collections::BTreeMap;
  type Key<'a>=(&'a SecurityRef,&'a str,&'a [ScalarLiteral]);
@@ -147,8 +133,6 @@ fn check_candidate_fact_consistency<'a>(facts:impl IntoIterator<Item=&'a Candida
 }
 
 
-/// One original raw association row and its complete declared endpoint projection.
-/// Does not authenticate row provenance or association population completeness.
 #[derive(Debug)]
 pub struct CandidateRecordWitness{association:SecurityAssociationRef,fact:CandidateEntityFact,endpoints:std::collections::BTreeMap<String,CandidateEntityIdentity>}
 impl CandidateRecordWitness{
@@ -166,7 +150,6 @@ impl CandidateRecordWitness{
   Ok(Self{association:association.clone(),fact,endpoints})
  }
 }
-/// One source-bound Record-backed edge; grouping is caller supplied, not authenticated.
 #[derive(Debug)]
 pub struct CandidateGraphRecordWitness{bundle:CandidateIncidenceBundle,fact:CandidateEntityFact}
 impl CandidateGraphRecordWitness{
@@ -183,7 +166,6 @@ impl CandidateGraphRecordWitness{
 }
 pub struct CandidateGraphRecordPopulation<'a>{pub association:&'a SecurityAssociationRef,pub witnesses:&'a [CandidateGraphRecordWitness],pub coverage:SimulatedIncidenceCoverage}
 
-/// Explicit simulation context; declared channels never substitute for stored facts.
 #[derive(Debug)]
 pub struct CandidateContextValues{fields:std::collections::BTreeMap<SecurityRef,ScalarLiteral>,pins:Vec<crate::ir::ModelPin>,policy_digest:String,ontology_digest:String}
 impl CandidateContextValues{
@@ -202,14 +184,7 @@ enum BoundWitness<'a>{Graph(&'a CandidateIncidenceBundle),Record(&'a CandidateRe
 struct RulePopulation<'a>{rows:Vec<BoundWitness<'a>>,coverage:SimulatedIncidenceCoverage,record:bool}
 #[derive(Clone,Copy)]
 struct GraphIdentities<'a>{subject:Option<&'a CandidateEntityIdentity>,resource:Option<&'a CandidateEntityIdentity>,subject_fact:Option<&'a CandidateEntityFact>,resource_fact:Option<&'a CandidateEntityFact>,context:Option<&'a CandidateContextValues>,records:Option<&'a [CandidateRecordPopulation<'a>]>,graph_records:Option<&'a [CandidateGraphRecordPopulation<'a>]>}
-/// Simulation populations have no authenticated issuer or native completeness.
 pub struct CandidateGraphPopulation<'a>{pub association:&'a SecurityAssociationRef,pub bundles:&'a [CandidateIncidenceBundle],pub coverage:SimulatedIncidenceCoverage}
-/// Original draft IR interpreter for opaque graph endpoint terms. The default
-/// entry point supplies no intrinsic identities; the explicit identity entry
-/// point supports subject/resource identities, and the fact entry point adds
-/// selected field values and constants; the context entry point keeps context
-/// scalars separate from stored fields. Raw-member and Record-backed
-/// witness expressions remain explicit refusals.
 pub fn simulate_graph_rule(plan:&SecurityCandidateLogicalPlan,catalog:&Catalog,rule_index:usize,populations:&[CandidateGraphPopulation<'_>])->Result<crate::security_composition::Truth>{
  simulate_graph_rule_bounded(plan,catalog,rule_index,populations,1_000_000,16_000_000)
 }
@@ -225,11 +200,9 @@ pub fn simulate_graph_rule_with_facts(plan:&SecurityCandidateLogicalPlan,catalog
 pub fn simulate_graph_rule_with_context(plan:&SecurityCandidateLogicalPlan,catalog:&Catalog,rule_index:usize,populations:&[CandidateGraphPopulation<'_>],subject:Option<&CandidateEntityFact>,resource:Option<&CandidateEntityFact>,context:Option<&CandidateContextValues>)->Result<crate::security_composition::Truth>{
  simulate_graph_rule_with_identities_bounded(plan,catalog,rule_index,populations,GraphIdentities{subject:subject.map(|f|&f.identity),resource:resource.map(|f|&f.identity),subject_fact:subject,resource_fact:resource,context,records:None,graph_records:None},1_000_000,16_000_000)
 }
-/// Mixed raw Record and opaque graph simulation; caller coverage is not native authority.
 pub fn simulate_candidate_rule(plan:&SecurityCandidateLogicalPlan,catalog:&Catalog,rule_index:usize,graphs:&[CandidateGraphPopulation<'_>],records:&[CandidateRecordPopulation<'_>],subject:Option<&CandidateEntityFact>,resource:Option<&CandidateEntityFact>,context:Option<&CandidateContextValues>)->Result<crate::security_composition::Truth>{
  simulate_graph_rule_with_identities_bounded(plan,catalog,rule_index,graphs,GraphIdentities{subject:subject.map(|f|&f.identity),resource:resource.map(|f|&f.identity),subject_fact:subject,resource_fact:resource,context,records:Some(records),graph_records:None},1_000_000,16_000_000)
 }
-/// Mixed raw, opaque and Record-backed graph simulation; no native fact authority.
 pub fn simulate_candidate_rule_with_graph_records(plan:&SecurityCandidateLogicalPlan,catalog:&Catalog,rule_index:usize,graphs:&[CandidateGraphPopulation<'_>],records:&[CandidateRecordPopulation<'_>],graph_records:&[CandidateGraphRecordPopulation<'_>],subject:Option<&CandidateEntityFact>,resource:Option<&CandidateEntityFact>,context:Option<&CandidateContextValues>)->Result<crate::security_composition::Truth>{
  simulate_graph_rule_with_identities_bounded(plan,catalog,rule_index,graphs,GraphIdentities{subject:subject.map(|f|&f.identity),resource:resource.map(|f|&f.identity),subject_fact:subject,resource_fact:resource,context,records:Some(records),graph_records:Some(graph_records)},1_000_000,16_000_000)
 }
@@ -251,8 +224,6 @@ fn simulate_graph_rule_with_identities_bounded(plan:&SecurityCandidateLogicalPla
   if data.insert(population.association,RulePopulation{rows:population.witnesses.iter().map(BoundWitness::GraphRecord).collect(),coverage:population.coverage,record:true}).is_some(){return Err(fail());}
  }}
 
- // Separate bounded preflight across every supplied stored projection, including
- // unused witnesses. Context is deliberately a distinct channel, not a fact.
  check_candidate_fact_consistency(
   identities.subject_fact.into_iter().chain(identities.resource_fact)
    .chain(data.values().flat_map(|population|population.rows.iter().filter_map(|row|match row{BoundWitness::Record(w)=>Some(&w.fact),BoundWitness::GraphRecord(w)=>Some(&w.fact),BoundWitness::Graph(_)=>None}))),

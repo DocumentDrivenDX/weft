@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Owned, pinned frontend admission for the experimental raw-read profile.
-//! Backends borrow this artifact; JSON, UMF identity and SQL parsing stay in core.
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as Json};
 use sqlparser::{
@@ -69,7 +67,6 @@ pub enum SchemaBinding {
     Qualified,
     SearchPath,
 }
-/// Explicit native deployment facts; never a grant or authentication credential.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct NativeCatalogFence {
@@ -164,8 +161,6 @@ pub(crate) fn validate_model(binding: &Binding) -> Result<()> {
     Ok(())
 }
 
-/// Resolve a logical Record through the same original binding admission used by reads.
-/// This exposes source facts only and grants no native execution authority.
 pub fn binding_record(binding: &Binding, logical_table: &[String]) -> Result<crate::model::Record> {
     prepare_model(binding)?
         .records
@@ -196,8 +191,6 @@ pub(crate) fn prepare_operation_model(
 pub(crate) fn prepare_seed_model(binding: &Binding) -> Result<AdmittedModel> {
     prepare_native_model(binding, None, true, false)
 }
-/// Admit the selected seed source for the distinct installer-owned migration
-/// effect compiler. No native lifecycle is synthesized or returned.
 pub(crate) fn prepare_administrative_seed_model(binding: &Binding) -> Result<AdmittedModel> {
     let doc = crate::json::checked_json(&binding.model_json).map_err(|_| "model JSON refused")?;
     prepare_native_document(binding, doc, None, true, true, NativeDocumentMode::Administrative)
@@ -218,9 +211,6 @@ pub(crate) fn prepare_operation_document(
 ) -> Result<AdmittedModel> {
     prepare_native_document(binding, doc, operation, false, false, NativeDocumentMode::Runtime)
 }
-/// Admit a table-operation module selected under the explicit 0.2 envelope.
-/// This profile-specific path is not used by raw reads, direct queries, seeds,
-/// administrative operations or the legacy module envelope.
 pub(crate) fn prepare_operation_document020(
     binding: &Binding,
     doc: Json,
@@ -230,10 +220,6 @@ pub(crate) fn prepare_operation_document020(
         binding, doc, operation, false, false, NativeDocumentMode::Runtime, true,
     )
 }
-/// Admit original operation meaning for a Weft-owned administrative compiler.
-/// This keeps the normal operation source/field/type checks while deliberately
-/// bypassing runtime lifecycle admission; the caller must establish a separate
-/// administrative authority and must not serialize this as a runtime program.
 pub(crate) fn prepare_administrative_operation_document(
     binding: &Binding,
     doc: Json,
@@ -586,18 +572,15 @@ impl AdmittedRead {
     pub fn query(&self) -> &Query {
         &self.query
     }
-    /// The exact parsed source whose bytes and core semantics passed admission.
     pub fn original_document(&self) -> &Json {
         &self.model.document
     }
-    /// Resolve a logical binding path through the admitted Catalog, never by ID guessing.
     pub fn original_record(&self, logical_table: &[String]) -> Result<&crate::model::Record> {
         self.model
             .records
             .get(logical_table)
             .ok_or("table outside admitted binding")
     }
-    /// Resolve even an unbound projection Field through original Record membership.
     pub fn original_field_ref(
         &self,
         logical_table: &[String],
@@ -639,25 +622,18 @@ pub fn admit_json(raw: &str) -> Result<AdmittedRead> {
     admit_json_mode(raw, FiniteCurrentAdmission::Ordinary)
 }
 
-/// Admit only the derived finite-current request owned by the Unity source-bound compiler.
 pub fn admit_finite_current_keyless_json(raw: &str) -> Result<AdmittedRead> {
     admit_json_mode(raw, FiniteCurrentAdmission::Keyless)
 }
 
-/// Admit a derived finite-current request for the distinct source-bound predicate owner.
-/// Its caller validates the closed predicate language before constructing this request.
 pub fn admit_finite_current_predicate_json(raw: &str) -> Result<AdmittedRead> {
     admit_json_mode(raw, FiniteCurrentAdmission::Predicate)
 }
 
-/// Admit a derived request for the distinct bounded Unity current-summary owner.
-/// Empty selected ColumnSets are admitted only in this owner mode.
 pub fn admit_finite_current_summary_json(raw: &str) -> Result<AdmittedRead> {
     admit_json_mode(raw, FiniteCurrentAdmission::Summary)
 }
 
-/// Separate source-bound integer/decimal SUM admission. Only this mode keeps
-/// original native ColumnSet custody and the bounded 39-field exact union.
 pub fn admit_finite_current_sum_json(raw: &str) -> Result<AdmittedRead> {
     admit_json_mode(raw, FiniteCurrentAdmission::Sum)
 }
@@ -886,8 +862,6 @@ fn admit_json_mode(raw: &str, admission: FiniteCurrentAdmission) -> Result<Admit
 }
 
 fn validate_temporal_selectors(binding: &Binding, doc: &Json) -> Result<()> {
-    // A temporal value may participate in ordering, but the temporal profile
-    // does not admit it as a row identity or Key tie-breaker.
     for table in &binding.tables {
         validate_authored_key_match(table, doc)?;
         if table.key.iter().any(|key| {
@@ -1143,9 +1117,6 @@ fn authored_selected_key_fields(doc: &Json, module: &str, record_id: &str) -> Re
     Ok(selected_keys[0]["fields"].as_array().unwrap().clone())
 }
 
-/// Resolve a selected temporal meaning only from a closed authored access view.
-/// Missing `temporal` is distinct from a present malformed value; unknown
-/// selected FieldView members refuse, while other FieldViews remain untouched.
 pub fn authored_temporal_meaning(
     doc: &Json,
     module: &str,
@@ -1248,7 +1219,6 @@ fn exact_object_keys(value: &Json, required: &[&str], optional: &[&str]) -> bool
     })
 }
 
-/// Admit a binding for a single generated-read statement.
 pub fn admit_generated_read(
     target: String,
     binding: Binding,
@@ -1259,9 +1229,6 @@ pub fn admit_generated_read(
     GeneratedReadSource::new(binding).admit(target, sql, parameters, row_cap)
 }
 
-/// One binding for the generated-read issuer, admitted on first use and lent to
-/// every statement compiled against it. It owns the binding, so the admitted
-/// model cannot differ from the bytes it came from.
 pub struct GeneratedReadSource {
     binding: Binding,
     model: std::cell::OnceCell<std::sync::Arc<AdmittedModel>>,
@@ -1273,9 +1240,6 @@ impl GeneratedReadSource {
     pub fn binding(&self) -> &Binding {
         &self.binding
     }
-    /// Build-only admission for SQL fragments produced by the PostgreSQL
-    /// generated-read issuer. It validates the full original table-operation
-    /// source in seed mode and accepts no caller-supplied SQL at the public seam.
     pub fn admit(
         &self,
         target: String,
@@ -1603,7 +1567,6 @@ mod source_identity_tests {
                 element["name"] = json!("Customer");
             }
         }
-        // Status is a real original member omitted from the flat scalar binding.
         request["binding"]["tables"][0]["columns"]
             .as_array_mut()
             .unwrap()
@@ -1628,7 +1591,6 @@ mod source_identity_tests {
         assert!(admitted
             .original_field_ref(&table, "Customer_name")
             .is_err());
-        // Callers receive owned references, not mutation access to the retained source.
         let mut reference = admitted.original_field_ref(&table, "status").unwrap();
         reference["element"] = json!("tampered");
         assert_eq!(
