@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact bounded Unicode scalar domains for the explicitly selected new candidate.
-//! Pure type/value checks confer no permission or native correspondence.
 use crate::{diagnostic::{Diagnostic, Result}, types::{Family, LogicalType}};
 use serde_json::{json, Value};
 
@@ -14,7 +12,6 @@ impl Length {
     pub fn min(&self) -> u64 { self.min }
     pub fn max(&self) -> u64 { self.max }
 }
-// Interpret the JSON number exactly, without f64 or exponent-sized allocation.
 fn bound(value: &Value) -> Result<u64> {
     let number = value.as_number().ok_or_else(fail)?;
     if let Some(n) = number.as_u64() { return if n <= MAX_BOUND { Ok(n) } else { Err(fail()) }; }
@@ -43,7 +40,6 @@ fn bound(value: &Value) -> Result<u64> {
     if n > MAX_BOUND { return Err(fail()); }
     Ok(n)
 }
-/// Empty facets mean the existing unconstrained String, not a guessed bound.
 pub fn bounds(facets: &Value) -> Result<Option<Length>> {
     let object = facets.as_object().ok_or_else(fail)?;
     if object.is_empty() { return Ok(None); }
@@ -57,7 +53,6 @@ pub fn bounds(facets: &Value) -> Result<Option<Length>> {
     if min > max || max > MAX_BOUND { return Err(fail()); }
     Ok(Some(Length { min, max }))
 }
-/// The original profiles always pass false; no old profile is widened by this helper.
 pub fn supported(t: &LogicalType, bounded: bool) -> bool {
     !t.nullable && match t.family {
         Family::String => t.facets == json!({}) || (bounded && bounds(&t.facets).is_ok()),
@@ -69,24 +64,18 @@ pub fn validate(t: &LogicalType, value: &str, bounded: bool) -> Result<()> {
     if t.family != Family::String || !supported(t, bounded) { return Err(fail()); }
     validate_facets(&t.facets, value)
 }
-/// Literal admission checks the actual non-null value even for a nullable Field.
 pub fn validate_facets(facets: &Value, value: &str) -> Result<()> {
     if let Some(length) = bounds(facets)? {
-        // Work depends on the actual framed value, never on a declared maximum.
         let count = value.chars().count() as u64;
         if count < length.min || count > length.max { return Err(fail()); }
     }
     Ok(())
 }
-/// Semantically identical bounded domains can retain different exact JSON spellings.
-/// Identity and comparison-scope checks remain separate mandatory obligations.
 pub fn same_domain(left: &LogicalType, right: &LogicalType, bounded: bool) -> bool {
     supported(left, bounded) && supported(right, bounded)
         && (left == right || (bounded && left.family == Family::String
             && right.family == Family::String && bounds(&left.facets).ok() == bounds(&right.facets).ok()))
 }
-/// A literal keeps its own original domain/value. The other operand's bounds
-/// constrain that operand, not this value. Field/field pairing is a separate rule.
 pub fn literal_compatible(original: &LogicalType, effective: &LogicalType, value: &str, bounded: bool) -> bool {
     original.family == Family::String && effective.family == Family::String
         && supported(effective, bounded) && validate(original, value, bounded).is_ok()
@@ -133,7 +122,6 @@ mod tests {
     }
     #[test]
     fn independent_scalar_count_vectors_detect_bytes_units_and_normalization() {
-        // Expected lengths are authored, not obtained from the implementation.
         for (value,count) in [("",0),("A",1),("😀",1),("é",1),("e\u{301}",2),("😀e\u{301}",3),("\r\n",2),("\0",1)] {
             assert!(validate(&t(count,count),value,true).is_ok());
             if count>0 {assert!(validate(&t(0,count-1),value,true).is_err());}

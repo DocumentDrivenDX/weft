@@ -26,8 +26,6 @@ impl<'a> Reader<'a> {
         true
     }
 
-    // Delegate string escapes and exact number spelling to serde_json. Only
-    // scalars go through Value's visitor, which reserves some object keys.
     fn token<T: Deserialize<'a>>(&mut self) -> RawResult<T> {
         let mut stream = serde_json::Deserializer::from_str(self.rest).into_iter();
         let value = stream.next().ok_or(INPUT)?.map_err(|_| INPUT)?;
@@ -39,8 +37,6 @@ impl<'a> Reader<'a> {
         if depth == 0 || self.remaining == 0 {
             self.refusal.get_or_insert("WFT-LIMIT");
         }
-        // Syntax and keys of open containers outrank a pending refusal.
-        // Skip subsequent subtrees without decoding their keys or strings.
         if self.refusal.is_some() {
             self.token::<&RawValue>()?;
             return Ok(Value::Null);
@@ -107,10 +103,6 @@ fn read(raw: &str, bytes: usize, depth: usize, work: &mut usize, build: bool) ->
 pub fn checked_json(raw: &str) -> RawResult<Value> {
     checked_json_bounded(raw, raw.len(), 129, 100_000)
 }
-/// The selected Truss runtime catalog has a four-MiB byte envelope. A thousand
-/// records with twelve fields exceeds the general 100,000-value limit even
-/// though both original model and binding fit that existing byte envelope.
-/// Keep generic transport admission unchanged; this reader grants no authority.
 pub fn checked_truss_runtime_catalog_json(raw: &str) -> RawResult<Value> {
     checked_json_bounded(raw, 4 * 1024 * 1024, 129, 1_000_000)
 }
@@ -138,8 +130,6 @@ mod truss_runtime_catalog_tests {
     }
 }
 
-/// Bounded transport reader; root depth is one and each value counts once.
-/// Parsing is custody only and grants no result release authority.
 pub fn checked_json_bounded(
     raw: &str,
     max_bytes: usize,
@@ -149,8 +139,6 @@ pub fn checked_json_bounded(
     checked_json_bounded_charged(raw, max_bytes, max_depth, &mut max_nodes)
 }
 
-/// Validate JSON transport bounds and duplicate members without building a
-/// `Value` tree. Use when the caller will parse selected raw members itself.
 pub fn validate_json_bounded(
     raw: &str,
     max_bytes: usize,
@@ -159,7 +147,6 @@ pub fn validate_json_bounded(
 ) -> RawResult<()> {
     read(raw, max_bytes, max_depth, &mut max_nodes, false).map(drop)
 }
-/// Same bounded reader with parse visits consumed from the caller's work ledger.
 pub fn checked_json_bounded_charged(
     raw: &str,
     max_bytes: usize,
