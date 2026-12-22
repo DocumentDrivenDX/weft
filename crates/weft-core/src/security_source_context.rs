@@ -28,8 +28,6 @@ struct Capsule<'a> {
     backend_version: &'a str,
     target_profile: &'a str,
 }
-/// Exact source bytes only. No public constructor/deserializer, principal,
-/// native authority generation, SQL, parameter values or result contract.
 /// ```compile_fail
 /// use weft_core::security_source_context::SecuritySourceContext;
 /// fn substitute(s: &mut SecuritySourceContext) { s.json = "{}".into(); }
@@ -45,9 +43,6 @@ impl SecuritySourceContext {
     pub fn sha256(&self) -> &str {
         &self.sha256
     }
-    /// Pure original byte correspondence; success authenticates no native source.
-    /// Different queries may share these sources, but must have their own query
-    /// context, result lineage and genuinely issued native admission.
     pub fn require_sources(&self, context: &SecurityBackendContext<'_>) -> Result<()> {
         if self.json != encode(context, MAX_SOURCE_CONTEXT_BYTES)? {
             return Err(fail());

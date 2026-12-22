@@ -79,8 +79,6 @@ pub enum SelectionLowering {
         diagnostics: Vec<MutationDiagnostic>,
     },
 }
-/// Implementations are executable trusted Rust registrations. Models contain no plugin URLs/code.
-/// Each backend owns original mapping/native admission and complete authorized-population preflight.
 pub trait SelectionBackend: Send + Sync {
     fn describe(&self) -> MResult<SelectionCapabilities>;
     fn assess_selection(
@@ -177,7 +175,6 @@ impl SelectionRegistry {
             .registrations
             .get(handle)
             .ok_or_else(|| refused("Host selection registration missing"))?;
-        // Native binding semantics belong to the backend; common transport still checks original bytes.
         let program = selection.read()?;
         let document = model.read()?;
         if binding.utf8.len() > 4194304 {
@@ -339,7 +336,6 @@ fn metadata(value: &str, maximum: usize, empty: bool) -> MResult<()> {
     }
     Ok(())
 }
-// Count serialized output with a bounded writer; do not allocate an oversized response buffer.
 fn serialized_bound<T: Serialize>(value: &T, maximum: usize) -> MResult<()> {
     struct Counter {
         used: usize,
@@ -361,7 +357,6 @@ fn serialized_bound<T: Serialize>(value: &T, maximum: usize) -> MResult<()> {
         .map_err(|_| fail("LIMIT", "limit", "Selection output byte bound exceeded"))
 }
 fn literal_bound(value: &Value) -> MResult<()> {
-    // Exact selected scalar parameters cannot smuggle recursive trees into serialization.
     let object = value
         .as_object()
         .filter(|o| o.len() == 1)

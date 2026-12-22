@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Conditional native table custody. UMF owns extension meaning; hosts prove
-//! original source deployment, policies, privileges, principal and generation.
+//! Conditional native table custody; UMF owns extension meaning, hosts prove deployment, policies and generation.
 use crate::raw_read::{Binding, Carrier};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 type Result<T> = std::result::Result<T, &'static str>;
 
-// UMF's preservation schema permits unknown object members. Selected compiler
-// interpretation is narrower: close only declared object shapes in a private
-// schema copy. Never alter the original source or its pinned upstream schema;
-// explicit additionalProperties schemas (CoreLiteral maps) remain intact.
 fn known_payload(value: &Value) -> bool {
     static VALIDATOR: std::sync::OnceLock<Option<jsonschema::Validator>> =
         std::sync::OnceLock::new();
@@ -368,9 +363,6 @@ fn admit_profile(binding:&Binding,doc:&Value,records:&BTreeMap<Vec<String>,crate
                 Carrier::Bits128 => "bits128",
                 Carrier::Date => "date",
                 Carrier::Timestamp => "timestamp",
-                // The lifecycle backend currently has no lossless local-time
-                // carrier mapping; keep it distinct so the native compatibility
-                // check below refuses it instead of treating it as an instant.
                 Carrier::LocalTimestamp => "localTimestamp",
             };
             let compatible = matches!(

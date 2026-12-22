@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Pure composition of caller-supplied rule truths against an admitted plan.
-//! This never authenticates facts or authorizes native effects/publication.
+//! Pure composition of caller-supplied rule truths; never authenticates facts or authorizes native effects.
 use crate::{error::{Diagnostic,Result},model::Catalog,security_ir::{SecurityLogicalPlan,Effect,Disposition},security_ontology::{SecurityRef,SecurityOntologyClosure,locate},security_literals::ScalarLiteral,security_budget::PayloadBudget};
 use std::collections::{BTreeMap,BTreeSet};
 fn fail()->Diagnostic{Diagnostic::new("WFT-SECURITY-COMPOSITION","model","Security composition admission refused")}
@@ -14,8 +13,6 @@ pub enum Decision{Permit,Deny,Indeterminate,Conflict}
 #[derive(Debug,PartialEq)]
 pub struct Composition{pub decision:Decision,pub disclosure:Vec<(SecurityRef,Disposition)>}
 fn refuse(decision:Decision)->Composition{Composition{decision,disclosure:vec![]}}
-/// All scope-matching truths must be supplied exactly once; extras/missing values refuse.
-/// Caller truths are simulation inputs, not admitted authority cuts or credentials.
 pub fn compose(plan:&SecurityLogicalPlan,catalog:&Catalog,target:&SecurityRef,action:&str,output_fields:&[SecurityRef],truths:&BTreeMap<String,Truth>)->Result<Composition>{
  compose_with_budget(plan,catalog,target,action,output_fields,truths,&mut PayloadBudget::new("WFT-SECURITY-COMPOSITION"))
 }
@@ -28,8 +25,6 @@ pub(crate) fn compose_with_budget(plan:&SecurityLogicalPlan,catalog:&Catalog,tar
  let rules:Vec<_>=plan.rules().iter().filter(|r|&r.target==target&&r.actions.iter().any(|a|a==action)).map(|r|CompositionRule{id:r.id.clone(),effect:r.effect.clone(),disclosure:&r.disclosure}).collect();
  compose_rules(binding,&rules,catalog,output_fields,truths,budget)
 }
-/// A common pure fold over already source-checked rule metadata; conditions are
-/// evaluated elsewhere and supplied truths remain simulation inputs.
 struct CompositionRule<'a>{id:String,effect:Effect,disclosure:&'a [(SecurityRef,Disposition)]}
 fn compose_rules(binding:&crate::security_ontology::TypeBinding,rules:&[CompositionRule<'_>],catalog:&Catalog,output_fields:&[SecurityRef],truths:&BTreeMap<String,Truth>,budget:&mut PayloadBudget)->Result<Composition>{
  let ids:BTreeSet<_>=rules.iter().map(|r|r.id.clone()).collect();if ids!=truths.keys().cloned().collect(){return Err(fail());}
@@ -55,8 +50,6 @@ fn compose_rules(binding:&crate::security_ontology::TypeBinding,rules:&[Composit
  Ok(Composition{decision:Decision::Permit,disclosure})
 }
 
-/// Separate draft composition. Never admits native authority or converts a
-/// draft graph plan into the original Record-only admitted plan.
 pub fn compose_candidate(plan:&crate::security_candidate_ir::SecurityCandidateLogicalPlan,catalog:&Catalog,target:&SecurityRef,action:&str,output_fields:&[SecurityRef],truths:&BTreeMap<String,Truth>)->Result<Composition>{
  plan.require_catalog(catalog)?;let ontology=crate::security_candidate_ontology::SecurityCandidateOntologyClosure::read(plan.source(),catalog)?;let binding=ontology.types.get(target).ok_or_else(fail)?;
  if output_fields.len()>4096||output_fields.iter().collect::<BTreeSet<_>>().len()!=output_fields.len()||output_fields.iter().any(|f|!binding.fields.contains(f)){return Err(fail());}

@@ -49,8 +49,6 @@ impl PayloadBudget {
         self.copied = next;
         Ok(())
     }
-    /// Count encoded JSON before cloning, without allocating a serialized buffer.
-    /// Includes domain/ref/string metadata, so this is conservative scalar-copy accounting.
     pub(crate) fn copy_json<T: Serialize>(&mut self, value: &T) -> Result<()> {
         struct Counter(usize);
         impl Write for Counter {
@@ -74,8 +72,6 @@ impl PayloadBudget {
         field: &Value,
         value: &Value,
     ) -> Result<Option<ScalarLiteral>> {
-        // Reserve a proven upper bound before normalization allocates; reconcile
-        // to the actual scalar bytes afterwards. Admitted numeric tokens may expand.
         let upper = literal_upper_bound(field, value).ok_or_else(|| self.fail())?;
         if self
             .normalized
@@ -113,8 +109,6 @@ pub(crate) fn literal_upper_bound(field: &Value, value: &Value) -> Option<usize>
             .as_str()?;
             let body = token.strip_prefix('-').unwrap_or(token);
             let (mantissa, exponent) = body.split_once(['e', 'E']).unwrap_or((body, "0"));
-            // Zero coefficients never expand, even with a large authored exponent.
-            // Full syntax/refinement validation still runs in normalized_literal.
             if mantissa.bytes().all(|b| b == b'0' || b == b'.') {
                 return Some(0);
             }
@@ -128,8 +122,6 @@ pub(crate) fn literal_upper_bound(field: &Value, value: &Value) -> Option<usize>
             let shift = exponent
                 .checked_sub(fraction.len() as i128)?
                 .checked_add(scale)?;
-            // Each decimal digit needs < 4 bits. This bounds the BigInt byte
-            // payload including rounding, without allocating its coefficient.
             let digits = (whole.len() as i128)
                 .checked_add(fraction.len() as i128)?
                 .checked_add(shift.max(0))?;
@@ -168,7 +160,6 @@ mod tests {
     fn retained_json_copies_charge_before_cloning_at_exact_boundary() {
         for bytes in [COPY_LIMIT - 1, COPY_LIMIT, COPY_LIMIT + 1] {
             let mut budget = PayloadBudget::new("WFT-SECURITY-EVALUATION");
-            // Encoded JSON string has two quotes, with no escaping for this input.
             let value = Value::String("x".repeat(bytes - 2));
             assert_eq!(budget.copy_json(&value).is_ok(), bytes <= COPY_LIMIT);
         }

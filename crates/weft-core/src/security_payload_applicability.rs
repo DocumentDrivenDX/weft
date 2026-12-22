@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Direct typed payload dispatch for template0.2. No facet-value qualification,
-//! physical capability selection, authenticated profile or native authorization.
+//! Direct typed payload dispatch for template0.2; no facet qualification, profile selection or native authorization.
 use crate::{error::{Diagnostic,Result},security_obligation_sources::{OwnerSourceDemands,FieldChannel,KeyPayload,QueryPayload,FieldUse},security_requirements::SecurityOperatorMode,security_ir::QueryOperator};
 use serde_json::Value;
 fn fail()->Diagnostic{Diagnostic::new("WFT-SECURITY-LOWERING-UNSUPPORTED","capability","Typed payload applicability refused")}
@@ -80,8 +79,6 @@ fn literal(source:&str,domain:&Value,value:&Value,sink:&mut impl Sink)->Result<(
  let wrapper=match family{Scalar::Boolean=>"boolean",Scalar::String=>"string",Scalar::Integer=>"integerToken",Scalar::Decimal=>"decimalToken",Scalar::Binary=>"binaryHex"};
  if name!=wrapper{return Err(fail());}
  if family==Scalar::Boolean{if !value.is_boolean(){return Err(fail());}}else{sink.charge(value.as_str().ok_or_else(fail)?.len())?;}
- // Exact literal interpretation/refinements were checked by logical source admission.
- // This visitor does not renormalize or assert native representation compatibility.
  sink.duty(source,Selector::Literal(family,false),&["payload","literal"])
 }
 pub(crate) fn rule(source:&str,payload:&crate::security_rule_occurrences::RulePayload<'_>,address:&str,sink:&mut impl Sink)->Result<()> {
@@ -97,9 +94,6 @@ pub(crate) fn rule(source:&str,payload:&crate::security_rule_occurrences::RulePa
   },_=>{}
  }Ok(())
 }
-/// Sources/borrowed payloads come exclusively from the actual owner. Facet values,
-/// action names, ordered members, transforms and full types remain there intact.
-/// Dispatch never parses canonical source names or clones/normalizes JSON values.
 pub(crate) fn visit(owner:&OwnerSourceDemands<'_, '_, '_, '_>,sink:&mut impl Sink)->Result<()> {
  for (source,e) in owner.field_events(){
   sink.charge(source.len())?;let role=match e.channel{FieldChannel::Stored{..}=>Role::Stored,FieldChannel::Context=>Role::Context};domain(source,e.carrier,role,sink)?;

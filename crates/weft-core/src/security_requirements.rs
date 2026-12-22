@@ -27,12 +27,8 @@ impl SecurityScanRequirement<'_> {
 pub struct SecurityOutputRequirement<'a> { position: usize, output: &'a application_ir::Output }
 impl SecurityOutputRequirement<'_> {
     pub fn position(&self) -> usize { self.position }
-    /// The actual expression retains revision-qualified lineage and computed type.
-    /// COUNT/SUM are retained requirements, not admitted result contracts.
     pub fn output(&self) -> &application_ir::Output { self.output }
 }
-/// Only the compiler can construct this inventory. External declarations cannot
-/// replace it, including by deserialization or assignment to public fields.
 /// ```compile_fail
 /// use weft_core::security_requirements::SecurityRequirements;
 /// fn replace(r: &mut SecurityRequirements<'_>) { r.primary_action = "other"; }
@@ -49,7 +45,6 @@ impl<'a> SecurityRequirements<'a> {
     pub fn scans(&self) -> &[SecurityScanRequirement<'a>] { &self.scans }
     pub fn operators(&self) -> &[SecurityOperatorRequirement<'a>] { &self.operators }
     pub fn outputs(&self) -> &[SecurityOutputRequirement<'a>] { &self.outputs }
-    // Context construction first rechecks exact sources and actual query identity.
     pub(crate) fn derive(profile: &'a SecurityProfiledQuery<'a>, plan: &'a SecurityLogicalPlan) -> Result<Self> {
         Self::derive_with_budget(profile, plan, Budget { work: 1_000_000, text: 16_000_000 })
     }

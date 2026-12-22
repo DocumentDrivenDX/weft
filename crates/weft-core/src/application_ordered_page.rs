@@ -73,7 +73,6 @@ impl SortSlot {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AfterBranch {
-    /// Prefix equality treats missing and null as the same ordering class.
     equal_slots: Vec<usize>,
     strict_slot: usize,
 }
@@ -95,7 +94,6 @@ pub struct OrderedPage {
     sort_slots: Vec<SortSlot>,
     key_slots: Vec<usize>,
     page_size: u16,
-    // Original full typed values. Native lowering/admission is a separate profile.
     after: Option<Cursor>,
     after_branches: Vec<AfterBranch>,
 }
@@ -123,8 +121,6 @@ impl OrderedPage {
     pub fn after(&self) -> Option<&Cursor> {
         self.after.as_ref()
     }
-    /// Original lexicographic disjunction. Native owners must lower every branch
-    /// using its slot direction/null rank and exact scalar comparator.
     pub fn after_branches(&self) -> &[AfterBranch] {
         &self.after_branches
     }
@@ -222,8 +218,6 @@ fn validate_value(value: &CursorValue, slot: &SortSlot) -> Result<()> {
         )),
     }
 }
-/// Prepare only source-owned candidate IR. It cannot be passed to old emitters.
-/// Host/native uniqueness, binary comparison and hidden disclosure remain unadmitted.
 pub fn prepare(
     catalog: &Catalog,
     sql: &str,
@@ -234,8 +228,6 @@ pub fn prepare(
 ) -> Result<OrderedPage> {
     prepare_inner(catalog,sql,parameters,selected,page_size,after,false)
 }
-/// Original navigation source ordering. Its explicit source limit remains a
-/// source selection bound, never a page/default delivery cap.
 pub(crate) fn prepare_source(catalog:&Catalog,sql:&str,parameters:Parameters,selected:&SelectedKey)->Result<(Plan,Vec<crate::application_ir::ReadSortSlot>)>{
     let query=ast::parse_security(sql)?.0;
     if !query.joins.is_empty()&&(!query.order.is_empty()||query.limit.is_some()){return Err(Diagnostic::new("WFT-ORDERED-SOURCE","resolve","Ordered or limited joined source requires separately admitted source identity ordering proof"));}
@@ -339,14 +331,10 @@ fn prepare_inner(catalog:&Catalog,sql:&str,parameters:Parameters,selected:&Selec
         }
     }
     let key_slots = (slots.len() - key.fields.len()..slots.len()).collect::<Vec<_>>();
-    // Validate the ordinary original source/parameters independently. Ordered AST
-    // is retained above, and is never replaced by this base plan's empty ordering.
     let mut base_query = query.clone();
     base_query.order.clear();
     base_query.order_nulls.clear();
     let mut base = application_resolve::resolve(catalog, base_query, parameters, None)?;
-    // Hidden ordering values remain original selected Field dependencies. Retain
-    // descriptors even when the public projection omits them.
     for slot in &slots {
         let (_,graph)=catalog.member_descriptor_by_identity(&record,&slot.identity)?;
         for descriptor in graph {if !base.type_graph.iter().any(|d|d.identity==descriptor.identity){base.type_graph.push(descriptor);}}

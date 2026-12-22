@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed G02 same-row expressions. This module performs admission only; SQL
-//! rendering remains in the backend.
+//! Closed G02 same-row expressions; admission only, SQL rendering stays in the backend.
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,10 +150,6 @@ fn literal_type(value: &Value, target: &OperationField) -> Result<Type> {
                 let text = value["integerToken"]
                     .as_str()
                     .ok_or("row expression integer literal invalid")?;
-                // CoreLiteral integerToken deliberately preserves the authored
-                // number token. Admit any spelling whose exact value is an
-                // integer (including 1.0 and 1e2), with a hard coefficient
-                // budget before constructing arbitrary-precision output.
                 let coefficient = crate::security_literals::coefficient(text, 0, Some(1000))
                     .map_err(|_| "row expression integer token is not a bounded integer")?;
                 let coefficient_text = coefficient.to_string();
@@ -219,8 +214,6 @@ fn literal_type(value: &Value, target: &OperationField) -> Result<Type> {
     )
 }
 
-// The source bound applies to the literal payload itself, not its JSON wrapper
-// or the extra escaping introduced by serializing an already parsed value.
 pub(super) fn literal_payload_bytes(value: &Value) -> Option<usize> {
     let object = value.as_object()?;
     if object.len() != 1 {

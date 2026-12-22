@@ -499,8 +499,6 @@ fn validate_logical_default020(
 
     let logical_value = &logical["value"];
     let native_value = &native["value"];
-    // Validate each spelling against the existing source Field and physical
-    // capacity before comparing its established typed identity.
     native_seed_value(resolved, logical_value)?;
     native_seed_value(resolved, native_value)?;
     match &resolved.carrier {
@@ -804,9 +802,6 @@ fn prepare_static_operation(
         Some("umf.table-operation/0.2") => request.version = "weft.table-operation/0.2".into(),
         _ => return Err("operation source version unsupported"),
     }
-    // Known integer controls become typed plan integers; original source bytes
-    // remain unchanged in the binding. JSONB/JSON consumers must not turn an
-    // authored 1e2 bound into a floating-point plan control.
     let max_rows = crate::security_literals::unsigned(&declaration["body"]["maxRows"])
         .map_err(|_| "operation result bound invalid")?;
     declaration["body"]["maxRows"] = json!(max_rows);
