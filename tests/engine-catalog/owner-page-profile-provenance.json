@@ -2,10 +2,11 @@
   "kind": "Compiler-only complete requests derived from existing owner positive construction; not new native captures",
   "ownerSourceCommit": "d52644f4b2fb5579f9a303012cfc3a98ac6c174e",
   "ownerSourcePath": "crates/weft-runtime/src/engine_read.rs",
-  "ownerSourceSHA256": "9cc5d35acb236079c516d4322a69555b5bd8cbe9f1fab6fdcfa2ae3be36f258b",
+  "ownerSourceNormalizedSHA256": "f408e5bf8ab441ab113df18caba2f51766f0998de30d3040194a0437ca4f8500",
   "ownerTest": "page_tests::original_ashlar_page_compilation_retains_snapshot_key_obligation",
   "registrySource": "crates/weft-databricks/src/authored_pages.rs",
-  "registrySHA256": "6d0cc6bd0f46905596790e4a472fd89b91e2c3f69d65709f69317b40f544f110",
+  "registryNormalizedSHA256": "3f365abe12cd28a63261dd7e7c09e07753b4cf8a28d8cb9efdf6ebb1db1772d9",
+  "sourceNormalization": "rust-token-stream/1",
   "nativeAuthority": false,
   "cases": [
     {
