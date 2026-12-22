@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact finite-current summary AST lowering; separate from Source11 HLL donor.
 use super::raw_aggregates::Projection;
 use super::raw_read::{ident, name, Lower};
 use serde_json::{json, Value};
@@ -8,8 +7,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use weft_core::raw_read::Carrier;
 type Result<T> = std::result::Result<T, &'static str>;
 
-/// Exact, finite-current aggregate projection. This deliberately has no
-/// approximation, FILTER, window, arbitrary function or numeric input arm.
 pub(crate) fn lower_current_exact(l: &Lower<'_>, s: &Select) -> Result<Projection> {
     let GroupByExpr::Expressions(groups, modifiers) = &s.group_by else {
         return Err("exact summary grouping expression required");

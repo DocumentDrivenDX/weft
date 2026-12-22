@@ -43,6 +43,8 @@ pub(super) struct Source {
     pub(super) table_module: String,
     pub(super) record_id: String,
     pub(super) record_name: String,
+    fields: BTreeMap<String, SourceField>,
+    sum_fields: BTreeMap<String, SumField>,
 }
 pub(super) struct SumField {
     pub(super) name: String,

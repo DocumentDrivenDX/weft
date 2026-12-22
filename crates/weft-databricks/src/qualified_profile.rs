@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Evidence-qualified compiler registration for explicit native fixture/layout domains.
-//! Supported semantics remain conditional on host integrity/publication obligations.
 use crate::{candidate::Candidate, native_profile::NativeReview};
 use serde_json::json;
 use weft_core::{
@@ -82,7 +80,6 @@ impl Backend for Qualified {
                         "Operation has no qualified declaration",
                     )
                 })?;
-            // A refusal is never upgraded; the qualified declaration owns its domain.
             if assessment.status != Status::Unsupported {
                 assessment.status = declaration.status.clone();
                 assessment.evidence = declaration.evidence.clone();

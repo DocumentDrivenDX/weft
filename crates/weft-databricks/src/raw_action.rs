@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Local Delta4 whole-candidate action SQL. The engine owns one optimistic
-//! transaction containing data, original verification markers and request token.
 use serde_json::{json,Value};
 use std::collections::BTreeMap;
 use weft_core::raw_action::{self,ActionEntity,ActionField,AdmittedAction,RuleExpression,RuleNode,ActionCondition};
@@ -82,8 +80,6 @@ pub fn compile_managed_json(source:&str)->String {
  #[test]fn managed_action_is_explicit_direct_dml_with_original_source(){let mut r=request();r["target"]=json!("databricks-managed-delta");r["binding"]["schema"]=json!("fixture");let wrapper=json!({"version":"weft.managed-action/0.1","catalog":"client_dev","action":r});let out:Value=serde_json::from_str(&compile_managed_json(&wrapper.to_string())).unwrap();assert_eq!(out["status"],"compiled","{out}");assert_eq!(out["profile"],"umf.actions.managed-delta/0.1");assert_eq!(out["source"],wrapper["action"]["source"]);assert_eq!(out["managedRequest"],wrapper);assert!(out["effects"][0]["statement"]["sql"].as_str().unwrap().starts_with("UPDATE `client_dev`.`fixture`."));assert!(!out.to_string().contains("__umf_delta_stage"));assert_eq!(out["obligations"]["noRetry"],true);}
  #[test]fn managed_target_cannot_use_local_or_postgres_entrypoints(){let mut r=request();r["binding"]["schema"]=json!("fixture");let wrapper=json!({"version":"weft.managed-action/0.1","catalog":"client_dev","action":r});let out:Value=serde_json::from_str(&compile_managed_json(&wrapper.to_string())).unwrap();assert_eq!(out["status"],"blocked");r["target"]=json!("databricks-managed-delta");let out:Value=serde_json::from_str(&compile_json(&r.to_string())).unwrap();assert_eq!(out["status"],"blocked");}
  #[test]fn delta_write_path_string_comparisons_carry_utf8_binary(){
-  // Finding 1: key predicates and SET guards must compare under UTF8_BINARY,
-  // or a case-only variant of a stored key/value matches or reads unchanged.
   let r=request();
   let out:Value=serde_json::from_str(&compile_json(&r.to_string())).unwrap();assert_eq!(out["status"],"compiled","{out}");
   assert!(out.to_string().contains("(`id` COLLATE UTF8_BINARY) <=> (:p1 COLLATE UTF8_BINARY)"),"{out}");

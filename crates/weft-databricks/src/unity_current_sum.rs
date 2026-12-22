@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-bound exact finite signed-limb SUM for Unity Catalog current reads.
-//! This additive request owner grants no host authority and performs no I/O.
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use super::unity_current_predicate;
@@ -425,10 +423,6 @@ mod tests {
         })
     }
 
-    // Derive source-authored variants from the pinned original pair.  This
-    // updates the source bytes, their source digest and the original
-    // ColumnSet type/facets together; it does not manufacture a native
-    // observation or bypass source custody.
     fn retarget_source_field(request: &mut Value, field_id: &str, native_type: &str, facets: Value) {
         let mut model: Value = serde_json::from_str(request["source"]["utf8"].as_str().unwrap()).unwrap();
         let module = &mut model["modules"][0];
@@ -462,7 +456,6 @@ mod tests {
         assert_eq!(response["arithmetic"]["algorithm"], "signed-coefficient-base10^19/1");
         assert!(response["sql"].as_str().unwrap().contains("TRY_SUM"));
         assert!(!response["sql"].as_str().unwrap().contains("SUM(r."));
-        // Current Unity responses omit internal raw-lowerer checks entirely.
         assert!(response.get("nativeChecks").is_none());
     }
 

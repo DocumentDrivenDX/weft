@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Native Spark lowering of original Core ordering slots, never emitted-SQL surgery.
 use super::*;
 use weft_core::application_ordered_page::{CursorValue,OrderedPage};
 pub(super) struct Clauses {pub order:Vec<String>,pub after:Option<String>}
@@ -33,8 +32,6 @@ pub(super) fn append(lower:&mut Lower<'_>,plan:&app::Plan,page:&OrderedPage,outp
      let native=typed(&parameter,&ty);
      equal.push(format!("(NOT {nil} AND {sql} = {native})"));
      let strict=if ty.family==Family::Boolean {
-      // Boolean comparison grammar stays equality-only. Native ordering is
-      // false/true and is qualified independently by this exact native profile.
       if (!slot.descending()&&value=="false")||(slot.descending()&&value=="true"){format!("{sql} = {}",if slot.descending(){"FALSE"}else{"TRUE"})}else{"FALSE".into()}
      }else{format!("{sql} {} {native}",if slot.descending(){"<"}else{">"})};
      greater.push(format!("((NOT {nil} AND {strict}) OR {})",if slot.nulls_first(){"FALSE".to_string()}else{nil.clone()}));

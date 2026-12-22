@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Compiler fixtures only: no native query, schema observation or host discharge.
 use serde_json::{json, Value};
 use weft_core::{backend03::Registry, compile::v04::Compiler, json::sha256};
 use weft_databricks::paths::Paths;
@@ -219,8 +218,6 @@ fn same_authored_edge_twice_uses_distinct_occurrence_aliases_and_both_directions
 
 #[test]
 fn authored_self_loop_can_reuse_the_same_edge_occurrence_at_both_hops() {
-    // This is a separate declared sales fixture, never a replacement for the
-    // original commerce model used above.
     let mut r =
         synthetic_inverse("SELECT RELATED_PATHS(c.orders, orders, 2) AS paths FROM Customer c");
     let mut document: Value =
@@ -323,8 +320,6 @@ fn explicit_profile_refuses_invalid_mapping_unmatched_numeric_and_old_routes() {
     assert_eq!(old["diagnostics"][0]["code"], "WFT-VERSION");
 }
 
-// Independent lexical sanity on generated SQL; this deliberately does not
-// interpret SQL or claim native acceptance.
 fn balanced(sql: &str) {
     let bytes = sql.as_bytes();
     let mut depth = 0i64;

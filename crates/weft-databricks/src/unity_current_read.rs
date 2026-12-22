@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded, keyless Unity Catalog current-read compilation.
-//!
-//! This module accepts source identities and expected native metadata only.
-//! It grants no permission and performs no connection, catalog, or warehouse I/O.
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -415,8 +411,6 @@ fn compile(raw: &str) -> Result<Value> {
     Ok(output)
 }
 
-/// Compile a source-pinned finite Unity Catalog current-read request.
-/// This function never connects to a warehouse or establishes authorization.
 fn compile_v01_json(raw: &str) -> String {
     match compile(raw) {
         Ok(value) => value.to_string(),
@@ -429,7 +423,6 @@ fn compile_v01_json(raw: &str) -> String {
     }
 }
 
-/// Dispatch the exact checked request version to its owner while preserving the 0.1 route.
 pub fn compile_json(raw: &str) -> String {
     let version = weft_core::json::checked_json(raw)
         .ok()

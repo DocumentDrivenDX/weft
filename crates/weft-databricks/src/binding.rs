@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit candidate mapping admission against pinned Ashlar-owned layout.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -135,7 +134,6 @@ fn native_column(kind: RecordKind, column: &str) -> Option<&'static str> {
         (RecordKind::Object | RecordKind::Edge, "entity_version") => Some("BIGINT"),
         (RecordKind::NodeProjection, "group_value") => Some("STRING"),
         (RecordKind::NodeProjection, "rank_value") => Some("BIGINT"),
-        // edge_ab.score is DOUBLE: it cannot implement exact Weft decimal.
         _ => None,
     }
 }
@@ -174,8 +172,6 @@ fn faithful_binding(value:&Value)->Result<Binding>{
     Ok(binding)
 }
 
-/// Admission proves mapping structure/model agreement, never database custody.
-/// Runtime policy, publication, schema and exact field correspondence are host obligations.
 pub const NATIVE_NULL_ENCODING:&str="ashlar-weft-json-native-null/0.1-candidate";
 pub fn admit(catalog: &Catalog, value: &Value) -> Result<Binding> {admit_mode(catalog,value,false,false,false,false)}
 pub(crate) fn admit03(catalog:&Catalog,value:&Value)->Result<Binding> {admit_mode(catalog,value,true,false,false,false)}
@@ -203,8 +199,6 @@ fn validate_managed_roles(binding:Binding)->Result<Binding>{
     Ok(binding)
 }
 fn admit_mode(catalog:&Catalog,value:&Value,native_null03:bool,sdk:bool,managed_current:bool,managed_xxhash64:bool)->Result<Binding> {
-    // Core Identity intentionally retains a wider compatibility surface. A
-    // backend mapping cannot silently ignore extra members in that identity.
     if let Some(records) = value["records"].as_array() {
         for record in records {
             let ids = std::iter::once(&record["logical"]).chain(

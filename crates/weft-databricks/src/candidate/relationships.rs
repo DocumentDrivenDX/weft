@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Authored directed edges; physical IDs never become logical keys.
 use super::*;
 use weft_core::{application_ir as app, application_model::RelationshipRead, ir::Span};
 
@@ -201,9 +200,6 @@ impl Traversals {
                     checks.push(json!({"relationship":p.logical,"sql":format!("WITH{} {} SELECT CAST({count} AS STRING) AS violations FROM (SELECT {columns} FROM {quoted} GROUP BY {columns} HAVING {count}>1) duplicates",if lower.compounds.is_empty(){""}else{" RECURSIVE"},lower.ctes.join(", ")),"failureCode":"WFT-BINDING"}));
                 }
             }
-            // Participation counts distinct associated Record instances, not edge occurrences.
-            // Keep the occurrence CTE intact for RELATED_KEYS and exact lookahead.
-            // Authored multiplicities remain in their forward orientation, even for inverse reads.
             for (alias, column, m) in [
                 (&source, "source_id", &r.target_multiplicity),
                 (&target, "target_id", &r.source_multiplicity),

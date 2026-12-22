@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact base-10^19 signed-limb quotient lowering for bounded Unity AVG.
-//! This module is pure arithmetic; it does not authorize or execute native SQL.
 
 const BASE: u128 = 10_000_000_000_000_000_000;
 const MAX_POPULATION: u64 = i64::MAX as u64;
@@ -13,8 +11,6 @@ use super::raw_read::{ident, name, Lower};
 use weft_core::raw_read::{AdmittedRead, Carrier};
 type JsonResult<T> = std::result::Result<T, &'static str>;
 
-/// Exact source-level reference for the emitted digit-state quotient. This is
-/// also used by controls; it never converts the full coefficient to a number.
 pub(crate) fn exact_average_text(
     coefficient: &str,
     population: u64,
@@ -93,8 +89,6 @@ fn increment_digits(digits: &str) -> Result<String, &'static str> {
     Ok(result)
 }
 
-/// Emit one native long-division pass. The result is a fixed struct with text
-/// quotient and DECIMAL(38,0) remainder; later CTEs consume these aliases.
 fn long_division_sql(stream: &str, population: &str) -> String {
     let z = format!("(10 * st.r + CAST(SUBSTRING({stream}, i, 1) AS DECIMAL(38,0)))");
     let digit = format!("CASE WHEN {z} >= 9 * {population} THEN 9 WHEN {z} >= 8 * {population} THEN 8 WHEN {z} >= 7 * {population} THEN 7 WHEN {z} >= 6 * {population} THEN 6 WHEN {z} >= 5 * {population} THEN 5 WHEN {z} >= 4 * {population} THEN 4 WHEN {z} >= 3 * {population} THEN 3 WHEN {z} >= 2 * {population} THEN 2 WHEN {z} >= {population} THEN 1 ELSE 0 END");
@@ -132,8 +126,6 @@ mod exact_avg_reference_tests {
     }
 }
 
-/// Lower the closed owner-generated AVG SELECT into a complete bounded native
-/// program. The query AST is inspected before any identifier enters SQL.
 pub(crate) fn lower_current_exact(a: &AdmittedRead, catalog: &str) -> JsonResult<JsonValue> {
     let r = a.request();
     if r.target != "unity-catalog-current" || r.binding.tables.len() != 1 || r.row_cap == 0 {
@@ -178,7 +170,6 @@ pub(crate) fn lower_current_exact(a: &AdmittedRead, catalog: &str) -> JsonResult
     }
     let mut measure_specs=Vec::new();
     if select.projection.is_empty() || select.projection.len() > 8 { return Err("AVG output bound required"); }
-    // Emit the public schema once, below, from the checked grouped plan.
     let mut outputs=Vec::new();
     let mut seen= BTreeSet::new();
     let mut projected_groups=Vec::new();
@@ -241,9 +232,6 @@ pub(crate) fn lower_current_exact(a: &AdmittedRead, catalog: &str) -> JsonResult
     let row_groups=groups_sql.iter().map(|g|format!("__weft_avg_input.{g} AS {g}")).collect::<Vec<_>>().join(", ");
     let row_group_prefix=if row_groups.is_empty(){String::new()}else{format!("{row_groups}, ")};
     sql.push_str(&format!("), __weft_avg_rows AS (SELECT {row_group_prefix}__ordinal, __value, __carrier, __precision, __source_scale, __result_scale FROM __weft_avg_input LATERAL VIEW inline(__weft_avg_measure_array) __weft_avg_measure_view AS __ordinal, __value, __carrier, __precision, __source_scale, __result_scale)"));
-    // The bounded registry makes measures rows, so the limb/count, quotient,
-    // rounding, carry, and formatting CTEs below are emitted once regardless
-    // of whether one or eight scales are selected.
     let digits="REGEXP_REPLACE(REGEXP_REPLACE(__value, '[-.]', ''), '^0+', '')";
     let decimal_text="(__value RLIKE '^-?[0-9]+[.][0-9]+$' AND LENGTH(SUBSTRING(__value, INSTR(__value, '.') + 1)) = __source_scale)";
     let integer_text="(__value RLIKE '^-?[0-9]+$')";

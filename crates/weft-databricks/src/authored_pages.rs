@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Separate candidate language registrations for original authored-Key pages.
-//! Historical engine profiles remain unchanged; native publication and complete
-//! key-integrity handling are still mandatory before any result is released.
 use weft_core::{backend::*,error::Result};
 pub const LOCAL_VERSION:&str="0.1.0-local-spark4-pages-candidate";
 pub const LOCAL42_VERSION:&str="0.2.0-local-spark4.2-pages-candidate";

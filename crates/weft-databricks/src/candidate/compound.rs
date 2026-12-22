@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Finite descriptor graph and recursive runtime-value token encoder.
 use super::*;
 use weft_core::application_model::{Descriptor,Shape};
 
@@ -76,7 +75,6 @@ pub(super) fn encode(lower:&mut Lower<'_>,graph:&[Descriptor],root:&Identity,tab
     let codec_ctes=vec![graph_cte,walk_cte,value_cte];
     let check=json!({"field":root,"sql":format!("WITH RECURSIVE {} SELECT CAST({count} AS STRING) AS violations FROM {table} r LEFT JOIN {encoded} ON {encoded}.owner_id=r.id WHERE {owner} AND CASE WHEN {encoded}.valid THEN FALSE ELSE TRUE END",codec_ctes.join(", ")),"failureCode":"WFT-OBLIGATION","limits":{"depthExclusive":128,"nodes":100000},"encoding":"ashlar-weft-json-value/0.1-candidate"});
     lower.ctes.extend(codec_ctes);
-    // Duplicate physical IDs cannot be merged by the per-owner codec aggregation.
     lower.compound_checks.push(json!({"field":root,"sql":format!("SELECT CAST({count} AS STRING) AS violations FROM (SELECT r.id FROM {table} r WHERE {owner} GROUP BY r.id HAVING {count}>1) duplicates"),"failureCode":"WFT-BINDING"}));
     Ok(Encoded{value:format!("CASE WHEN {encoded}.valid THEN {encoded}.value ELSE raise_error('WFT-OBLIGATION') END"),join:format!("LEFT JOIN {encoded} ON {encoded}.owner_id=r.id"),check})
 }

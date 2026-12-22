@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-bound exact finite summaries for Unity Catalog current reads.
-//! This additive request owner grants no host authority and performs no I/O.
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use super::unity_current_predicate;
@@ -123,8 +121,6 @@ fn compile(raw: &str) -> Result<Value> {
                 let (logical, carrier, _) = source.field(rf)?;
                 let _ = columns.get(identity.as_ref().ok_or("distinct target binding required")?).ok_or("distinct target binding absent")?;
                 let expr = format!("r.{}", ident(&logical)?);
-                // The closed Weft AST carries the direct Field. Its exact
-                // lowerer inserts UTF8_BINARY for STRING distinctness.
                 let _ = carrier;
                 format!("COUNT(DISTINCT {expr})")
             }

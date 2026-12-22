@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Compiler-only participation degree checks; no native engine qualification.
 #[path="../../../tests/ashlar-databricks/common.rs"]
 mod common;
 use serde_json::{json,Value};
@@ -22,7 +21,6 @@ fn compile(q:&Value)->Value {
 }
 #[test]
 fn max_one_counts_distinct_pairs_without_deduplicating_occurrence_output() {
-    // Independent fixture: two different occurrence IDs, one associated Record.
     let occurrences=[(101,1,7),(102,1,7)];
     assert_eq!(occurrences.len(),2);
     let second_neighbor=[(101,1,7),(102,1,8)];
