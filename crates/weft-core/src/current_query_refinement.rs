@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded relational comparison over an actual CQP and declared captured cells.
-//! This low-level backend building block returns no permit or protocol receipt.
-//! The selected backend must invoke its actual lowerer before using these inputs;
-//! native authentication, complete factual custody and guarded release are external.
+//! Bounded relational comparison over an actual CQP and declared captured cells; a low-level backend input that grants no permit or receipt.
 use crate::{
     application_ir as app,
     application_lineage::OrderDirection,
@@ -29,8 +26,6 @@ fn fail() -> Diagnostic {
         "Conditional current-query refinement refused",
     )
 }
-/// Actual validated backend selection, retained per occurrence, never per Field.
-/// These public Rust values are adapter data, not a source/completeness credential.
 #[derive(Clone)]
 pub struct Selection {
     pub path: String,
@@ -49,9 +44,6 @@ pub enum Encoding {
     Rows,
     Contributors,
 }
-/// Metadata from the actual selected lowerer's privately constructed output.
-/// This is a low-level conformance input; only backend check_* entrypoints own
-/// CONTRACT-010 report emission after actual lowering and exact artifact capture.
 pub struct Lowered<'a> {
     pub binding_sha256: &'a str,
     pub artifact_sha256: &'a str,
@@ -305,8 +297,6 @@ impl Eval<'_> {
         {
             return Err(fail());
         }
-        // Standard semantic result-payload bound, not allocator/work tracing.
-        // Count text/key occurrences before copying any large borrowed values.
         let mut payload_left = BYTES;
         let mut expected = Vec::new();
         for group in groups {
@@ -383,8 +373,6 @@ impl Eval<'_> {
         Ok(expected)
     }
 }
-/// Compare only conditional relational meaning. Never establishes native input
-/// provenance/completeness or emits an importable CONTRACT-010 success report.
 pub fn compare<'a>(
     context: &'a CurrentQueryOperands<'a>,
     lowered: Lowered<'a>,
@@ -392,7 +380,6 @@ pub fn compare<'a>(
 ) -> Result<()> {
     compare_inner(context, lowered, raw,false).map_err(|_| fail())
 }
-/// Explicit new capability: validate bounds over every captured and public cell.
 #[cfg(feature="bounded-current-string-candidate")]
 pub fn compare_bounded<'a>(context:&'a CurrentQueryOperands<'a>,lowered:Lowered<'a>,raw:&str)->Result<()> {
     compare_inner(context,lowered,raw,true).map_err(|_|fail())
@@ -555,7 +542,6 @@ fn compare_inner<'a>(
     if selected.len() != expected.len() {
         return Err(fail());
     }
-    // Resolve every operand even when its population or final result is empty.
     for op in context.operations() {
         let mut types = Vec::new();
         let mut scopes = Vec::new();

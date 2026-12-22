@@ -117,7 +117,6 @@ fn predicate(scope: &mut Scope, p: &ast::Predicate, on: bool) -> Result<ir::Pred
             }
             let right = scope.value(&old_value(value), &left.logical_type)?;
             scope.caps.insert(operator.capability().into());
-            // Explicit new-operator ON admission; the original predicate policy is unchanged.
             if on { scope.caps.insert("compare.scalarJoin".into()); }
             Ok(ir::Predicate::ScalarCompare { left, right, operator: *operator })
         }
@@ -225,8 +224,6 @@ pub(crate) struct ResolvedParts<E, S> {
     pub limit: Option<u16>,
     pub extension: S,
 }
-/// Only the relational extension and new projections vary. Existing scalar,
-/// parameter, label, grouping, ordering, DISTINCT and HAVING rules stay here.
 pub(crate) trait QueryExtension {
     type Projection;
     type Expression;
@@ -967,7 +964,6 @@ mod tests {
         assert!(run("join-count","SELECT c.id FROM Customer c JOIN Orders o ON o.customer_id=1",json!({})).is_err());
         assert_eq!(run("join-count","SELECT c.id FROM Customer c WHERE c.id<c.name",json!({})).unwrap_err().code,"WFT-TYPE");
         assert_eq!(run("join-count","SELECT c.id FROM Customer c WHERE c.id<:n AND c.name<>:n",json!({"n":{"family":"integer","value":"2"}})).unwrap_err().code,"WFT-PARAMETER");
-        // One parameter must satisfy every original occurrence's bounded source domain.
         assert!(run("join-count","SELECT c.id FROM Customer c WHERE c.id<:n AND c.id+1>=:n",json!({"n":{"family":"integer","value":"2"}})).is_ok());
     }
 
@@ -982,7 +978,6 @@ mod tests {
 
     #[test]
     fn distinct03_closed_member_is_true_only_and_absent_on_old_plans() {
-        // This separately selected required String declaration preserves every other fixture member.
         let mut request=request("join-count");
         let mut document:serde_json::Value=serde_json::from_str(request["modules"][0]["documentJson"].as_str().unwrap()).unwrap();
         let elements=document["modules"][0]["elements"].as_array_mut().unwrap();

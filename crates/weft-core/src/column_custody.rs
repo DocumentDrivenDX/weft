@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original ColumnSet/binding custody shared by explicit target profiles.
-//! Core admits the UMF model first. These facts grant no native permission or
-//! cross-profile qualification; each caller owns physical type and runtime gates.
+//! Original ColumnSet/binding custody shared by explicit target profiles; grants no native permission or cross-profile qualification.
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use crate::{raw_read,search};
@@ -119,9 +117,6 @@ pub fn generation(doc:&Value,custody:&NativeColumns,field:&Value)->Result<Value>
  Ok(value.clone())
 }
 
-/// Validate the original Vector declaration without granting search or native
-/// execution authority. The caller still owns source admission and physical
-/// storage/decoder qualification. The original document is only borrowed.
 pub fn vector_declaration<'a>(doc:&'a Value,record:&Value,field:&Value)->Result<&'a Value>{
  fn locate<'a>(doc:&'a Value,r:&Value)->Result<&'a Value>{
   if !exact_keys(r,&["module","element"],&[]){return Err("exact original Field/Record reference required")}

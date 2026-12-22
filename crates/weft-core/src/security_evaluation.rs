@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded logical evaluation of explicit simulated facts. No native admission or credentials.
+//! Bounded logical evaluation of explicit simulated facts; no native admission or credentials.
 use crate::{error::{Diagnostic,Result},json::checked_json,model::Catalog,security_ir::{SecurityLogicalPlan,Expression,Term,Binding,QueryOperator},security_composition::{Truth,Composition,Decision,not,and,or,compose_with_budget},security_ontology::{SecurityOntologyClosure,SecurityRef,locate},security_literals::ScalarLiteral,security_budget::PayloadBudget};
 use serde::Deserialize;
 use serde_json::Value;
@@ -24,7 +24,6 @@ struct Request{action:String,resources:Vec<Fact>,output:Vec<SecurityRef>,targets
 #[derive(Deserialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 struct QueryUse{field:SecurityRef,operator:QueryOperator,original_action:Option<String>}
-// Typed skeletons must never reinterpret ordinary opaque literal object keys.
 fn take_array(v:&mut Value,key:&str)->Result<Vec<Value>> {
  let member=v.as_object_mut().and_then(|o|o.get_mut(key)).ok_or_else(fail)?;
  if !member.is_array(){return Err(fail());}
@@ -94,8 +93,6 @@ fn fact(input:Fact,closure:&SecurityOntologyClosure,catalog:&Catalog,budget:&mut
 }
 #[derive(PartialEq,Eq)]
 enum KnownProjection<'a>{Present(&'a Option<ScalarLiteral>),Absent}
-// Agreement of known projections; absent is known, omitted fields are unknown.
-// Borrow normalized values/identities rather than retaining additional copies.
 fn check_projection_consistency<'a>(rows:impl IntoIterator<Item=&'a NormalFact>,budget:&mut Budget)->Result<()>{
  let mut known:BTreeMap<&Identity,BTreeMap<&SecurityRef,KnownProjection<'a>>>=BTreeMap::new();
  for row in rows{
@@ -154,7 +151,6 @@ impl Evaluator<'_>{
    Expression::Literal(v)=>if *v{Truth::True}else{Truth::False},Expression::Equal(a,b)=>match (self.term(a,resource,variables)?,self.term(b,resource,variables)?){(Some(a),Some(b))=>if a==b{Truth::True}else{Truth::False},_=>Truth::Unknown},
    Expression::Not(arg)=>not(self.expression(arg,resource,variables)?),Expression::And(args)|Expression::Or(args)=>{let values=args.iter().map(|a|self.expression(a,resource,variables)).collect::<Result<Vec<_>>>()?;if matches!(expr,Expression::And(_)){and(&values)?}else{or(&values)?}},
    Expression::Exists{slot,association,condition}=>{let association=association.record().ok_or_else(fail)?;
-    // Relations remain immutable and shared, including nested same-type quantifiers.
     let count=self.facts.get(association).map(Vec::len).unwrap_or(0);self.budget.charge(count)?;
     let rows=self.facts.get(association).cloned().unwrap_or_default();
     let mut found=false;let mut unknown=false;for row in &rows{self.budget.step()?;let mut nested=variables.clone();nested.insert(*slot,row);match self.expression(condition,resource,&nested)?{Truth::True=>found=true,Truth::Unknown=>unknown=true,_=>{}}}
@@ -163,10 +159,6 @@ impl Evaluator<'_>{
   })
  }
 }
-/// Conditional logical simulation. A `trusted` flag and matching pins are only
-/// caller assertions here; this API never admits native authority or releases data.
-/// Output contains dispositions only. Query execution, writes, host cuts and binding parity
-/// require later stages; unsupported request members refuse rather than disappearing.
 pub fn simulate_json(plan:&SecurityLogicalPlan,catalog:&Catalog,cut_json:&str,request_json:&str)->Result<Vec<Composition>>{
  plan.require_catalog(catalog)?;if cut_json.len()+request_json.len()>4_000_000{return Err(fail());}
  let cut=read_cut(checked_json(cut_json).map_err(|_|fail())?)?;
@@ -330,7 +322,6 @@ mod tests{
 #[derive(Deserialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 struct ScopedRows{version:String,rows:Vec<BTreeMap<String,Fact>>}
-// Serde structs also accept positional sequences; the selected wire grammar does not.
 fn strict_field_value(v:&Value)->bool{v.is_object()&&SecurityRef::read(&v["field"]).is_ok()}
 fn strict_fact(v:&Value)->bool{
  v.is_object()&&SecurityRef::read(&v["type"]).is_ok()&&v["key"].is_array()
@@ -343,8 +334,6 @@ fn strict_cut(v:&Value)->bool{
  &&v["coverage"].as_array().is_some_and(|a|a.iter().all(|c|c.is_object()&&SecurityRef::read(&c["type"]).is_ok()&&c["fields"].as_array().is_some_and(|a|a.iter().all(|r|SecurityRef::read(r).is_ok()))))
 }
 fn strict_scoped_rows(v:&Value)->bool{v.is_object()&&v["rows"].as_array().is_some_and(|a|a.iter().all(|r|r.as_object().is_some_and(|r|r.values().all(strict_fact))))}
-/// Evaluate actual owner rule scopes from one caller-declared simulated cut.
-/// No issuer authentication, native query execution, or release authority.
 pub(crate) fn check_owner_rows(ctx:&crate::security_backend::SecurityBackendContext<'_>,contract:&crate::security_lowering::SecurityResultContract,contract_json:&str,hash:&str,batch_json:&str,cut_json:&str,rows_json:&str)->Result<()> {
  ctx.check_result_cells(contract,contract_json,hash,batch_json)?;
  let plan=ctx.logical_plan();let catalog=ctx.catalog();plan.require_catalog(catalog)?;
@@ -370,10 +359,8 @@ pub(crate) fn check_owner_rows(ctx:&crate::security_backend::SecurityBackendCont
    if &input.type_ref!=actual.inventory().target(){return Err(fail());}row.insert(scan,fact(input,&closure,catalog,&mut budget)?);
   }rows.push(row);
  }
- // Repeated identities in bags/self-joins may carry consistent partial projections.
  check_projection_consistency(std::iter::once(&subject).chain(facts.values().flatten().map(Arc::as_ref)).chain(rows.iter().flat_map(|r|r.values())),&mut budget)?;
  let mut evaluator=Evaluator{catalog,closure,subject,facts,coverage,context,budget};
- // Eagerly preflight every actual rule, including empty result batches.
  for scan in ctx.requirements().scans(){
   evaluator.complete(scan.inventory().target())?;let resources:Vec<_>=rows.iter().map(|row|row.get(scan.inventory().scan()).ok_or_else(fail)).collect::<Result<_>>()?;
   for action in scan.actions(){for rule in action.rules(){evaluator.preflight(&rule.condition,scan.inventory().target(),&resources,&BTreeMap::new())?;}}

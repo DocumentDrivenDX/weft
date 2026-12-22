@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Relational stages execute in field order: scans/joins, filters, aggregate,
-//! projection, ordering and limit. Arrays are bags except explicit order stages.
+//! Relational stages execute in field order; arrays are bags except explicit order stages.
 use crate::{
     application_model::{Descriptor, RelationshipRead},
     ir::{Identity, LogicalType, ModelPin, Span},
@@ -170,8 +169,6 @@ impl ReadSortSlot {
         Self{identity:slot.identity().clone(),logical_type:slot.logical_type().clone(),descending:slot.descending(),nulls_first:slot.nulls_first(),nullable:slot.nullable(),missing:slot.missing()}
     }
 }
-/// Prepared by Core from original source SQL and canonical relationship identity.
-/// Private members prevent a host from fabricating an admitted source selection.
 #[derive(Debug,Clone,Serialize)]
 #[serde(rename_all="camelCase")]
 pub struct Navigation {

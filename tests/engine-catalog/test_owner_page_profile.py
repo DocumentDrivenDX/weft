@@ -4,10 +4,14 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / 'tests/engine-catalog'
+sys.path.insert(0, str(DIRECTORY))
+from source_normal_form import NORMALIZATION, normalized_sha256
 
 class OwnerPageProfile(unittest.TestCase):
     @classmethod
@@ -20,9 +24,23 @@ class OwnerPageProfile(unittest.TestCase):
         exec(compile(helpers, 'wheel-smoke-helpers', 'exec'), cls.namespace)
 
     def test_owner_source_and_registry_match_provenance(self):
-        for source, digest in [('ownerSourcePath', 'ownerSourceSHA256'), ('registrySource', 'registrySHA256')]:
-            self.assertEqual(hashlib.sha256((ROOT / self.provenance[source]).read_bytes()).hexdigest(), self.provenance[digest])
+        self.assertEqual(self.provenance['sourceNormalization'], NORMALIZATION)
+        for source, digest in [('ownerSourcePath', 'ownerSourceNormalizedSHA256'), ('registrySource', 'registryNormalizedSHA256')]:
+            self.assertEqual(normalized_sha256(ROOT / self.provenance[source]), self.provenance[digest])
         self.assertFalse(self.provenance['nativeAuthority'])
+
+    def test_normalization_ignores_comments_and_whitespace_only(self):
+        base = 'fn f<\'a>(x: &\'a str) -> char { let s = r#"// not a comment"#; \'/\' }\n'
+        noisy = '// lead\n/* a /* nested */ b */\nfn  f<\'a>(x:&\'a str)->char{\n  let s = r#"// not a comment"#; /// doc\n  \'/\'\n}\n'
+        changed = base.replace('not a comment', 'a comment')
+        digests = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for index, text in enumerate([base, noisy, changed]):
+                path = Path(tmp) / f'{index}.rs'
+                path.write_text(text)
+                digests.append(normalized_sha256(path))
+        self.assertEqual(digests[0], digests[1])
+        self.assertNotEqual(digests[0], digests[2])
 
     def test_complete_positive_requests_equal_owner_construction(self):
         for item in self.provenance['cases']:
