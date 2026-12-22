@@ -386,9 +386,6 @@ fn resolve_inner(
         .collect::<Result<Vec<_>>>()?;
     if q.order_nulls.len()!=order.len(){return Err(fail("WFT-PROFILE","Complete original NULL placement inventory required"));}
     for ((column,field),nulls) in q.order.iter().zip(&order).zip(&q.order_nulls) {
-        // The historical application grammar has only INNER joins. Required,
-        // nonnullable original scalar Fields cannot acquire a NULL here; only
-        // that proven redundant placement may normalize to legacy ASC SQL.
         if nulls.is_some(){
             let (record,_)=s.record_for_column(column)?;
             let (member,graph)=catalog.member_descriptor(record,&column.field)?;
@@ -543,11 +540,6 @@ fn resolve_inner(
     })
 }
 
-/// Resolved page with compiler-owned hidden authored key outputs.
-/// The caller must remove exactly these trailing outputs after keyset lookahead.
-/// Generated AST spans are diagnostic anchors, not authored SQL provenance.
-/// This source increment is not a public page compiler: page emission must label
-/// continuation bindings explicitly before exposing a backend artifact.
 pub struct PagePlan {
     pub plan: ir::Plan,
     pub visible_outputs: usize,
