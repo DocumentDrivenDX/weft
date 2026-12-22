@@ -56,7 +56,7 @@ export function publicDeclarations(source:string):string[] {
   for(let n=0;n<tokens.length;n++) {
     if(tokens[n]!=='pub')continue;
     let k=n+1;
-    if(tokens[k]==='(') { // pub(crate), pub(super), pub(in ...) are not exported.
+    if(tokens[k]==='(') {
       let depth=1;k++;while(k<tokens.length&&depth){if(tokens[k]==='(')depth++;if(tokens[k]===')')depth--;k++;}
       if(depth)throw Error('Malformed visibility');n=k-1;continue;
     }
