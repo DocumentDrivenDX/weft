@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Preserve independent corpus queries/results while changing only physical homes."""
 import json,base64,hashlib,copy
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]

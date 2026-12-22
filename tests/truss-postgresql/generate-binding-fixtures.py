@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Authored candidate admission inputs, not accepted deployment evidence."""
 import json,base64,hashlib
 from pathlib import Path
 OUT=Path(__file__).parent/'fixtures';OUT.mkdir(exist_ok=True)

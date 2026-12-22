@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: MIT OR Apache-2.0
--- Physical extraction primitive probe; not an adopted codec/profile qualification.
 PREPARE leaf_storage(text) AS
 SELECT label,
 CASE WHEN pg_catalog.jsonb_typeof(owner.props)='object' THEN owner.props ? $1::pg_catalog.text ELSE NULL END AS present,

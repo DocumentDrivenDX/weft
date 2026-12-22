@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Author recursive signed64/decimal(28,2) fixtures from original sequence definitions.
-Original model/codec bytes are reauthored and pinned before compiler admission.
-"""
 import base64,copy,hashlib,json
 from pathlib import Path
 F=Path(__file__).resolve().parent/'fixtures'

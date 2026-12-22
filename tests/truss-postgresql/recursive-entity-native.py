@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Complete original scalar/recursive entities with independent native expectations.
-@covers US-003-AC1: declared member order and exact recursive/scalar values.
-@covers US-003-AC2: original property homes and discriminated owner scans.
-@covers US-003-AC3: owner-wide prerequisite refusal independent of page bound.
-"""
+# @covers US-003-AC1
+# @covers US-003-AC2
+# @covers US-003-AC3
 import tempfile
 import csv,hashlib,io,json,os,subprocess
 from pathlib import Path

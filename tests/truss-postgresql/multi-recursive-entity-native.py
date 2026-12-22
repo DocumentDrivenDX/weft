@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Independent native complete entity proof for multiple recursive roots.
-@covers US-003-AC1: declared order and exact Boolean/structured/scalar values.
-@covers US-003-AC3: each root's corruption blocks even a one-row page.
-"""
+# @covers US-003-AC1
+# @covers US-003-AC3
 import tempfile
 import copy,csv,hashlib,io,json,subprocess
 import os
