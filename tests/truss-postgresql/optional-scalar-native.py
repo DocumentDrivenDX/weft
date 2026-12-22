@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Original optional scalar and complete entity native evidence.
-@covers US-003-AC1: independent exact scalar/presence outputs for this subset.
-@covers US-003-AC2: original member order and logical/native identifiers.
-@covers US-003-AC3: null and corrupt stored meanings report violations.
-"""
+# @covers US-003-AC1
+# @covers US-003-AC2
+# @covers US-003-AC3
 import tempfile
 import csv,hashlib,io,json,subprocess
 import os

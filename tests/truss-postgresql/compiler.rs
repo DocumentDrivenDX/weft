@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // @covers US-003-AC1 @covers US-003-AC2 @covers US-003-AC3 @covers US-003-AC4
-// These are candidate component cases; native execution/production scope is separate.
 use serde_json::{json, Value};
 use weft_core::{backend::Registry, compile::Compiler};
 use weft_postgresql::candidate::Candidate;
@@ -574,7 +573,6 @@ fn selected_page_and_relationship_keys_cannot_replace_registered_meaning() {
                 let mut binding: Value =
                     serde_json::from_str(request["target"]["bindingJson"].as_str().unwrap())
                         .unwrap();
-                // Change endpoints independently so the page key cannot mask a target-key gap.
                 {
                     let key = &mut binding["keys"][key_index];
                     if member.ends_with("Profile") {

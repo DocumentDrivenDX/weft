@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Reuse authored application models; candidate mappings do not qualify codecs."""
 import copy
 import hashlib
 import importlib.util
@@ -118,7 +117,6 @@ for case in source:
         request['target'] = dict(backendId='truss.postgresql', backendVersion='0.1.0-candidate', targetProfile='pg17.9-candidate', bindingJson=raw, bindingSha256=hashlib.sha256(raw.encode()).hexdigest())
         request['options'] = {'allowCandidate': True}
         cases.append(dict(id=case['id']+'-'+home, home=home, request=request, mapping=mapping))
-# A scalar root can use the full native tree profile without losing typed SQL.
 import base64
 for base in ['global-sum','whole-entity']:
     case=copy.deepcopy(next(c for c in cases if c['id']==base+'-row'))

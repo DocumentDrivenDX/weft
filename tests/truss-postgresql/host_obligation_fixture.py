@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Test-only host executor for the pinned original entity obligation subset.
-Callbacks belong to the host: they provide transaction-affine reads and SQL.
-This fixture proves orchestration, not callback trust or production enforcement.
-"""
 import re
 
 class Refused(Exception):
@@ -58,7 +54,6 @@ def execute(artifact, snapshot, query):
         initial=snapshot();validate(initial)
         for guard in guards:
             require(query(guard['sql'],artifact['parameters'])==[('0',)])
-        # Buffer all rows; callbacks may not publish provisional results.
         rows=query(artifact['sql'],artifact['parameters'])
         current=snapshot();validate(current)
         require(current['authority']==initial['authority'])
