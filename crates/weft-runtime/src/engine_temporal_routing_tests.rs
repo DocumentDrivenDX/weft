@@ -103,8 +103,6 @@ fn temporal_route_temporal_read_and_page_keep_exact_cap_and_never_fall_back() {
         assert_eq!(over["diagnostics"][0]["code"], "WFT-LIMIT");
         assert_eq!(over["diagnostics"][0]["phase"], "input");
         assert!(over.get("artifact").is_none());
-        // Valid JSON that exceeds the temporal node budget still selects the
-        // temporal refusal path, even with both selectors after the dense leaf.
         let dense = format!(
             "{{\"extra\":[{}],\"compiler\":\"truss-runtime-temporal\",\"version\":\"{}\"}}",
             vec!["0"; 100_000].join(","),

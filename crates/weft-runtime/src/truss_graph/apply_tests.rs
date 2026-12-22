@@ -159,7 +159,6 @@ fn translation_matches_the_python_reference() {
 
 #[test]
 fn an_unpatched_plan_lists_the_vector_counts() {
-    // The plan counts only matter through the outcome; check them with a hand-built result.
     let vector = vectors()
         .into_iter()
         .find(|v| v["name"] == "put_edge_new_and_object_in_same_group")
@@ -190,7 +189,6 @@ fn an_unpatched_plan_lists_the_vector_counts() {
     assert_eq!(results[0]["index"], "0");
     assert_eq!(results[0]["identity"]["id"], "20");
     assert_eq!(results[0]["record_identity"], Value::Null);
-    // put_edge: results are [object, edge]; the edge is primary and its version counts both.
     assert_eq!(results[1]["identity"]["id"], "22");
     assert_eq!(results[1]["record_identity"]["id"], "21");
     assert_eq!(results[1]["version"], "1");
@@ -254,7 +252,6 @@ fn context_errors_and_native_unavailable_reasons() {
         )));
         let outcome = go(&SPEC, input(&put_zed()), &mut db).outcome;
         if reason == "request_not_observed" {
-            // Without a request id the receipt reasons are malformed.
             assert_eq!(outcome["class"], "execution_obligation");
         } else {
             assert_eq!(outcome, refused(code, reason), "{reason}");
@@ -282,7 +279,6 @@ fn failed_operations_map_to_kinds_and_graph_indexes() {
         ("invalid_input", "22023", "invalid"),
     ] {
         let mut db = Db::new(&vector["fixture"]);
-        // Engine operation 2 is the create_edge of graph operation 1.
         db.apply = Ok(Some(b64(
             &json!({"outcome": "failed", "code": code, "nativeState": state, "operationIndex": "2"}),
         )));
@@ -301,7 +297,6 @@ fn failed_operations_map_to_kinds_and_graph_indexes() {
         go(&SPEC, input(&vector["operations"]), &mut db).outcome,
         refused("authorization_denied", "")
     );
-    // Invalid input without an index carries the whole native result text.
     let native = json!({"outcome": "failed", "code": "invalid_input", "nativeState": "22023"});
     let mut db = Db::new(&vector["fixture"]);
     db.apply = Ok(Some(b64(&native)));
@@ -327,16 +322,13 @@ fn pre_native_checks_come_after_translation_and_before_the_effect() {
         go(&SPEC, request, &mut db).outcome,
         refused("invalid", r#"{"code":"duplicate_documents"}"#)
     );
-    // A top-level localTimestamp is not a container value.
     let local = json!([{"operation": "put_object", "type": {"document_id": "adoc", "module_id": "m", "record_id": "Person"},
         "key": [{"kind": "string", "text": "zed"}], "values": [["age", {"kind": "localTimestamp", "text": "2026-12-08T10:11:12.123456"}]],
         "expected": {"state": "any"}}]);
     let mut db = Db::new(&fixture);
     let outcome = go(&SPEC, input(&local), &mut db).outcome;
-    // The reference's own value check refuses an undeclared kind before the engine does.
     assert_eq!(outcome["outcome"], "refused", "{outcome}");
     assert!(apply_statement(&db).is_none());
-    // Oversized documents are unavailable resource.
     let mut request = input(&put_zed());
     request["documents"] = json!([{"document_id": "a", "source_text": "x".repeat(4_200_000)}]);
     let mut db = Db::new(&fixture);
@@ -403,7 +395,6 @@ fn replay_of_a_found_original_recovers_the_group() {
     db.original = vec![original_found(&digest, "truss-group-input/0.1.0")];
     db.recover = replayed(&gr::token("5", "8123", "7"));
     let run = go(&SPEC, with_request("r-1"), &mut db);
-    // The catalog is never read on the replay path; R5 then the recover effect.
     assert_eq!(run.rounds[0], ["person_graph_original_request"]);
     assert_eq!(run.rounds[1], ["person_recover_group_request"]);
     assert_eq!(run.rounds.len(), 2);
@@ -453,7 +444,6 @@ fn replay_mismatches_and_frame_failures() {
 fn truss_request_conflict_reread_preserves_native_error() {
     let digest = digest_of(&put_zed());
     let conflict = json!({"outcome": "failed", "code": "request_conflict", "nativeState": "P1001"});
-    // None found on the retry: the conflict stands.
     let mut db = Db::new(&base_fixture());
     db.apply = Ok(Some(b64(&conflict)));
     let run = go(&SPEC, with_request("r-1"), &mut db);
@@ -468,7 +458,6 @@ fn truss_request_conflict_reread_preserves_native_error() {
             .count(),
         2
     );
-    // Found on the retry: recover.
     let mut db = Db::new(&base_fixture());
     db.apply = Ok(Some(b64(&conflict)));
     db.original = vec![Ok(None), original_found(&digest, "truss-group-input/0.1.0")];
@@ -477,7 +466,6 @@ fn truss_request_conflict_reread_preserves_native_error() {
         run.rounds[run.rounds.len() - 1],
         ["person_recover_group_request"]
     );
-    // Expired on the retry follows the reference: request_expired.
     let mut db = Db::new(&base_fixture());
     db.apply = Ok(Some(b64(&conflict)));
     db.original = vec![Ok(None), Ok(Some(b64(&json!({"outcome": "expired"}))))];
@@ -485,7 +473,6 @@ fn truss_request_conflict_reread_preserves_native_error() {
         go(&SPEC, with_request("r-1"), &mut db).outcome,
         refused("request_expired", "")
     );
-    // A native error on the retry is returned so the caller can decide whether to retry.
     let mut db = Db::new(&base_fixture());
     db.apply = Ok(Some(b64(&conflict)));
     db.original = vec![Ok(None), Err("XX001")];

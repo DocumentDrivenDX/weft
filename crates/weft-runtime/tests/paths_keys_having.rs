@@ -120,8 +120,6 @@ fn retired_core_source_is_refused_without_rewriting_frozen_response() {
     let result = compile(&request);
     assert_eq!(result["status"], "blocked");
     assert_eq!(result["status"], "blocked");
-    // The historical response remains a frozen receipt; it is not regenerated
-    // or treated as current-runtime evidence.
     assert!(include_str!("../../../tests/fixtures/original-supply-chain-having/old-response.json")
         .contains("0.8.0"));
 }
@@ -169,7 +167,6 @@ fn complete_group_bag_guard_expression_and_bound_slot_are_retained() {
         threshold["origin"]["sourceSpan"],
         json!({"start":89,"end":90})
     );
-    // Independent exact finite-bag oracle: duplicates count; empty input forms no group.
     use std::collections::BTreeMap;
     let mut counts = BTreeMap::new();
     for key in ["replay", "replay", "singleton"] {

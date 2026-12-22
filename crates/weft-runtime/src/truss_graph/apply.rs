@@ -151,7 +151,6 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
     {
         let applied = cx.effect_round("apply").unwrap_or(round);
         let read = reads::original_request(request_id, Some(applied), cx.release);
-        // Found or expired originals continue; none/refusal leaves the conflict, errors propagate.
         if let Some(prior) = original_lenient(cx, read)? {
             return replay(cx, prior, &digest, &operations, request_id);
         }
@@ -194,8 +193,6 @@ fn group_result(entry: Entry, request_present: bool) -> Flow<GroupResult> {
         Entry::Cell(None) => Err(obligation("Group result required")),
     }
 }
-
-// -- pre-native checks (`apply_group`) --------------------------------------------
 
 /// A container value: depth at most 32, at most 4,096 nodes, collections of at
 /// most 1,024 items, leaves null, text or boolean cells.
@@ -345,8 +342,6 @@ fn invalid_input(diagnostic: &str) -> Stop {
     refusal("invalid", None, diagnostic)
 }
 
-// -- replay ----------------------------------------------------------------------
-
 fn frame_invalid() -> Stop {
     invalid_input(r#"{"code":"frame_integrity"}"#)
 }
@@ -391,7 +386,6 @@ fn replay(
     if !origin_matches {
         return Err(refusal("request_conflict", None, ""));
     }
-    // `recover_group_request` frame checks.
     let in_bounds = (1..=1_048_576).contains(&input_bytes.len())
         && (1..=65_536).contains(&request_bytes.len())
         && (1..=4_194_304).contains(&documents_bytes.len());
@@ -450,8 +444,6 @@ fn replay(
     outcome(&result, &plan)
 }
 
-// -- outcome (`_outcome`) ---------------------------------------------------------
-
 fn graph_index(plan: &[PlanEntry], group_index: usize) -> Option<usize> {
     let mut position = 0;
     for entry in plan {
@@ -492,7 +484,6 @@ fn success(success: &Success, plan: &[PlanEntry]) -> Flow<Value> {
             }
         }
         let (primary, record) = if entry.count == 2 {
-            // put_edge writes [object, edge]; delete_edge writes [edge, object].
             let (edge, record) = if entry.kind == Kind::PutEdge {
                 (&slice[1], &slice[0])
             } else {

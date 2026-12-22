@@ -265,13 +265,11 @@ mod tests {
             (cursor.relationship_id.as_str(), cursor.key.as_str()),
             ("Knows", "e2")
         );
-        // The incident statement: node id, type id, direction, no relationship, no cursor, bounds.
         let incident = statements
             .iter()
             .find(|s| s["sql"].as_str().unwrap().contains("incident"))
             .unwrap();
         assert_eq!(params(incident)[..5], ["13", "4", "both", "2", "8388608"]);
-        // Feeding the token back sends it as the cursor.
         let (run2, statements) = go(
             json!({"node": node(), "limit": "2", "continuation": token}),
             db(page(false, &["e3"])),

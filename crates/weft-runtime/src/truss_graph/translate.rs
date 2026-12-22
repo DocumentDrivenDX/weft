@@ -438,7 +438,6 @@ pub fn translate(cx: &mut Cx<'_>, catalog: &Catalog, operations: &[Operation]) -
             version = state.map(|s| s.version);
             association_info = Some(found);
         }
-        // Expectations.
         match &operation.expected {
             super::values::Expected::Absent if version.is_some() => {
                 return Err(refusal("key_conflict", Some(index), ""));
@@ -507,7 +506,6 @@ pub fn translate(cx: &mut Cx<'_>, catalog: &Catalog, operations: &[Operation]) -
             t.edges.insert(edge_slot_key, None);
             continue;
         }
-        // Puts: values with key injection.
         let mut values: Vec<(String, Value)> = operation.values.clone();
         if operation.kind == Kind::PutObject {
             let mut injected = Vec::new();
@@ -610,7 +608,6 @@ pub fn translate(cx: &mut Cx<'_>, catalog: &Catalog, operations: &[Operation]) -
             t.plan.push(entry(1));
             continue;
         }
-        // put_edge: resolve both endpoints, earlier operations of the group included.
         let found = association_info.expect("edge operation");
         let mut endpoint_types = Vec::new();
         let mut endpoints = Vec::new();

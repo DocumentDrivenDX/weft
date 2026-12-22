@@ -311,7 +311,6 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
         Entry::Cell(Some(cell)) => native::decode_feed_page(&cell).map_err(malformed)?,
         Entry::Cell(None) => return Err(obligation("Feed page required")),
     };
-    // Pass one (no reads): node changes and the touched association edges of each transaction.
     let mut planned: Vec<(Vec<Value>, Vec<Touch>)> = Vec::new();
     for transaction in &transactions {
         let (mut changes, mut touched) = (Vec::new(), Vec::new());
@@ -374,7 +373,6 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
         }
         planned.push((changes, touched));
     }
-    // Offer the history reads of every touched edge, level by level as the cache allows.
     for (_, touched) in &planned {
         for slot in touched {
             probe_edge_history(
@@ -665,10 +663,8 @@ mod tests {
             (touched[0].edge.as_deref(), touched[0].object.as_deref()),
             (Some("1"), Some("2"))
         );
-        // The same key again with a new edge id (delete and recreate) is a new entry.
         record_touch(&mut touched, &et, Some("k".into()), &association, true, "3");
         assert_eq!(touched.len(), 2);
-        // A different key is independent; the nearest matching entry decides.
         record_touch(&mut touched, &et, Some("z".into()), &association, true, "9");
         record_touch(
             &mut touched,

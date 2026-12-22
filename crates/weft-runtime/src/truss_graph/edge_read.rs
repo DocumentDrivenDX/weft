@@ -159,7 +159,6 @@ mod tests {
         let node = |name: &str| json!({"type": {"document_id": "adoc", "module_id": "m", "record_id": "Person"}, "key": [{"kind": "string", "text": name}]});
         assert_eq!(v["source"], node("alice"));
         assert_eq!(v["target"], node("bob"));
-        // Names come from the catalog, sorted; the edge version counts the object too (1 + 2 - 1).
         assert_eq!(
             v["values"],
             json!([["key", {"kind": "string", "text": "e1"}], ["weight", {"kind": "decimal", "text": "2.5"}]])
@@ -314,12 +313,9 @@ mod tests {
             );
             assert_eq!(run.rounds.len(), rounds);
         };
-        // No association: a relationship without one, or an unknown one, stops after the catalog.
         refused("Plain", e1(), "unknown association relationship", 1);
         refused("Nope", e1(), "unknown association relationship", 1);
-        // The association check precedes the key check.
         refused("Nope", json!([]), "unknown association relationship", 1);
-        // Key shape: exactly one string cell.
         refused("Knows", json!([]), "edge key is one string", 2);
         refused(
             "Knows",
@@ -340,7 +336,6 @@ mod tests {
         let run = run(&SPEC, input("Knows", e1()), |_| Err("42P01"));
         assert_eq!(run.outcome["class"], "native");
         assert_eq!(run.outcome["sqlstate"], "42P01");
-        // A row whose endpoint type is not a record type of the catalog.
         let mut row = edge_row_json("e1");
         row["source"]["typeId"] = json!("999");
         let run = go(
@@ -352,7 +347,6 @@ mod tests {
             },
         );
         assert_eq!(run.outcome["class"], "execution_obligation");
-        // A row for an edge type with no pin.
         let mut row = edge_row_json("e1");
         row["relationshipId"] = json!("Other");
         let run = go(
@@ -363,9 +357,7 @@ mod tests {
                 ..Db::good()
             },
         );
-        // Same pin answer for every relationship reference in this scripted database, so it projects.
         assert_eq!(run.outcome["outcome"], "ok");
-        // An unreadable stored cell.
         let mut row = edge_row_json("e1");
         row["object"]["props"]["21"] = json!({"kind": "bogus"});
         let run = go(
@@ -377,7 +369,6 @@ mod tests {
             },
         );
         assert_eq!(run.outcome["class"], "execution_obligation");
-        // Properties the catalog does not name are not projected.
         let mut row = edge_row_json("e1");
         row["object"]["props"]["99"] = json!({"kind": "string", "text": "hidden"});
         let run = go(
@@ -389,7 +380,6 @@ mod tests {
             },
         );
         assert_eq!(run.outcome["value"]["values"].as_array().unwrap().len(), 2);
-        // A key property missing from the endpoint props is skipped.
         let mut row = edge_row_json("e1");
         row["source"]["props"] = json!({});
         let run = go(

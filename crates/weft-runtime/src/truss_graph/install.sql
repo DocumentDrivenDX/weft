@@ -65,7 +65,6 @@ BEGIN
  EXECUTE 'GRANT EXECUTE ON FUNCTION '||admin_calls||' TO CURRENT_USER';
  COMMENT ON SCHEMA truss IS 'Truss installed runtime: exact active release and layout from truss.runtime_current_installation()';
 
- -- Compare effective native ACL entries, including grantor and grant option.
  IF EXISTS(
    WITH objects(k,id,holder,acl) AS (
      SELECT 'n'::"char",oid,nspowner,nspacl FROM pg_namespace WHERE oid=ns

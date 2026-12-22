@@ -340,7 +340,6 @@ mod tests {
             "invalid",
             "key arity",
         );
-        // Lookup admission.
         refused(
             "Person",
             json!([{"kind": "string", "text": "a\u{0}b"}]),
