@@ -1,10 +1,3 @@
-"""Exercise the Weft example against a disposable PostgreSQL 18 instance.
-
-Requires an installed Weft wheel and psycopg 3. Select the test server with the
-standard libpq environment variables or WEFT_NATIVE_DSN in CI. The stand-in routines and all test data
-are created inside a transaction that is rolled back.
-"""
-
 import hashlib
 import json
 import os
@@ -76,7 +69,6 @@ def closure_checks(connection):
     result = truss_host.execute(connection, request("graph.closure.inspect", **fields))
     assert result["value"]["passed"], result
 
-    # The reader sees rows inherited from a table outside its fixed body.
     with connection.transaction(force_rollback=True):
         connection.execute("""
             CREATE TABLE public.extra () INHERITS (truss."select");
@@ -86,8 +78,6 @@ def closure_checks(connection):
         result = truss_host.execute(connection, request("graph.closure.inspect", **fields))
         assert result["value"]["problems"] == ["truss.select: not a plain table"], result
 
-    # Checks the catalog joins and catches different bodies, disallowed
-    # references, missing tables, and RLS independently.
     connection.execute('ALTER TABLE truss."select" ENABLE ROW LEVEL SECURITY')
     connection.execute("""
         CREATE TABLE truss.other_owner (n integer);
@@ -169,8 +159,6 @@ def savepoint_checks(connection):
     assert one(connection, "SELECT count(*) FROM truss.reset_log") == 1
     assert one(connection, "SELECT current_setting('truss.runtime_digest')") == digest
 
-    # Fail setup after it writes its local setting. A successful rollback
-    # preserves the previous value and no operation statement is executed.
     connection.execute("SET LOCAL truss.runtime_digest = 'before'")
     dispatch = truss_host.weft.call_truss_host_json
 
@@ -209,7 +197,6 @@ def stream_checks(connection):
     }}, result
     assert [item["node"]["key"][0]["text"] for item in received] == ["z", "a"]
 
-    # Reject the second row while libpq still owns a live result stream.
     connection.execute("SET LOCAL weft_test.bad_row = 'on'")
     seen = []
     check_row = truss_host.weft.check_truss_graph_changes_row_json
@@ -237,7 +224,6 @@ def stream_checks(connection):
         }, result
 
     def stop(item):
-        # Even if a caller raises an error from psycopg, keep that same error.
         raise cause
 
     cause = psycopg.ProgrammingError("stop")
@@ -372,7 +358,6 @@ def records_read_checks(connection):
                 ('node', 7, decode('61', 'hex'), 1, NULL, '{}'),
                 ('node', 7, decode('62', 'hex'), 2, NULL, '{}'),
                 ('link', 9, decode('63', 'hex'), 3, 10, '{}');
-            -- This tombstone sorts between the two live node keys.
             INSERT INTO truss.graph_copy_item (kind, type_id, key_bytes, live, item)
             VALUES ('node', 7, decode('65', 'hex'), false, '{}');
         """)
@@ -421,10 +406,7 @@ def records_read_checks(connection):
     finally:
         connection.execute("DROP SCHEMA truss CASCADE")
 
-# --- Stored-record audit bridge (CONTRACT-020 sections 14.7 and 14.8) -------------------
-
-# The exact UMF pin and the five engine resource paths the audit prepares against,
-# mirroring weft_runtime::truss_graph::record_check::{PINNED_UMF_REV, ENGINE_RESOURCES}.
+# CONTRACT-020
 UMF_PINNED_REV = "554679eb508367c4449ff989718ee335322b27f4"
 ENGINE_RESOURCES = [
     "spec/core/schema.json",
@@ -436,10 +418,6 @@ ENGINE_RESOURCES = [
 
 
 def umf_engine_resources():
-    """The five pinned engine resource texts, resolved from cargo's own git checkout
-    of the pinned revision — the same tree compiled into the wheel — with the same
-    strictness as the checker's Rust tests: exactly one hit, and its HEAD is the pin
-    itself. The engine digest-checks every text again at prepare time."""
     base = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo") / "git" / "checkouts"
     hits = [p for p in sorted(base.glob(f"umf-*/{UMF_PINNED_REV[:7]}")) if p.is_dir()]
     assert len(hits) == 1, f"expected exactly one cargo git checkout of umf rev {UMF_PINNED_REV} under {base}"
@@ -462,10 +440,6 @@ def _leb(number):
 
 
 def umf_key_hex(carriers):
-    """Re-derive the UMFK1 v1 key-tuple hex the storage layer writes: prefix, LEB
-    arity, then per component a tag, the LEB payload length and the payload. Only
-    the carrier families this fixture's keys use are mirrored; anything else refuses
-    loudly instead of guessing."""
     out = bytearray(b"UMFK1")
     out += _leb(len(carriers))
     for carrier in carriers:
@@ -487,47 +461,33 @@ def umf_key_hex(carriers):
 
 
 def bucket_hex(item_key_hex):
-    """The transport spelling truss.object_key_bucket stores, hex-encoded. Deliberately
-    not a hash: the SHA-256 of these bytes belongs to the guard column alone."""
     return ("umf-key-tuple-v1:hex:" + item_key_hex).encode("utf-8").hex()
 
 
 def audit_identity_digest(kind, type_id, item_key):
-    """SHA-256 over the UTF-8 bytes of kind|typeId|itemKey: the stable identity a
-    finding names and the basis of sample selection. Page position never enters."""
     return hashlib.sha256(f"{kind}|{type_id}|{item_key}".encode("utf-8")).hexdigest()
 
 
-# Ground truth for the four fixture identities, computed outside this file with od,
-# sha256sum and plain modulo arithmetic over the ASCII preimage CONTRACT-020 §14.8
-# defines — kind|typeId|itemKey, the item key in its stored UMFK1 hex spelling —
-# reduced by taking the first eight digest bytes as a big-endian integer modulo
-# every. Pasted as literals so the selection assertions ride values no helper here
-# recomputes; the key-tuple spelling stays pinned by the known-answer vectors above.
 AUDIT_SAMPLE_TRUTH = [
     {"kind": "node", "type_id": "1",
-     "item_key": "554d464b3101040b66697273742d656e747279",   # note "first-entry"
+     "item_key": "554d464b3101040b66697273742d656e747279",
      "digest": "0be8e19d373d67e931c1389425cd390623743449a8b94dd435362c354d76d7bb",
      "mod": {2: 1, 7: 6, 1_000_000: 965737}},
     {"kind": "node", "type_id": "1",
-     "item_key": "554d464b3101040c7365636f6e642d656e747279",  # note "second-entry"
+     "item_key": "554d464b3101040c7365636f6e642d656e747279",
      "digest": "126e84a8380a503dc539c8ea80b21eeb78da8b60275da5eb1a6d51402f66652a",
      "mod": {2: 1, 7: 0, 1_000_000: 447165}},
     {"kind": "node", "type_id": "2",
-     "item_key": "554d464b31010406757267656e74",             # tag "urgent"
+     "item_key": "554d464b31010406757267656e74",
      "digest": "851673c7983af58732dfc120dd61685654ea0813a2aa81d638c6cf76b60ede8a",
      "mod": {2: 1, 7: 2, 1_000_000: 736839}},
     {"kind": "link", "type_id": "3",
-     "item_key": "554d464b310104086c696e6b2d6f6e65",          # link "link-one"
+     "item_key": "554d464b310104086c696e6b2d6f6e65",
      "digest": "51543fe9e5b2d4dbb1bc91ae17443f3672124c0d0879dc4cc98eae381b4bd70c",
      "mod": {2: 1, 7: 3, 1_000_000: 490139}},
 ]
 
 
-# Invented source document for this fixture: one ledger module holding a note record
-# (required string key plus an absent-allowed body), a tag record, and a relationship
-# whose association record is Relates. Structurally the shape the checker's own tests
-# prove, renamed and trimmed to this fixture's needs; invented data only.
 LEDGER_SOURCE_TEXT = (
     '{"umf":"0.10.0","id":"ledger-fixtures","vocabularies":{},"extensions":{},'
     '"modules":[{"id":"ledger","namespace":"ledger","extensions":{},"elements":['
@@ -546,8 +506,6 @@ LEDGER_SOURCE_TEXT = (
 
 
 def ledger_context():
-    """The prepared-catalog context this fixture drives: three types mapped onto the
-    ledger module, one relationship pair, and the invented source document itself."""
     return {
         "types": [
             {"type_id": 1, "document_id": "ledger-docs", "module": "ledger", "element": "Note",
@@ -572,8 +530,6 @@ def ledger_context():
 
 
 def create_audit_store(connection):
-    """The same stand-in store shape records_read_checks builds: the four tables
-    records.read reads, invented rows only."""
     with connection.transaction():
         connection.execute("""
             CREATE SCHEMA truss;
@@ -598,12 +554,6 @@ def create_audit_store(connection):
 
 
 def insert_ledger_rows(connection, tamper_props=None, tamper_object_id=1):
-    """Seed four live rows — two notes, one tag, one link between them — through the
-    storage spellings the audit re-proves: UMFK1 key tuples, transport bucket bytes
-    and items rendered by PostgreSQL's own jsonb. When tamper_props is given it
-    rewrites the props of tamper_object_id, planting an item/props disagreement on
-    that named row. Returns the derived key hexes so callers can name rows without
-    recomputing them."""
     def str_cell(text):
         return {"kind": "string", "text": text}
 
@@ -649,8 +599,6 @@ def insert_ledger_rows(connection, tamper_props=None, tamper_object_id=1):
         with connection.cursor() as cursor:
             cursor.executemany("INSERT INTO truss.object_key_bucket VALUES (%s, %s, %s, %s)", buckets)
         connection.execute("INSERT INTO truss.edge VALUES (10, 3, 1, 1, 3, 2)")
-        # The item text goes through PostgreSQL's own jsonb rendering, so the stored
-        # text is exactly what the audit's jsonb round-trip proof expects.
         for kind, type_id, key_hex, object_id, edge_id, item in items:
             connection.execute(
                 "INSERT INTO truss.graph_copy_item (kind, type_id, key_bytes, object_id, edge_id, item) "
@@ -664,14 +612,6 @@ _audit_read_seq = 0
 
 
 def audit_read(connection, **fields):
-    """Compile one records.read program, execute it over the private socket under
-    the contract's repeatable-read snapshot and hand back the outcome
-    records.read and its checker produced together.
-
-    Every call prepares its own statement under a fresh name and deallocates it:
-    psycopg3 deallocates every server-side prepared statement after any statement
-    whose command tag starts with DROP, ALTER or ROLLBACK, so a cached PREPARE
-    cannot survive the schema teardown between checks."""
     global _audit_read_seq
     program = json.loads(truss_host.weft.compile_truss_records_read_json(
         json.dumps(request("records.read", **fields)),
@@ -700,9 +640,6 @@ def audit_python_bridge_clean(connection):
     resources = umf_engine_resources()
     audit = truss_host.weft.prepare_record_audit_json(json.dumps(ledger_context()), resources)
 
-    # The invented known answers the checker's Rust tests pin, reproduced here: the
-    # key-tuple mirror, the bucket spelling and the identity digest must agree with
-    # them byte for byte before any row is trusted.
     known_key = "554d464b3101040568656c6c6f"
     assert umf_key_hex([{"string": "hello"}]) == known_key
     assert bucket_hex(known_key) == \
@@ -722,7 +659,6 @@ def audit_python_bridge_clean(connection):
             assert second["continuation"] is None
             assert len(first["records"]) == 2 and len(second["records"]) == 2
 
-        # Full policy over the checked pages: everything proved, nothing reported.
         scan = audit.scan()
         assert json.loads(scan.policy()) == {"mode": "full"}
         scan.feed_page(json.dumps(first))
@@ -736,10 +672,6 @@ def audit_python_bridge_clean(connection):
             "findingsTotal": 0, "findingsOmitted": 0, "findings": [],
         }, report
 
-        # Sample reporting rides the pasted ground truth instead of an in-file
-        # mirror of the digest rule: the checker's own identities must equal the
-        # literals below, and exactly the keys whose pasted modulo result is zero
-        # are selected — asserted as identity sets at every rate, not just counts.
         page_identities = {(record["kind"], str(record["typeId"]), record["itemKey"])
                            for page in (first, second) for record in page["records"]}
         assert page_identities == {(row["kind"], row["type_id"], row["item_key"])
@@ -758,7 +690,6 @@ def audit_python_bridge_clean(connection):
             assert (sreport["scanned"], sreport["checked"], sreport["skipped"]) == (4, len(selected), 4 - len(selected))
             assert sreport["findingsTotal"] == 0 and sreport["findings"] == []
 
-        # Option refusals happen before any row counts.
         for bad_options in ('{"mode":"sample","every":1}', '{"mode":"sample"}', '{"mode":"partial"}'):
             try:
                 audit.scan(bad_options)
@@ -774,9 +705,6 @@ def audit_python_bridge_bad_props(connection):
     audit = truss_host.weft.prepare_record_audit_json(json.dumps(ledger_context()), resources)
     create_audit_store(connection)
     try:
-        # The every=7 sample selects exactly one fixture row per the pasted modulo
-        # results; tamper that row so the sampled finding has to name its literal
-        # digest rather than any other row's.
         [selected_row] = [row for row in AUDIT_SAMPLE_TRUTH if row["mod"][7] == 0]
         assert selected_row["item_key"] == "554d464b3101040c7365636f6e642d656e747279"
 
@@ -791,8 +719,6 @@ def audit_python_bridge_bad_props(connection):
             page = audit_read(connection)["value"]
             assert page["continuation"] is None and len(page["records"]) == 4
 
-        # An item and its props disagreeing is data, not an operation failure: the
-        # page feeds, one bounded finding names the row, the scan keeps counting.
         scan = audit.scan()
         scan.feed_page(json.dumps(page))
         report = json.loads(scan.finish())
@@ -805,8 +731,6 @@ def audit_python_bridge_bad_props(connection):
         assert finding["identity"] == selected_row["digest"]
         assert "props property 11 disagrees" in finding["detail"]
 
-        # Under the every=7 sample only the tampered row is examined, and its lone
-        # finding names the same pasted digest.
         sampled = audit.scan(json.dumps({"mode": "sample", "every": 7}))
         sampled.feed_page(json.dumps(page))
         sreport = json.loads(sampled.finish())
@@ -833,15 +757,11 @@ def audit_python_bridge_stale_continuation(connection):
             first = audit_read(connection, limit="1")["value"]
             assert first["continuation"] and len(first["records"]) == 1
 
-        # A continuation is bound to the originating transaction: resuming it from a
-        # later transaction refuses operationally, not as a page or a finding.
         with connection.transaction():
             connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             late = audit_read(connection, limit="1", continuation=first["continuation"])
             assert late["code"] == "snapshot_changed", late
 
-        # Feeding that operational refusal into the bridge poisons the session:
-        # neither further feeds nor the report may pass it off as data.
         poisoned = audit.scan()
         try:
             poisoned.feed_page(json.dumps(late))
@@ -856,9 +776,6 @@ def audit_python_bridge_stale_continuation(connection):
             except ValueError as error:
                 assert str(error).startswith("RECORD_AUDIT_SCAN_POISONED"), error
 
-        # A fresh session still proves the good first page, but stopping on its
-        # continuation token leaves the scan partial: it cannot claim full
-        # verification even though nothing was reported.
         fresh = audit.scan()
         fresh.feed_page(json.dumps(first))
         report = json.loads(fresh.finish())
@@ -868,8 +785,6 @@ def audit_python_bridge_stale_continuation(connection):
         connection.execute("DROP SCHEMA truss CASCADE")
 
 
-# The ten closed companion relations, in canonical finding order, mirrored from
-# weft_runtime::truss_graph::record_check::COMPANION_RELATIONS.
 STORAGE_FACT_COMPANIONS = [
     "item_without_object", "object_without_item", "object_without_bucket",
     "bucket_without_object", "bucket_without_guard", "guard_without_bucket",
@@ -877,11 +792,6 @@ STORAGE_FACT_COMPANIONS = [
     "edge_without_link_item",
 ]
 
-# The adapter side of each relation over the stand-in tables: rows on the left whose
-# counterpart on the right is missing. The two guard relations have no guard table
-# in this fixture store, so the projecting adapter reports them under its assumed
-# one-guard-per-bucket bijection — invented fixture behaviour, stated here rather
-# than hidden inside a helper.
 STORAGE_FACT_COMPANION_QUERIES = {
     "item_without_object": (
         "SELECT count(*) FROM truss.graph_copy_item i "
@@ -921,9 +831,6 @@ STORAGE_FACT_COMPANION_QUERIES = {
 
 
 def project_storage_facts(connection, receipt=True):
-    """The adapter half of section 14.9: one closed `weft-storage-facts/0.1`
-    document projected from the live stand-in tables. Every count is read back with
-    COUNT(*), every companion with its anti-join, and nothing else enters."""
     def count(sql):
         return str(one(connection, sql))
 
@@ -953,16 +860,10 @@ def project_storage_facts(connection, receipt=True):
 
 
 def audit_python_bridge_storage_facts(connection):
-    """The structural half of the audit rides the installed wheel over the private
-    PG18 socket: the adapter projects one closed document from the stand-in tables,
-    the pure checker verifies it, and one planted orphan turns into exactly one
-    bounded finding without any new statement on the write path."""
     create_audit_store(connection)
     try:
         insert_ledger_rows(connection)
 
-        # A clean projection proves everything and reports nothing; the receipt's
-        # presence is what carries the full-verification claim.
         clean = json.loads(truss_host.weft.check_storage_facts(json.dumps(project_storage_facts(connection))))
         assert clean == {
             "audit": "weft-storage-facts/0.1",
@@ -973,18 +874,11 @@ def audit_python_bridge_storage_facts(connection):
             "findings": [],
         }, clean
 
-        # Without a receipt the same clean store reports absent coverage instead of
-        # claiming verification — an explicit status, never a silent pass.
         unproven = json.loads(truss_host.weft.check_storage_facts(
             json.dumps(project_storage_facts(connection, receipt=False))))
         assert unproven["receiptCoverage"] == "absent" and unproven["verified"] is False
         assert unproven["findingsTotal"] == 0, unproven
 
-        # Plant one real defect the row pages cannot surface — object 2 deleted
-        # underneath its live item — and let the adapter re-project. Its orphaned
-        # item reports naming the adapter-chosen identity digest and its orphaned
-        # bucket reports at group level, in canonical relation order; every pairing
-        # closure still balances against them.
         connection.execute("DELETE FROM truss.object WHERE id = 2")
         orphaned = project_storage_facts(connection)
         group = next(g for g in orphaned["companions"] if g["relation"] == "item_without_object")
@@ -1001,8 +895,6 @@ def audit_python_bridge_storage_facts(connection):
         assert findings[1]["code"] == "STORAGE_FACT_ORPHAN", findings[1]
         assert findings[1]["identity"] is None and "bucket_without_object" in findings[1]["detail"], findings[1]
 
-        # Anything outside the closed shape refuses at the bridge as an operational
-        # error, not as a finding and not as a partial check.
         wrong_token = project_storage_facts(connection)
         wrong_token["facts"] = "weft-storage-facts/0.2"
         try:

@@ -12,9 +12,6 @@ import {createRequire} from 'node:module';
 const wasm = createRequire(import.meta.url)(resolve(process.argv[2]));
 const json = JSON.stringify;
 
-// A raw unpaired high surrogate embedded directly in hand-built JSON text.
-// A host that escapes it through JSON.stringify gets invalid_request from the
-// core instead; only this transport path can smuggle U+D800 past the compiler.
 const badPosition = '{"protocol":"weft-copy/0.1","operation":"copy.finish","input":{"position":"finish\ud800"}}';
 const badName = 'compile_truss_object_read_by_key_\ud800_json';
 
