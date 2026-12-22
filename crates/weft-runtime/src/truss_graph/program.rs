@@ -1,13 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Protocol driver for multi-round graph operations (CONTRACT-020 section 2).
-//!
-//! An operation is a pure *planner* over a read cache. `compile` runs the
-//! planner with an empty cache; `check` records the round's results into the
-//! cache and runs the planner again from the start. A planner either finishes
-//! (`Ok(value)`, or an early `Err(Stop::Done(outcome))` for a refusal or an
-//! error) or demands a read (`Err(Stop::Demand(read))`), which the driver turns
-//! into the next program. The cache and the normalized input travel in the
-//! program's `state` member, which the program digest covers.
 
 use super::admin;
 use super::statement::Statement;
@@ -22,23 +13,16 @@ pub const STATE_SCHEMA: &str = "truss-graph-state/0.1";
 const MAX_PROGRAM_BYTES: usize = 64 << 20;
 const MAX_RESULTS_BYTES: usize = 48 << 20;
 const MAX_STATEMENTS: usize = 256;
-/// A request nests `input` one level under the root; a program nests it under
-/// `state`, so programs are parsed with room for that extra level.
 const REQUEST_DEPTH: usize = 128;
 const PROGRAM_DEPTH: usize = 130;
 
-/// How the driver may schedule a read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadKind {
-    /// Only ever the first statement of a round.
     Demanded,
-    /// May ride along behind the demanded statement (assumption A-2: no lasting effect).
     Prefetchable,
-    /// Always the only statement of its round; never issued twice.
     Effect,
 }
 
-/// One statement a planner needs, identified by its read key.
 #[derive(Debug, Clone)]
 pub struct Read {
     pub key: String,
@@ -46,7 +30,6 @@ pub struct Read {
     pub statement: Statement,
 }
 
-/// A recorded result: the single text cell, or the SQLSTATE of a native error.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Entry {
     Cell(Option<String>),
@@ -72,12 +55,9 @@ impl Entry {
     }
 }
 
-/// Why a planner stopped.
 #[derive(Debug)]
 pub enum Stop {
-    /// The next program must start with this read.
     Demand(Read),
-    /// A terminal outcome other than success.
     Done(Value),
 }
 
@@ -87,8 +67,6 @@ pub fn obligation(message: &str) -> Stop {
     Stop::Done(json!({"outcome": "error", "class": "execution_obligation", "message": message}))
 }
 
-/// A graph refusal: `detail.index` only when there is one, `detail.message`
-/// always (Python's `GraphRefused.detail`, often empty).
 pub fn refusal(code: &str, index: Option<usize>, message: &str) -> Stop {
     let mut detail = Map::new();
     if let Some(index) = index {
@@ -108,8 +86,6 @@ pub fn native_error_with_message(sqlstate: &str, message: &str) -> Stop {
     )
 }
 
-/// Re-issue a graph refusal with an operation index (`node_state` and friends);
-/// every other outcome passes through.
 pub fn with_index(stop: Stop, index: usize) -> Stop {
     match stop {
         Stop::Done(mut outcome)
@@ -122,12 +98,9 @@ pub fn with_index(stop: Stop, index: usize) -> Stop {
     }
 }
 
-/// The planning context of one run of a planner.
 pub struct Cx<'a> {
-    /// The normalized input (everything in the request's `input` except `release`).
     pub input: &'a Value,
     pub release: &'a Release,
-    /// The round of the program this run would produce if it demands a read.
     pub round: u32,
     pub max_rounds: u32,
     cache: &'a BTreeMap<String, Entry>,
@@ -135,7 +108,6 @@ pub struct Cx<'a> {
 }
 
 impl Cx<'_> {
-    /// Consult a read: its recorded result, or a demand for it.
     pub fn read(&mut self, read: Read) -> Flow<Entry> {
         match self.cache.get(&read.key) {
             Some(entry) => Ok(entry.clone()),
@@ -143,8 +115,6 @@ impl Cx<'_> {
         }
     }
 
-    /// Offer a read the faithful sequence may consult later. Ignored unless it
-    /// is prefetchable and not yet recorded.
     pub fn prefetch(&mut self, read: Read) {
         if read.kind == ReadKind::Prefetchable
             && !self.cache.contains_key(&read.key)
@@ -154,7 +124,6 @@ impl Cx<'_> {
         }
     }
 
-    /// The round an effect named `name` was issued in, once it has been.
     pub fn effect_round(&self, name: &str) -> Option<u32> {
         let prefix = format!("[{},", Value::String(name.to_string()));
         self.cache
@@ -162,8 +131,6 @@ impl Cx<'_> {
             .find_map(|key| key.strip_prefix(&prefix)?.strip_suffix(']')?.parse().ok())
     }
 
-    /// Consult or issue an effect. The key is `[name, round]`; once any entry
-    /// with that name exists it is returned and the effect is never issued again.
     pub fn effect(&mut self, name: &str, build: impl FnOnce() -> Statement) -> Flow<Entry> {
         let prefix = format!("[{},", Value::String(name.to_string()));
         if let Some((_, entry)) = self.cache.iter().find(|(key, _)| key.starts_with(&prefix)) {
@@ -178,17 +145,11 @@ impl Cx<'_> {
     }
 }
 
-/// A planner's result: `Ok(value)` is the success value of the outcome.
 pub type Planner = fn(&mut Cx<'_>) -> Flow<Value>;
 
-/// Normalize the request's `input` (with `release` already removed) into the
-/// value the planner and the program state carry, or return the terminal
-/// outcome that refuses it.
 pub type Normalizer = fn(&Map<String, Value>) -> Result<Value, Value>;
 
-/// One graph operation.
 pub struct Spec {
-    /// The wire `operation` name, for example `object.read_by_key`.
     pub operation: &'static str,
     pub max_rounds: u32,
     pub max_request_bytes: usize,
@@ -255,7 +216,6 @@ impl State {
     }
 }
 
-/// What one planner run produced.
 enum Advance {
     Outcome(Value),
     Program(String),
@@ -324,8 +284,6 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
     program.insert("max_rounds".into(), json!(spec.max_rounds));
     let mut statements: Vec<_> = reads.into_iter().map(|read| read.statement.into_json()).collect();
     if admin::operation(spec.operation) {
-        // The command and its readback share the checked savepoint. Retain
-        // only what is needed to verify the result, never another DDL copy.
         if let Some(sql) = state.input.get_mut("commands")
             .and_then(|v| v.get_mut(next_round as usize - 1))
         {
@@ -368,8 +326,6 @@ fn advance(spec: &Spec, protocol: &str, state: &mut State, next_round: u32) -> A
     Advance::Program(response)
 }
 
-/// Compile a request: validate the envelope and input, run the planner with an
-/// empty cache, and return the first program or a terminal outcome.
 pub fn compile(spec: &Spec, request: &str) -> String {
     match compile_value(spec, request) {
         Advance::Outcome(outcome) => outcome.to_string(),
@@ -449,8 +405,6 @@ fn compile_value(spec: &Spec, request: &str) -> Advance {
     advance(spec, protocol.expect("accepted protocol"), &mut state, 1)
 }
 
-/// Check a round: verify the program, record the results, and return the next
-/// program or the terminal outcome.
 pub fn check(spec: &Spec, program: &str, results: &str) -> String {
     match check_value(spec, program, results) {
         Advance::Outcome(outcome) => outcome.to_string(),
@@ -555,7 +509,6 @@ pub(crate) fn verify_program(spec: &Spec, program: &Value) -> Result<(u32, State
     Ok((round, state))
 }
 
-/// Section 2.6: one success per statement, or k successes then one error.
 fn record_results(results: &Value, state: &mut State) -> Result<(), Value> {
     let invalid = |message: &str| outcome_error("execution_obligation", message);
     let statements = results
@@ -621,8 +574,6 @@ fn record_results(results: &Value, state: &mut State) -> Result<(), Value> {
     if !errored && statements.len() != state.pending.len() {
         return Err(invalid("A result is required for every statement"));
     }
-    // The command and scalar readback form one logical effect. An error
-    // in either is terminal and is consumed at the same planner site.
     if state.pending.first().is_some_and(|k| k == admin::COMMAND) {
         let (_, entry) = recorded.pop().expect("complete or failed command");
         state.reads.insert(state.pending[1].clone(), entry);
@@ -667,13 +618,11 @@ mod tests {
         }
     }
 
-    /// Demands `a`, offers `b` and `c` for prefetch, then consults `b`, then
-    /// `c`, and answers with their cells.
     fn plan_abc(cx: &mut Cx<'_>) -> Flow<Value> {
         cx.prefetch(read("b", ReadKind::Prefetchable));
         cx.prefetch(read("c", ReadKind::Prefetchable));
-        cx.prefetch(read("a", ReadKind::Prefetchable)); // duplicate of the demanded read: ignored
-        cx.prefetch(read("d", ReadKind::Demanded)); // not prefetchable: ignored
+        cx.prefetch(read("a", ReadKind::Prefetchable));
+        cx.prefetch(read("d", ReadKind::Demanded));
         let a = cell(cx.read(read("a", ReadKind::Demanded))?)?;
         let b = cell(cx.read(read("b", ReadKind::Prefetchable))?)?;
         let c = cell(cx.read(read("c", ReadKind::Prefetchable))?)?;
@@ -780,13 +729,10 @@ mod tests {
     fn native_error_is_recorded_not_terminal_and_unexecuted_statements_are_redemanded() {
         let spec = spec(plan_abc, 4);
         let program = compile_abc(4);
-        // `a` succeeds, `b` fails natively; `c` was never executed.
         let results = json!({"statements": [{"rows": [["1"]]}, {"error": {"class": "native", "sqlstate": "55P03"}}]});
         let next = parse(&check(&spec, &program.to_string(), &results.to_string()));
-        // The planner consults `b` next, finds the native entry and stops with it.
         assert_eq!(next, json!({"outcome": "native", "sqlstate": "55P03"}));
 
-        // A planner that tolerates the error re-demands the dropped statement.
         fn tolerant(cx: &mut Cx<'_>) -> Flow<Value> {
             cx.prefetch(read("b", ReadKind::Prefetchable));
             cx.prefetch(read("c", ReadKind::Prefetchable));
@@ -824,12 +770,9 @@ mod tests {
     fn round_budget_is_error_execution_obligation() {
         let spec = spec(plan_abc, 1);
         let program = compile_abc(1);
-        // Only `a` answered by an error-free prefix: the planner needs `b` again.
         let results = json!({"statements": [{"rows": [["1"]]}, {"error": {"class": "native", "sqlstate": "42P01"}}]});
-        // plan consults b -> native entry -> plan_abc maps it as a cell error via `cell` -> Done, not a demand.
         let outcome = parse(&check(&spec, &program.to_string(), &results.to_string()));
         assert_eq!(outcome["outcome"], "native");
-        // A genuine demand beyond the budget.
         fn two_rounds(cx: &mut Cx<'_>) -> Flow<Value> {
             cell(cx.read(read("a", ReadKind::Demanded))?)?;
             cell(cx.read(read("b", ReadKind::Demanded))?)?;
@@ -849,7 +792,6 @@ mod tests {
             outcome,
             json!({"outcome": "error", "class": "execution_obligation", "message": "Round budget exceeded"})
         );
-        // With room, round increments.
         let spec = Spec {
             max_rounds: 2,
             ..spec
@@ -888,7 +830,6 @@ mod tests {
             let outcome = parse(&check(&spec_ok, &tampered.to_string(), &good_results));
             assert_eq!(outcome["class"], "execution_obligation", "{member}");
         }
-        // Operation, protocol and digest.
         program["operation"] = json!("other.op");
         assert_eq!(
             parse(&check(&spec_ok, &program.to_string(), &good_results))["class"],
@@ -918,7 +859,6 @@ mod tests {
             let outcome = parse(&check(&spec, &v.to_string(), &good));
             assert_eq!(outcome["message"], "Program digest mismatch");
         }
-        // A resealed program with a malformed state is refused on shape.
         for bad_state in [
             json!(null),
             json!({"schema": "other"}),
@@ -942,7 +882,6 @@ mod tests {
             ));
             assert_eq!(outcome["class"], "execution_obligation");
         }
-        // Digest missing.
         let mut v = program.clone();
         v.as_object_mut().unwrap().remove("digest");
         assert_eq!(
@@ -958,14 +897,14 @@ mod tests {
         let one_ok = json!({"rows": [["1"]]});
         let native = json!({"error": {"class": "native", "sqlstate": "42P01"}});
         let cases = [
-            json!({"statements": [one_ok.clone(), one_ok.clone()]}), // too few, no error
-            json!({"statements": [one_ok.clone(), one_ok.clone(), one_ok.clone(), one_ok.clone()]}), // too many
-            json!({"statements": [native.clone(), one_ok.clone()]}), // error not last
-            json!({"statements": [one_ok.clone(), native.clone(), native.clone()]}), // two errors
-            json!({"statements": [{"rows": []}, one_ok.clone(), one_ok.clone()]}), // zero rows
-            json!({"statements": [{"rows": [["1"], ["2"]]}, one_ok.clone(), one_ok.clone()]}), // two rows
-            json!({"statements": [{"rows": [["1", "2"]]}, one_ok.clone(), one_ok.clone()]}), // two cells
-            json!({"statements": [{"rows": [[1]]}, one_ok.clone(), one_ok.clone()]}), // non-text cell
+            json!({"statements": [one_ok.clone(), one_ok.clone()]}),
+            json!({"statements": [one_ok.clone(), one_ok.clone(), one_ok.clone(), one_ok.clone()]}),
+            json!({"statements": [native.clone(), one_ok.clone()]}),
+            json!({"statements": [one_ok.clone(), native.clone(), native.clone()]}),
+            json!({"statements": [{"rows": []}, one_ok.clone(), one_ok.clone()]}),
+            json!({"statements": [{"rows": [["1"], ["2"]]}, one_ok.clone(), one_ok.clone()]}),
+            json!({"statements": [{"rows": [["1", "2"]]}, one_ok.clone(), one_ok.clone()]}),
+            json!({"statements": [{"rows": [[1]]}, one_ok.clone(), one_ok.clone()]}),
             json!({"statements": [{"rows": [[true]]}, one_ok.clone(), one_ok.clone()]}),
             json!({"statements": [{"rows": [["1"]], "extra": 1}, one_ok.clone(), one_ok.clone()]}),
             json!({"statements": [{}, one_ok.clone(), one_ok.clone()]}),
@@ -1002,7 +941,6 @@ mod tests {
     fn effects_are_alone_in_their_round_and_never_issued_twice() {
         let spec = spec(plan_effect, 6);
         let program = parse(&compile(&spec, &request(json!({}))))["program"].clone();
-        // Round 1: only `a`; the prefetch is queued after the demanded read is satisfied.
         assert_eq!(sqls(&program), ["a"]);
         let r2 = parse(&check(
             &spec,
@@ -1010,7 +948,6 @@ mod tests {
             &rows(&[Some("1")]).to_string(),
         ))["program"]
             .clone();
-        // Round 2: the effect alone, even though `b` is queued for prefetch.
         assert_eq!(r2["round"], 2);
         assert_eq!(sqls(&r2), ["effect"]);
         assert_eq!(r2["state"]["pending"], json!(["[\"apply\",2]"]));
@@ -1028,7 +965,6 @@ mod tests {
         ));
         assert_eq!(done["value"], json!({"a": "1", "e": "done", "b": "2"}));
 
-        // An effect that errors natively is recorded under its key and consulted, not re-issued.
         fn effect_native(cx: &mut Cx<'_>) -> Flow<Value> {
             cell(cx.read(read("a", ReadKind::Demanded))?)?;
             let entry = cx.effect("apply", || stmt("effect"))?;
@@ -1080,7 +1016,7 @@ mod tests {
             (json!({"protocol": "truss-host/9.0", "operation": OP, "input": {}}).to_string(), "unsupported_protocol"),
             (json!({"protocol": PROTOCOL, "operation": "other", "input": {}}).to_string(), "invalid_request"),
             (json!({"protocol": PROTOCOL, "operation": OP, "input": []}).to_string(), "invalid_request"),
-            (json!({"protocol": PROTOCOL, "operation": OP, "input": {}}).to_string(), "invalid_request"), // no release
+            (json!({"protocol": PROTOCOL, "operation": OP, "input": {}}).to_string(), "invalid_request"),
             (json!({"protocol": PROTOCOL, "operation": OP, "input": {"release": {"manifest_base64": "e30="}}}).to_string(), "invalid_request"),
             (request(json!({"bad": 1})), "invalid_request"),
             (format!("{{\"protocol\":\"{PROTOCOL}\",\"protocol\":\"{PROTOCOL}\",\"operation\":\"{OP}\",\"input\":{{}}}}"), "invalid_request"),
@@ -1090,7 +1026,6 @@ mod tests {
             assert_eq!(outcome["outcome"], "refused", "{bad}");
             assert_eq!(outcome["code"], code, "{bad}");
         }
-        // Byte bound.
         let small = Spec {
             max_request_bytes: 100,
             ..spec
@@ -1117,7 +1052,6 @@ mod tests {
             outcome["detail"],
             json!({"index": "2", "message": "key arity"})
         );
-        // Already indexed and error outcomes pass through.
         let Stop::Done(outcome) = with_index(refusal("invalid", Some(1), "x"), 9) else {
             panic!()
         };

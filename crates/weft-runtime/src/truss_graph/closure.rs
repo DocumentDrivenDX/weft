@@ -1,12 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `graph.closure.inspect` (CONTRACT-020 §13): the scoped closure
-//! check of the graph interface's write path (Truss `graph_closure.py`,
-//! ADR-011 D8).
-//!
-//! The host supplies the release baseline (routine digests, references, ACL
-//! signatures) that Python reads from its package. Weft computes the static
-//! call closure, issues catalog reads in one round, and applies the same
-//! checks. Nothing is written and no routine of the installation is called.
 
 use super::program::{native_error, obligation, Cx, Entry, Flow, Read, ReadKind, Spec};
 use super::statement::Statement;
@@ -23,7 +15,6 @@ pub const SPEC: Spec = Spec {
     plan,
 };
 
-/// `GRAPH_ENTRY_ROUTINES` of `graph_closure.py`.
 pub const GRAPH_ENTRY_ROUTINES: [&str; 17] = [
     "person_apply_group",
     "person_apply_group_prepared",
@@ -86,8 +77,6 @@ fn is_sha256(text: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// Input: `baseline`, `reader_roles`, `writer_roles`, optional `caller_roles`
-/// and `entries`. The normalized value fills both optional members.
 fn normalize(input: &Map<String, Value>) -> Result<Value, Value> {
     let allowed = [
         "baseline",
@@ -267,8 +256,6 @@ WHERE n.nspname = 'truss' AND p.proname = ANY(ARRAY(SELECT pg_catalog.jsonb_arra
 const BODY_SQL: &str = include_str!("closure_body.sql");
 
 fn pinned_routines_sql() -> String {
-    // Correlate the read with the result of set_config. The final projection only
-    // restores the path after the materialized definitions have been evaluated.
     let routines = ROUTINES_SQL
         .replace(" = ", " OPERATOR(pg_catalog.=) ")
         .replace(" || ", " OPERATOR(pg_catalog.||) ");
@@ -317,8 +304,6 @@ struct Baseline {
     by_name: BTreeMap<String, Vec<(Key, String, Vec<String>)>>,
 }
 
-/// `release_closure`: signatures reachable from the entries and the implicit
-/// names, over every overload of each referenced name.
 fn closure(input: &Value) -> (BTreeMap<Key, String>, Vec<String>) {
     let mut baseline = Baseline {
         by_name: BTreeMap::new(),
@@ -380,7 +365,6 @@ struct Installed {
     digest: String,
     owner: String,
     configuration: Vec<String>,
-    /// `(grantee oid, privilege, grantee name, grantable)`.
     grants: Vec<(String, String, String, bool)>,
 }
 
@@ -951,7 +935,6 @@ mod tests {
         assert_eq!(value["passed"], true);
         assert_eq!(value["problems"], json!([]));
         assert_eq!(value["entries"], json!(["person_graph_edge_by_key"]));
-        // Every overload of an entry, references, and the implicit routine; not `unrelated`.
         assert_eq!(
             value["routines"],
             json!([
@@ -981,7 +964,7 @@ mod tests {
     #[test]
     fn routine_problems_follow_python_order_and_text() {
         let mut db = Db::healthy();
-        db.routines.remove(3); // deep(): not installed
+        db.routines.remove(3);
         db.routines[0][3] = json!(OTHER);
         db.routines[0][4] = json!("11");
         db.routines[0][5] = json!([]);

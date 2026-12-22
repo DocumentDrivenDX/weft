@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Native group result, receipt position and replay observation decoders
-//! (CONTRACT-020 section 8.7; ports of `_group_runtime._result`, `_semantic`,
-//! `_native_receipt_observation` and `_receipt_position.py`).
 
 use super::native::{decode_base64, Identity};
 use super::strict_json::{decode, decode_acceptance, Limits};
@@ -35,7 +32,6 @@ pub struct OpResult {
     pub operation: String,
     pub outcome: Outcome,
     pub identity: Identity,
-    /// `version`, or `deletionVersion` for a deleted result.
     pub version: String,
     pub events: Vec<Event>,
 }
@@ -49,13 +45,11 @@ pub struct Semantic {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
     Precondition,
-    /// Invalid input without an operation index; the diagnostic is the whole native result.
     InvalidInput {
         diagnostic: Vec<u8>,
     },
     RequestConflict,
     Unauthorized,
-    /// `code` is one of invalid_input, key_conflict, expected_version, not_found, dependencies, multiplicity.
     Operation {
         index: Option<u32>,
         code: String,
@@ -217,7 +211,6 @@ fn bounded_integer(value: &Value, maximum: u128, positive: bool) -> Result<&str,
     Ok(text)
 }
 
-/// The locator a receipt token carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReceiptLocator {
     pub source_epoch: String,
@@ -225,7 +218,6 @@ pub struct ReceiptLocator {
     pub writer_xid: String,
 }
 
-/// `decode_receipt_position`: syntax only.
 pub fn decode_receipt_position(token: &str) -> Result<ReceiptLocator, Malformed> {
     if token.is_empty()
         || token.len() > 16384
@@ -272,7 +264,6 @@ pub fn decode_receipt_position(token: &str) -> Result<ReceiptLocator, Malformed>
     let epoch = bounded_text(&object["sourceEpoch"], 256)?;
     let row = bounded_integer(&object["receiptStorageRowId"], i64::MAX as u128, true)?;
     let xid = bounded_integer(&object["writerXid"], u64::MAX as u128, false)?;
-    // The bytes must be exactly the members in declared order (not sorted).
     let quote = |s: &str| serde_json::to_string(s).unwrap();
     let ordered = format!(
         "{{\"interfaceVersion\":\"truss-receipt-position/0.1.0\",\"positionProfile\":{{\"identity\":{},\"version\":{},\"sha256\":\"{digest}\"}},\"installationId\":{},\"sourceEpoch\":{},\"receiptStorageRowId\":\"{row}\",\"writerXid\":\"{xid}\"}}",
@@ -291,7 +282,6 @@ pub fn decode_receipt_position(token: &str) -> Result<ReceiptLocator, Malformed>
     })
 }
 
-/// `_native_receipt_observation`: returns the observation bytes.
 pub fn check_receipt_observation(
     encoded: &str,
     digest: &str,
@@ -407,7 +397,6 @@ pub fn check_receipt_observation(
     Ok(bytes)
 }
 
-/// `_result`: decode one R12 or R13 cell's bytes.
 pub fn decode_group_result(cell: &str, request_present: bool) -> Result<GroupResult, Malformed> {
     let raw = decode_base64(cell)?;
     decode_group_result_bytes(&raw, request_present)
@@ -725,7 +714,6 @@ pub(crate) mod tests {
             panic!()
         };
         assert_eq!(s.receipt_token.as_deref(), Some(t.as_str()));
-        // Token rules.
         assert!(decode_value(&applied(Value::Null), true).is_err());
         assert!(decode_value(&applied(json!(t)), false).is_err());
         assert!(decode_value(&applied(json!("!!")), true).is_err());
@@ -760,11 +748,11 @@ pub(crate) mod tests {
         assert!(mutate(
             &|v| v["semantic"]["results"][0]["events"] = json!([]),
             false
-        )); // created needs events
+        ));
         assert!(mutate(
             &|v| v["semantic"]["results"][2]["events"] = json!([event("1")]),
             false
-        )); // unchanged has none
+        ));
         assert!(mutate(
             &|v| v["semantic"]["results"][0]["operation"] = json!("update_object"),
             false
@@ -844,7 +832,7 @@ pub(crate) mod tests {
             GroupResult::Failed(Failure::RequestConflict)
         );
         assert!(decode_value(&f("request_conflict", "P1001"), false).is_err());
-        assert!(decode_value(&f("key_conflict", "P1001"), false).is_err()); // wrong native state
+        assert!(decode_value(&f("key_conflict", "P1001"), false).is_err());
         assert!(decode_value(&f("surprise", "22023"), false).is_err());
         let GroupResult::Failed(Failure::InvalidInput { diagnostic }) =
             decode_value(&f("invalid_input", "22023"), false).unwrap()
@@ -873,7 +861,6 @@ pub(crate) mod tests {
                 assert!(decode_value(&v, false).is_err());
             }
         }
-        // phase and rule only with multiplicity.
         let mut v = f("not_found", "P1004");
         v["phase"] = json!("final_state");
         assert!(decode_value(&v, false).is_err());
@@ -943,8 +930,8 @@ pub(crate) mod tests {
             ),
             ("5", "8123", "7")
         );
-        assert!(decode_receipt_position(&token("5", "0", "7")).is_ok()); // xid may be zero
-        assert!(decode_receipt_position(&token("0", "1", "7")).is_err()); // row id positive
+        assert!(decode_receipt_position(&token("5", "0", "7")).is_ok());
+        assert!(decode_receipt_position(&token("0", "1", "7")).is_err());
         assert!(decode_receipt_position(&token("05", "1", "7")).is_err());
         assert!(decode_receipt_position(&token("9223372036854775808", "1", "7")).is_err());
         assert!(decode_receipt_position(&token("1", "18446744073709551616", "7")).is_err());
@@ -952,11 +939,9 @@ pub(crate) mod tests {
         assert!(decode_receipt_position("").is_err());
         assert!(decode_receipt_position(&format!("{ok}=")).is_err());
         assert!(decode_receipt_position(&"A".repeat(16385)).is_err());
-        // Sorted-key bytes are not the declared order.
         let sorted = json!({"installationId": "inst", "interfaceVersion": "truss-receipt-position/0.1.0", "positionProfile": {"identity": "pp", "sha256": "a".repeat(64), "version": "1"},
                             "receiptStorageRowId": "5", "sourceEpoch": "7", "writerXid": "1"});
         assert!(decode_receipt_position(&URL_SAFE_NO_PAD.encode(sorted.to_string())).is_err());
-        // Extra whitespace and a number token.
         let spaced = String::from_utf8(URL_SAFE_NO_PAD.decode(&ok).unwrap())
             .unwrap()
             .replace(',', ", ");
@@ -965,7 +950,6 @@ pub(crate) mod tests {
             .unwrap()
             .replace("\"5\"", "5");
         assert!(decode_receipt_position(&URL_SAFE_NO_PAD.encode(numeric)).is_err());
-        // Non-canonical base64 (trailing bits) is refused.
         let mut noncanonical = ok.clone();
         let last = noncanonical.pop().unwrap();
         noncanonical.push(if last == 'A' { 'B' } else { 'A' });
@@ -1012,39 +996,38 @@ pub(crate) mod tests {
             panic!()
         };
         assert!(s.committed);
-        assert!(decode_value(&same, false).is_err()); // replay needs a request
-                                                      // Violations.
+        assert!(decode_value(&same, false).is_err());
         for bad in [
             replayed(
                 "committed",
                 observation("7", "8123", "8123", "5", "committed_receipt"),
                 &t,
-            ), // same xid but committed
+            ),
             replayed(
                 "pending",
                 observation("7", "9000", "8123", "5", "same_transaction"),
                 &t,
-            ), // different xid but pending
+            ),
             replayed(
                 "pending",
                 observation("7", "8123", "8123", "5", "committed_receipt"),
                 &t,
-            ), // wrong basis
+            ),
             replayed(
                 "pending",
                 observation("8", "8123", "8123", "5", "same_transaction"),
                 &t,
-            ), // epoch differs from token
+            ),
             replayed(
                 "pending",
                 observation("7", "8123", "8123", "6", "same_transaction"),
                 &t,
-            ), // storage id differs
+            ),
             replayed(
                 "pending",
                 observation("7", "8123", "8124", "5", "same_transaction"),
                 &t,
-            ), // original xid differs
+            ),
             replayed(
                 "other",
                 observation("7", "8123", "8123", "5", "same_transaction"),
@@ -1067,7 +1050,6 @@ pub(crate) mod tests {
         assert!(decode_value(&with_attempt, true).is_ok());
         with_attempt["attemptId"] = json!("x");
         assert!(decode_value(&with_attempt, true).is_err());
-        // Observation field rules.
         let tweak = |f: &dyn Fn(&mut Value)| {
             let mut v: Value = serde_json::from_slice(
                 &STANDARD

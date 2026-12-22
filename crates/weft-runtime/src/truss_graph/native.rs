@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Decoders for installed-routine payloads (CONTRACT-020 sections 3.3, 5, 6).
-//!
-//! A cell is base64 text (PostgreSQL inserts a newline every 76 characters);
-//! its bytes are UTF-8 JSON. Every decoder is strict about the members the
-//! Python reference reads and ignores the rest. A failure is `Malformed`, which
-//! the operation reports as `error`/`execution_obligation`.
 
 use super::release::Release;
 use super::values::{decode_flat_cell, parse_decimal, Malformed};
@@ -13,13 +7,11 @@ use serde_json::{json, Value};
 
 const BAD: Malformed = Malformed("Invalid native result");
 
-/// Strict standard base64 after removing the newlines PostgreSQL inserts.
 pub fn decode_base64(cell: &str) -> Result<Vec<u8>, Malformed> {
     let compact: String = cell.chars().filter(|c| *c != '\n').collect();
     STANDARD.decode(compact).map_err(|_| BAD)
 }
 
-/// Base64 cell to a bounded, duplicate-free JSON value.
 pub fn payload_json(cell: &str, max_bytes: usize) -> Result<Value, Malformed> {
     let bytes = decode_base64(cell)?;
     if bytes.len() > max_bytes {
@@ -33,15 +25,12 @@ fn text<'a>(object: &'a Value, name: &str) -> Result<&'a str, Malformed> {
     object.get(name).and_then(Value::as_str).ok_or(BAD)
 }
 
-/// A canonical decimal string, returned as is.
 fn decimal<'a>(object: &'a Value, name: &str) -> Result<&'a str, Malformed> {
     let value = text(object, name)?;
     parse_decimal(value).ok_or(BAD)?;
     Ok(value)
 }
 
-/// R3 and R4: the definition pin. A successful non-NULL payload that is
-/// malformed or lacks a required member is an execution obligation.
 pub fn decode_pin(cell: &str, relationship: bool) -> Result<String, Malformed> {
     let value = payload_json(cell, 1 << 20)?;
     let owner = value.get("owner").ok_or(BAD)?;
@@ -62,7 +51,6 @@ pub fn decode_pin(cell: &str, relationship: bool) -> Result<String, Malformed> {
         .ok_or(BAD)
 }
 
-/// A typed identity (`TypedIdentity`), with the owner as `{document_id, module_id}`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Identity {
     pub id: String,
@@ -78,7 +66,6 @@ impl Identity {
                "owner": {"document_id": self.owner_document, "module_id": self.owner_module}})
     }
 
-    /// `_identity`: `{id, typeId, definitionPin, owner:{documentId, moduleId}}`.
     pub fn from_native(value: &Value) -> Result<Identity, Malformed> {
         let owner = value.get("owner").ok_or(BAD)?;
         Ok(Identity {
@@ -91,17 +78,14 @@ impl Identity {
     }
 }
 
-/// An object found by key lookup (R2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundObject {
     pub identity: Identity,
-    /// `[name, exact cell]` in the routine's order.
     pub values: Vec<(String, Value)>,
     pub version: String,
     pub catalog_revision: String,
 }
 
-/// `_object_result` then `_read`: `None` for SQL NULL (not found).
 pub fn decode_lookup(
     cell: Option<&str>,
     release: &Release,
@@ -156,17 +140,14 @@ pub fn decode_lookup(
     }))
 }
 
-/// One endpoint or the association object of an edge row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RowEntity {
     pub id: String,
     pub type_id: i64,
-    /// The routine's props map, decoded lazily by the projection.
     pub props: serde_json::Map<String, Value>,
     pub version: Option<String>,
 }
 
-/// An edge row (`runtime_graph_edge_row`, section 6).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EdgeRow {
     pub rel_type_id: String,
@@ -214,7 +195,6 @@ pub fn decode_edge_row_value(row: &Value) -> Result<EdgeRow, Malformed> {
     })
 }
 
-/// R6: `None` for SQL NULL.
 pub fn decode_edge_row(cell: Option<&str>) -> Result<Option<EdgeRow>, Malformed> {
     match cell {
         None => Ok(None),
@@ -222,7 +202,6 @@ pub fn decode_edge_row(cell: Option<&str>) -> Result<Option<EdgeRow>, Malformed>
     }
 }
 
-/// R7: `{"edges":[row…],"more":bool}`.
 pub fn decode_incident(cell: &str) -> Result<(Vec<EdgeRow>, bool), Malformed> {
     let page = payload_json(cell, 1 << 24)?;
     let more = page.get("more").and_then(Value::as_bool).ok_or(BAD)?;
@@ -235,7 +214,6 @@ pub fn decode_incident(cell: &str) -> Result<(Vec<EdgeRow>, bool), Malformed> {
     ))
 }
 
-/// A `{identity, version, sha256}` profile pin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProfilePin {
     pub identity: String,
@@ -244,7 +222,6 @@ pub struct ProfilePin {
 }
 
 impl ProfilePin {
-    /// `ProfilePin(**value)`: exactly the three string members.
     pub fn from_native(value: &Value) -> Result<ProfilePin, Malformed> {
         let object = value.as_object().filter(|o| o.len() == 3).ok_or(BAD)?;
         let get = |n: &str| {
@@ -266,7 +243,6 @@ impl ProfilePin {
     }
 }
 
-/// R11 group context (`_runtime_context`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupContext {
     pub layout_profile: ProfilePin,
@@ -292,7 +268,6 @@ pub fn decode_group_context(cell: &str) -> Result<GroupContext, Malformed> {
     })
 }
 
-/// R5 original request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OriginalRequest {
     Expired,
@@ -317,7 +292,6 @@ pub fn decode_original_request(cell: Option<&str>) -> Result<Option<OriginalRequ
     }
 }
 
-/// One retained history event (R10 and R14 share the shape).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryEvent {
     pub content: Vec<u8>,
@@ -339,7 +313,6 @@ fn history_event(value: &Value) -> Result<HistoryEvent, Malformed> {
     })
 }
 
-/// R14 entity events: all events of one entity, sorted by (writerXid, seq).
 pub fn decode_entity_events(cell: &str) -> Result<Vec<HistoryEvent>, Malformed> {
     let value = payload_json(cell, 1 << 25)?;
     if text(&value, "outcome")? != "events" {
@@ -357,7 +330,6 @@ pub fn decode_entity_events(cell: &str) -> Result<Vec<HistoryEvent>, Malformed> 
     Ok(events)
 }
 
-/// One fact of a feed transaction (R8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FeedFact {
     pub seq: String,
@@ -376,7 +348,6 @@ pub struct FeedTransaction {
     pub facts: Vec<FeedFact>,
 }
 
-/// R8: `{"transactions":[…],"next":…}`; `next` is a position or null.
 pub fn decode_feed_page(cell: &str) -> Result<(Vec<FeedTransaction>, Value), Malformed> {
     let page = payload_json(cell, 1 << 25)?;
     let next = page.get("next").cloned().ok_or(BAD)?;
@@ -429,7 +400,6 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn lookup_payload(rel: &Release) -> Value {
-        // Shaped like read.sql's `truss-python-scalar-object/0.4` document.
         json!({"profile": "truss-python-scalar-object/0.4", "releaseId": rel.id, "releaseSha256": rel.sha256,
                "documentId": "adoc", "moduleId": "m", "recordId": "Person", "id": "13", "typeId": "4",
                "definitionPin": "pin-person", "version": "3", "catalogRevision": "2", "recordRevision": "5",
@@ -501,7 +471,6 @@ pub(crate) mod tests {
             &|v| v["retained"] =
                 json!([["k", {"kind": "localTimestamp", "text": "2026-12-08T10:11:12.123456"}]])
         ));
-        // The logical profile needs a root identity.
         assert!(mutate(
             &|v| v["profile"] = json!("truss-python-logical-object/0.1")
         ));
@@ -515,7 +484,6 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn edge_row_json(key: &str) -> Value {
-        // Shaped like `runtime_graph_edge_row`.
         json!({"relTypeId": "8", "relationshipId": "Knows", "documentId": "adoc", "moduleId": "m",
                "edgeId": "12", "edgeVersion": "1", "key": key,
                "object": {"id": "13", "typeId": "5", "version": "2",

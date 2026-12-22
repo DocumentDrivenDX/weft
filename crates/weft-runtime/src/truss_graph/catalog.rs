@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reader-catalog model (CONTRACT-020 section 4, R1).
-//!
-//! The reader catalog is `{"catalogRevision":n,"layoutProfile":…,"modules":[M…]}`.
-//! This decodes only the members the Python reference reads
-//! (`record`, `types`, `association`); everything else is ignored.
 
 use super::values::{Declared, Malformed, NodeType};
 use serde_json::Value;
@@ -51,8 +46,6 @@ pub struct Relationship {
     pub relationship_id: i64,
     pub authored_id: String,
     pub association_type_id: Option<i64>,
-    /// `(sourceType, targetType)` pairs; the catalog emits `null` when a
-    /// relationship has none.
     pub endpoints: Option<Vec<(i64, i64)>>,
 }
 
@@ -71,16 +64,13 @@ pub struct Catalog {
     pub modules: Vec<Module>,
 }
 
-/// `record(NodeType)`: the first matching record type of the first matching module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
     pub type_id: i64,
-    /// That module's properties of the type, in catalog order.
     pub properties: Vec<Property>,
     pub primary: Option<Key>,
 }
 
-/// `types()[typeId]`: the node type, its primary key and its property names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeInfo {
     pub node_type: NodeType,
@@ -88,13 +78,11 @@ pub struct TypeInfo {
     pub names: BTreeMap<i64, String>,
 }
 
-/// The catalog-only half of `association(EdgeType)`; the pins come from reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssociationShape {
     pub relation_type_id: i64,
     pub record_type: NodeType,
     pub record_type_id: i64,
-    /// The record's properties.
     pub properties: Vec<Property>,
     pub key_name: String,
     pub endpoints: Option<Vec<(i64, i64)>>,
@@ -121,8 +109,6 @@ fn list<'a>(object: &'a Value, name: &str) -> Result<&'a Vec<Value>, Malformed> 
 }
 
 impl Catalog {
-    /// Decode an R1 payload. The payload needs `catalogRevision`,
-    /// `layoutProfile` and `modules`, as `reader_catalog_in_transaction` does.
     pub fn from_payload(payload: &Value) -> Result<Catalog, Malformed> {
         if payload.get("catalogRevision").is_none() || payload.get("layoutProfile").is_none() {
             return Err(BAD);
@@ -203,8 +189,6 @@ impl Catalog {
         Ok(Catalog { modules })
     }
 
-    /// `_record`: the first module with the document and module, and in it the
-    /// first record-kind type with that record id.
     pub fn record(&self, node_type: &NodeType) -> Option<Record> {
         for module in &self.modules {
             if module.document_id != node_type.document_id
@@ -235,8 +219,6 @@ impl Catalog {
         None
     }
 
-    /// `_types`: every record type of every module; a later module overwrites
-    /// an earlier one.
     pub fn types(&self) -> BTreeMap<i64, TypeInfo> {
         let mut types = BTreeMap::new();
         for module in &self.modules {
@@ -268,9 +250,6 @@ impl Catalog {
         types
     }
 
-    /// Steps 1 and 2 of `association(EdgeType)`: the first module with the edge
-    /// type's document and module, its relationship, and the association record.
-    /// `Err` is a catalog inconsistency (the reference raises).
     pub fn association_shape(
         &self,
         document_id: &str,
@@ -321,8 +300,6 @@ impl Catalog {
 
 #[cfg(test)]
 pub(crate) fn fixture_catalog() -> Value {
-    // Shaped like `truss.reader_catalog` output (reader.sql): ids are JSON
-    // integers, `endpoints` and `associationTypeId` as built there.
     serde_json::json!({
         "catalogRevision": 2,
         "layoutProfile": {"identity": "truss-layout", "version": "0.1", "sha256": "ab"},
@@ -389,18 +366,15 @@ mod tests {
             ["id", "age", "score"]
         );
         assert_eq!(person.primary.unwrap().key_id, "person-primary");
-        // A non-record kind, an unknown record, and a mismatched module are unknown.
         assert!(catalog.record(&node("adoc", "m", "Tag")).is_none());
         assert!(catalog.record(&node("adoc", "m", "Nope")).is_none());
         assert!(catalog.record(&node("adoc", "zz", "Person")).is_none());
         assert!(catalog.record(&node("zdoc", "m", "Person")).is_none());
-        // No primary key.
         assert!(catalog
             .record(&node("adoc", "m", "Loose"))
             .unwrap()
             .primary
             .is_none());
-        // Another module's Person is a different type.
         assert_eq!(
             catalog
                 .record(&node("adoc", "other", "Person"))
@@ -418,7 +392,6 @@ mod tests {
         assert_eq!(types[&4].names[&11], "age");
         assert_eq!(types[&5].primary.as_ref().unwrap().property_ids, [20]);
         assert!(types[&7].primary.is_none());
-        // A later module overwrites an earlier one for the same type id.
         let mut payload = fixture_catalog();
         payload["modules"][1]["types"][0]["typeId"] = json!(4);
         payload["modules"][1]["properties"][0]["typeId"] = json!(4);
@@ -446,7 +419,6 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["key", "weight"]
         );
-        // A relationship without an association, an unknown one, and an unknown module.
         assert!(catalog
             .association_shape("adoc", "m", "Plain")
             .unwrap()
@@ -459,14 +431,12 @@ mod tests {
             .association_shape("adoc", "nope", "Knows")
             .unwrap()
             .is_none());
-        // The search stops at the first module with the document and module.
         let mut payload = fixture_catalog();
         let first = payload["modules"][0].clone();
         payload["modules"].as_array_mut().unwrap().push(first);
         payload["modules"][2]["relationships"][0]["authoredId"] = json!("Extra");
         let c = Catalog::from_payload(&payload).unwrap();
         assert!(c.association_shape("adoc", "m", "Extra").unwrap().is_none());
-        // An association record without exactly one key property, or without a primary key.
         let mut payload = fixture_catalog();
         payload["modules"][0]["keys"][2]["propertyIds"] = json!([20, 21]);
         assert!(Catalog::from_payload(&payload)
@@ -481,7 +451,6 @@ mod tests {
             .association_shape("adoc", "m", "Knows")
             .unwrap()
             .is_none());
-        // A key property with no name is a catalog inconsistency.
         let mut payload = fixture_catalog();
         payload["modules"][0]["keys"][2]["propertyIds"] = json!([99]);
         assert!(Catalog::from_payload(&payload)
@@ -507,7 +476,6 @@ mod tests {
         payload["modules"][0]["types"][0]["typeId"] = json!("4");
         assert!(Catalog::from_payload(&payload).is_err());
         assert!(Catalog::from_payload(&json!([])).is_err());
-        // A relationship with `endpoints: null` still decodes (no association use).
         let mut payload = fixture_catalog();
         payload["modules"][0]["relationships"][1]["endpoints"] = Value::Null;
         assert_eq!(

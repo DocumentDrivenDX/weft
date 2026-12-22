@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Pure build-time composition. Hosts explicitly select trusted adapter versions.
-/// Original ontology Subject/Record/Key source selection only; no authority.
 pub fn inspect_security_mapping_subject_key_json(request: &str, selection: &str) -> String {
     weft_core::security_mapping_transport::inspect_security_mapping_subject_key_json(
         request, selection,
     )
 }
-/// Source-bound logical mapping input only; no backend registration or permission.
 pub fn prepare_security_mapping_json(request: &str) -> String {
     weft_core::security_mapping_transport::prepare_security_mapping_json(request)
 }
@@ -385,7 +382,6 @@ mod multi_recursive_entity_tests {
     }
 }
 
-/// Explicit conformance instrumentation, available only in test-original builds.
 #[cfg(feature = "test-original")]
 pub fn compile_json_with_conformance_configuration(request: &str, configuration: &str) -> String {
     let mut factory = |catalog: &weft_core::model::Catalog,
@@ -470,9 +466,6 @@ mod ashlar_tests {
         let response: serde_json::Value = serde_json::from_str(&raw).unwrap();
         #[cfg(feature = "ashlar-databricks-candidate")]
         {
-            // Historical native evidence remains immutable. This source-owned
-            // current-release baseline was produced by frozen R22; both R22 and
-            // this successor reproduce the old golden's missing navigation profile.
             let current: serde_json::Value = serde_json::from_str(include_str!(
                 "../../../tests/engine-catalog/B006-current-r22-baseline.json"
             ))
@@ -487,9 +480,6 @@ mod ashlar_tests {
                     weft_core::mutation::canonical(&case["request"]).as_bytes()
                 )
             );
-            // The retained B006 request is UMF0.7. The current source envelope
-            // admits UMF0.10 only; never relabel or strip the old input to make
-            // its historical native success a current support claim.
             assert_eq!(case["request"]["modules"][0]["pin"]["umfVersion"], "0.7.0");
             assert_eq!(current["response"]["status"], "compiled");
             assert_eq!(response["status"], "blocked");
@@ -538,8 +528,6 @@ mod qualified_tests {
             } else {
                 cases["request"].clone()
             };
-            // Keep the public compiler case on the current compiler contract; the
-            // cross-module case is a current-UMF successor to frozen B-006 evidence.
             request["interfaceVersion"] = serde_json::json!("weft-compile/0.2.0");
             request["dialect"] = serde_json::json!("weft-sql/0.2.0");
             request["target"]["backendVersion"] = serde_json::json!("0.1.0-qualified");
@@ -567,7 +555,6 @@ mod qualified_tests {
 #[cfg(feature = "ashlar-databricks-implicit-arithmetic")]
 pub mod implicit_arithmetic;
 
-/// Explicit production PG18 original-definition composition; generic transport stays unchanged.
 #[cfg(feature = "truss-postgresql-pg18")]
 pub fn compile_truss_postgresql_json(request: &str, composition: &str) -> String {
     weft_postgresql::pg18::compile_json(request, composition)
@@ -652,7 +639,6 @@ pub fn compile_truss_runtime_page_json(
     weft_postgresql::truss_runtime::compile_page_json(request, page_size, after)
 }
 
-/// Browser transport for the same typed page compiler. No SQL interpretation.
 #[cfg(feature = "truss-postgresql-pg18")]
 pub fn compile_truss_runtime_page_transport_json(request:&str,page_size:f64,after_json:&str)->String {
     let refused=||serde_json::json!({"interfaceVersion":"weft-sql-page/0.2","status":"blocked",
@@ -690,11 +676,8 @@ mod truss_page_transport_tests {
     }
 }
 
-/// Host-configured mutation compilation; no execution authority.
 pub use weft_core::mutation::MutationRegistry;
 
-/// Install the current original Truss renderer into a host-owned mutation registry.
-/// No request can choose executable SQL or load a renderer.
 #[cfg(feature = "truss-postgresql-pg18")]
 pub fn install_truss_mutation_backend(
     registry: &mut MutationRegistry,
@@ -728,7 +711,6 @@ pub fn install_truss_mutation_backend(
         )?,
     ))
 }
-/// Lower an original selection through a previously installed host registration.
 pub fn lower_mutation_selection_json(
     registry: &MutationRegistry,
     handle: usize,
@@ -763,7 +745,6 @@ pub fn lower_mutation_selection_json(
     .map_err(|_| fail())
 }
 
-/// Separate pure relationship candidate transport. Never registers a backend or grants authority.
 #[cfg(feature = "truss-security-relationship-candidate")]
 pub fn prepare_truss_security_relationship_candidate_json(
     request: &str,
@@ -771,7 +752,6 @@ pub fn prepare_truss_security_relationship_candidate_json(
     weft_postgresql::security_relational_transport::prepare_guarded_relationship_candidate(request)
         .map(|p| p.json().to_owned())
 }
-/// Reconstruct original producer bytes and inspect supplied cells. Native completeness and release remain host obligations.
 #[cfg(feature = "truss-security-relationship-candidate")]
 pub fn inspect_truss_security_relationship_result_json(
     request: &str,
@@ -780,12 +760,10 @@ pub fn inspect_truss_security_relationship_result_json(
         .map(|v| v.to_string())
 }
 
-/// Opt-in original source read intents only. Never policy/native admission.
 #[cfg(feature = "application-lineage-candidate")]
 pub fn prepare_application_lineage_json(request: &str) -> weft_core::error::Result<String> {
     prepare_application_lineage(request).map(|p| p.json().to_owned())
 }
-/// Original in-process issued preparation. Possession is not native authority.
 #[cfg(feature = "application-lineage-candidate")]
 pub fn prepare_application_lineage(
     request: &str,
@@ -794,13 +772,6 @@ pub fn prepare_application_lineage(
         inner: std::sync::Arc::new(inner),
     })
 }
-/// Issued only by the actual core producer. No caller report constructor or serde.
-/// ```compile_fail
-/// use weft_runtime::ApplicationLineagePreparation;
-/// fn forge(inner: weft_core::application_lineage::ApplicationLineage) -> ApplicationLineagePreparation {
-///     ApplicationLineagePreparation { inner }
-/// }
-/// ```
 #[cfg(feature = "application-lineage-candidate")]
 pub struct ApplicationLineagePreparation {
     inner: std::sync::Arc<weft_core::application_lineage::ApplicationLineage>,
@@ -813,7 +784,6 @@ impl ApplicationLineagePreparation {
     pub fn source_request_json(&self) -> &str {
         self.inner.source_request_json()
     }
-    /// A separate issued presence object; .4 never enters the old designation path.
     #[cfg(feature = "current-presence-candidate")]
     pub fn prepare_current_presence(&self) -> weft_core::error::Result<CurrentPresencePreparation> {
         let prepared = weft_core::current_presence::prepare(&self.inner)?;
@@ -825,7 +795,6 @@ impl ApplicationLineagePreparation {
     pub fn current_query_designations_json(&self) -> weft_core::error::Result<String> {
         weft_core::current_query_designation::derive(&self.inner).map(|d| d.json().to_owned())
     }
-    /// Derive both original declarations before issuing a child; no input overrides.
     pub fn prepare_current_query(&self) -> weft_core::error::Result<CurrentQueryPreparation> {
         let designation = weft_core::current_query_designation::derive(&self.inner)?;
         let operands = weft_core::current_query_operands::derive(&designation)?;
@@ -836,19 +805,6 @@ impl ApplicationLineagePreparation {
         })
     }
 }
-/// Same original immutable core context. Never a native permission or imported report.
-/// ```compile_fail
-/// use weft_runtime::CurrentQueryPreparation;
-/// fn import(raw:&str)->CurrentQueryPreparation{serde_json::from_str(raw).unwrap()}
-/// ```
-/// Scoped operand borrows cannot escape the callback.
-/// ```compile_fail
-/// use weft_runtime::CurrentQueryPreparation;
-/// use weft_core::current_query_operands::CurrentQueryOperands;
-/// fn leak<'a>(p:&'a CurrentQueryPreparation)->&'a CurrentQueryOperands<'a>{
-///   p.with_context(|_,_,operands|Ok(operands)).unwrap()
-/// }
-/// ```
 #[cfg(feature = "application-lineage-candidate")]
 pub struct CurrentQueryPreparation {
     original: std::sync::Arc<weft_core::application_lineage::ApplicationLineage>,
@@ -863,18 +819,15 @@ impl CurrentQueryPreparation {
     pub fn operand_count(&self) -> usize {
         self.operand_count
     }
-    /// Derive computation inputs from the same actual original typed context.
     pub fn native_request_json(&self) -> weft_core::error::Result<String> {
         self.with_context(|_, _, operands| {
             weft_core::current_query_designation::native_request_json(operands)
         })
     }
 
-    /// Original object identity only; identical source bytes are not object custody.
     pub fn is_from(&self, original: &ApplicationLineagePreparation) -> bool {
         std::sync::Arc::ptr_eq(&self.original, &original.inner)
     }
-    /// Conditional compiler output only. No native issuer, permission or execution.
     #[cfg(feature = "current-postgresql-scalar-candidate")]
     pub fn lower_postgresql_scalar_candidate_json(
         &self,
@@ -885,7 +838,6 @@ impl CurrentQueryPreparation {
         })
     }
 
-    /// Conditional nonaggregate SQL with private source row contribution.
     #[cfg(feature = "current-postgresql-scalar-candidate")]
     pub fn lower_postgresql_current_rows_candidate_json(
         &self,
@@ -895,7 +847,6 @@ impl CurrentQueryPreparation {
             weft_postgresql::current_scalar::lower_rows(operands, binding)?.json_string()
         })
     }
-    /// Conditional current SQL with complete private contributor bags.
     #[cfg(feature = "current-postgresql-scalar-candidate")]
     pub fn lower_postgresql_current_contributors_candidate_json(
         &self,
@@ -905,7 +856,6 @@ impl CurrentQueryPreparation {
             weft_postgresql::current_scalar::lower_contributors(operands, binding)?.json_string()
         })
     }
-    /// Conditional SQL for the explicit live-original integer SUM capability.
     #[cfg(feature = "current-postgresql-scalar-candidate")]
     pub fn lower_postgresql_current_sum_candidate_json(
         &self,
@@ -915,7 +865,6 @@ impl CurrentQueryPreparation {
             weft_postgresql::current_scalar::lower_original_sum(operands, binding)?.json_string()
         })
     }
-    /// Conditional Databricks current SQL with complete private contributor bags.
     #[cfg(feature = "current-databricks-scalar-candidate")]
     pub fn lower_databricks_current_contributors_candidate_json(
         &self,
@@ -925,7 +874,6 @@ impl CurrentQueryPreparation {
             weft_databricks::current_scalar::lower(operands, binding)?.json_string()
         })
     }
-    /// Conditional Databricks SQL for the explicit original signed64 SUM context.
     #[cfg(feature = "current-databricks-scalar-candidate")]
     pub fn lower_databricks_current_sum_candidate_json(
         &self,
@@ -935,7 +883,6 @@ impl CurrentQueryPreparation {
             weft_databricks::current_scalar::lower_original_sum(operands, binding)?.json_string()
         })
     }
-    /// Explicit local Spark contributors; no target inference or SUM fallback.
     #[cfg(feature = "current-spark-scalar-candidate")]
     pub fn lower_spark_current_contributors_candidate_json(
         &self,
@@ -968,7 +915,6 @@ impl CurrentQueryPreparation {
             )
         })
     }
-    /// Conditional result comparison under independently supplied native-host premises.
     #[cfg(feature = "current-query-refinement-candidate")]
     pub fn check_postgresql_current_rows_candidate_json(
         &self,
@@ -986,7 +932,6 @@ impl CurrentQueryPreparation {
             )
         })
     }
-    /// Conditional result comparison under independently supplied native-host premises.
     #[cfg(feature = "current-query-refinement-candidate")]
     pub fn check_postgresql_current_contributors_candidate_json(
         &self,
@@ -1007,7 +952,6 @@ impl CurrentQueryPreparation {
             )
         })
     }
-    /// Conditional result comparison under independently supplied native-host premises.
     #[cfg(feature = "current-query-refinement-candidate")]
     pub fn check_postgresql_current_sum_candidate_json(
         &self,
@@ -1028,7 +972,6 @@ impl CurrentQueryPreparation {
             )
         })
     }
-    /// Conditional result comparison under independently supplied native-host premises.
     #[cfg(feature = "current-query-refinement-candidate")]
     pub fn check_databricks_current_contributors_candidate_json(
         &self,
@@ -1049,7 +992,6 @@ impl CurrentQueryPreparation {
             )
         })
     }
-    /// Conditional result comparison under independently supplied native-host premises.
     #[cfg(feature = "current-query-refinement-candidate")]
     pub fn check_databricks_current_sum_candidate_json(
         &self,
@@ -1159,12 +1101,6 @@ impl CurrentQueryPreparation {
             )
         })
     }
-    /// Trusted Rust consumer hook, not a Python callback or native admission API.
-    /// Borrowed declarations are derived over the same original context on each
-    /// scoped invocation; SQL/AST are not reparsed and caller reports are not imported.
-    /// The original factory revalidates retained opaque profile/source JSON.
-    /// A consumer still must admit native source/caller/current authority and all
-    /// effective routes, action permissions, scalar/runtime scopes and release.
     pub fn with_context<T>(
         &self,
         consume: impl FnOnce(
@@ -1217,13 +1153,11 @@ mod application_lineage_bridge_tests {
     }
 }
 
-/// Source-bound original-action designation only; no query mode or native permit.
 #[cfg(feature = "application-lineage-candidate")]
 pub fn prepare_current_query_designations_json(request: &str) -> weft_core::error::Result<String> {
     prepare_application_lineage(request)?.current_query_designations_json()
 }
 
-/// Pure browser-local catalog mapping; no store capability is accepted from JSON.
 #[cfg(feature = "truss-browser-local")]
 pub fn install_browser_mutation_backend(
     registry: &mut MutationRegistry,
@@ -1343,8 +1277,6 @@ pub fn compile_raw_read_json(request: &str) -> String {
         Some("weft.unity-current-read-request/0.4")
             | Some("weft.unity-current-read-request/0.5")
     ) {
-        // These closed owner requests intentionally have no generic `target`
-        // key. Dispatch by their exact request version before legacy routing.
         weft_databricks::unity_current_read::compile_json(request)
     } else if serde_json::from_str::<serde_json::Value>(request)
         .ok()
@@ -1442,11 +1374,6 @@ pub mod truss_graph;
 pub mod truss_host;
 #[cfg(feature = "raw-postgresql-reads")]
 pub mod engine_related_read;
-/// Original-object presence custody, not JSON import or native permission.
-/// ```compile_fail
-/// use weft_runtime::CurrentPresencePreparation;
-/// fn import(raw:&str)->CurrentPresencePreparation{serde_json::from_str(raw).unwrap()}
-/// ```
 #[cfg(feature = "current-presence-candidate")]
 pub struct CurrentPresencePreparation {
     original: std::sync::Arc<weft_core::application_lineage::ApplicationLineage>,
@@ -1463,7 +1390,6 @@ impl CurrentPresencePreparation {
     pub fn native_request_json(&self) -> weft_core::error::Result<String> {
         self.with_context(|context| context.native_request_json())
     }
-    /// Data-only requirements from the same actual retained original context.
     #[cfg(feature = "current-presence-model-requirements-candidate")]
     pub fn model_requirements_json(&self) -> weft_core::error::Result<String> {
         self.with_context(|context| {
@@ -1474,7 +1400,6 @@ impl CurrentPresencePreparation {
             )
         })
     }
-    /// Original association data from this object's retained original parent.
     #[cfg(feature = "current-presence-graph-requirements-candidate")]
     pub fn graph_requirements_json(&self) -> weft_core::error::Result<String> {
         self.with_context(|context| {
@@ -1504,8 +1429,6 @@ impl CurrentPresencePreparation {
             weft_postgresql::current_presence::check(context, binding, input)
         })
     }
-    // Re-derive only the scoped borrow over the actual retained immutable parent.
-    // No source request/SQL/AST or success JSON is imported on any method call.
     fn with_context<T>(
         &self,
         consume: impl FnOnce(

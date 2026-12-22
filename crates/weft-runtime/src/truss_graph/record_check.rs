@@ -1,86 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Stored-record checks over `records.read` output (CONTRACT-020 section 14.7).
-//!
-//! This module is a pure checker: it consumes the checked-value envelope emitted by
-//! `record_read` — exact text plus typed identity — and re-proves every stored
-//! record against the UMF metamodel that produced it. Nothing here performs I/O, drives
-//! a database or renders Truss loader SQL; the PostgreSQL adapter stays behind
-//! `records.read`.
-//!
-//! A [`RecordAudit`] is prepared once per accepted source catalog, mirroring the Truss
-//! bulk loader: the host supplies a qualified catalog context (type mappings,
-//! relationship mappings and the UMF source document texts), and the audit prepares a
-//! [`PreparedCoreRecordValues`] and a [`PreparedCoreKeyTuples`] per source document
-//! against exactly the UMF revision the loader was qualified against
-//! ([`PINNED_UMF_REV`]). Each record is then evaluated through the same evaluator and
-//! its key re-derived through the same encoder; the derived bytes must equal the stored
-//! `itemKey`, and the transport bucket spelling must equal the stored `bucketKey`.
-//!
-//! Every disagreement fails closed with a bounded [`RecordAuditError`: first diagnostic
-//! wins, details are truncated to [`DIAGNOSTIC_LIMIT`] characters, and unknown or
-//! unsupported semantics are refused rather than approximated.
-//!
-//! | Refusal code | Meaning |
-//! |---|---|
-//! | `RECORD_AUDIT_CONTEXT_INVALID` | the host-built catalog context is malformed or self-inconsistent |
-//! | `RECORD_AUDIT_UMF_RESOURCE_MISMATCH` | an engine resource differs from the pinned revision digest |
-//! | `RECORD_AUDIT_SOURCE_REFUSED` | a supplied UMF source document was refused while preparing |
-//! | `RECORD_AUDIT_PAGE_INVALID` | the page envelope is not the shape `records.read` emits |
-//! | `RECORD_AUDIT_UNKNOWN_TYPE` | a record carries a type id the context does not map |
-//! | `RECORD_AUDIT_RECORD_INVALID` | a stored item, its props or its carriers disagree with the model |
-//! | `RECORD_AUDIT_EVALUATION_REFUSED` | the UMF evaluator rejected the reconstructed field states |
-//! | `RECORD_AUDIT_KEY_DERIVED` | re-derived key or bucket bytes disagree with the stored hex |
-//! | `RECORD_AUDIT_LINK_END_INVALID` | a link endpoint's typed key disagrees with the stored endpoint key |
-//! | `RECORD_AUDIT_OPTION_INVALID` | a scan option object is not the admitted policy shape |
-//! | `RECORD_AUDIT_SCAN_POISONED` | the scan already refused operationally and can no longer be used |
-//! | `RECORD_AUDIT_RENDER_REFUSED` | the aggregate report could not be rendered as JSON text |
-//! | `STORAGE_FACT_INPUT_INVALID` | a normalized storage-facts document is not the closed `weft-storage-facts/0.1` shape |
-//!
-//! ## Findings and sampling (W3, CONTRACT-020 section 14.8)
-//!
-//! [`RecordAuditScan`] turns the fail-closed page checker into a bounded audit
-//! report. Its policy is either `full` (the default, every row proved) or a
-//! deterministic 1-in-`N` sample. Selection hashes the qualified stored identity
-//! — kind, decimal type id and item key — through SHA-256 and takes the first
-//! eight bytes as a big-endian integer modulo `N`, so the same input yields the
-//! same checked identities across page and byte boundaries and page position
-//! never decides. Every row is counted; a records.read failure propagates as a
-//! refusal and poisons the session instead of being sampled around. Per-record
-//! disagreements become bounded data findings that quote no stored value; the
-//! report carries the policy, scanned, checked and skipped counts, the total and
-//! omitted finding counts and at most [`MAX_REPORTED_FINDINGS`] findings. A clean
-//! sample reports itself as a sample only (`"verifiedFully": false`).
-//!
-//! ## Normalized storage facts (W3s, CONTRACT-020 section 14.9)
-//!
-//! [`check_storage_facts_text`] is the structural half of the audit. A backend
-//! adapter projects its physical store into one closed `weft-storage-facts/0.1`
-//! document — row counts, the ten companion-relation groups, duplicate key groups,
-//! guard-hash mismatches, loader-written metadata counters and the load receipt —
-//! and the pure checker enforces the invariants `records.read` cannot surface:
-//! orphaned or extra companions, duplicate keys, guard hashes, metadata columns,
-//! count closures and the whole-load receipt cross-check. Structural checks always
-//! run in full regardless of any item sample, issue no statements of their own on
-//! any path and never quote stored payloads; findings carry codes, adapter-chosen
-//! identity digests and bounded count details. Malformed input refuses as
-//! `STORAGE_FACT_INPUT_INVALID`.
-//!
-//! ## Context schema
-//!
-//! The context is a host-built JSON object with exactly three members:
-//!
-//! - `types`: `[{type_id, document_id, module, element,
-//!    key: {key_id, key_num, prop_ids},
-//!    props: [{prop_id, element, name}]}]`
-//! - `rels`: `[{rel_type_id, document_id, module, element,
-//!    assoc: {module, element},
-//!    endpoints: [{source: {module, element}, target: {module, element}}]}]`
-//! - `sources`: `{document_id: umf document text}`; every supplied source must be
-//!   referenced by some catalog type.
-//!
-//! every `prop_ids` entry in the key definition must name a property the type
-//! declares; property ids become the `truss.object.props` keys a stored record
-//! carries, one cell per present field and none per absent field.
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::{json, Map, Value as J};
@@ -97,10 +15,8 @@ use umf_core::{
     Context, Utf16, Value,
 };
 
-/// The UMF commit for the `umf-v0.10.22` release this audit is qualified against.
 pub const PINNED_UMF_REV: &str = "554679eb508367c4449ff989718ee335322b27f4";
 
-/// The five engine resources in [`ResourceSet::new`] order.
 pub const ENGINE_RESOURCES: [&str; 5] = [
     "spec/core/schema.json",
     "spec/core/semantic-type-reference.schema.json",
@@ -109,9 +25,6 @@ pub const ENGINE_RESOURCES: [&str; 5] = [
     "spec/metamodel/generated/domain-policy.json",
 ];
 
-/// SHA-256 digests of [`ENGINE_RESOURCES`] at [`PINNED_UMF_REV`]. A resource whose
-/// text does not hash to these values refuses instead of evaluating records against
-/// other resources.
 const PINNED_RESOURCE_DIGESTS: [&str; 5] = [
     "1bf29368c989485a1f36e723755c4c4114d8212344ca398f6d4acfb69df3d0b2",
     "6ca58a1eedef6d178cd7927d386821ace5db14b297373f9a9af02173cae14d1f",
@@ -120,25 +33,16 @@ const PINNED_RESOURCE_DIGESTS: [&str; 5] = [
     "21cb8724b6e051a0ba0277486332a4bf03b7af7a07db08845b5dd066b26cda99",
 ];
 
-/// The largest page `records.read` can emit (`max_rounds` bound on one scan).
 pub const MAX_PAGE_RECORDS: usize = 1_024;
 
-/// Diagnostic details are truncated to this many characters.
 pub const DIAGNOSTIC_LIMIT: usize = 256;
 
-/// The versioned token the scan report carries in its `audit` member.
 pub const AUDIT_RESULT_SPEC: &str = "weft-record-audit/0.1";
 
-/// The largest number of findings one scan report lists; the rest are counted in
-/// `findingsOmitted` so the report payload stays bounded.
 pub const MAX_REPORTED_FINDINGS: usize = 32;
 
-/// The largest admitted sample denominator. One-in-one would pass for full without
-/// saying so, so `sample` demands `every` from 2 through this bound.
 pub const SAMPLE_EVERY_MAX: u64 = 1_000_000;
 
-/// The byte budget `records.read` gives one SQL cell including its envelope; a page
-/// text larger than this cannot have come from the read and refuses.
 pub const PAGE_TEXT_BUDGET: usize = 8 * 1024 * 1024;
 
 const CODE_CONTEXT_INVALID: &str = "RECORD_AUDIT_CONTEXT_INVALID";
@@ -154,13 +58,9 @@ const CODE_OPTION_INVALID: &str = "RECORD_AUDIT_OPTION_INVALID";
 const CODE_SCAN_POISONED: &str = "RECORD_AUDIT_SCAN_POISONED";
 const CODE_RENDER_REFUSED: &str = "RECORD_AUDIT_RENDER_REFUSED";
 
-/// One named refusal: the code is a stable token, the detail explains it and is
-/// bounded to [`DIAGNOSTIC_LIMIT`] characters.
 #[derive(Debug)]
 pub struct RecordAuditError {
-    /// A `RECORD_AUDIT_*` token from the table above.
     pub code: &'static str,
-    /// Bounded human-readable reason.
     pub detail: String,
 }
 
@@ -183,7 +83,6 @@ impl std::fmt::Display for RecordAuditError {
 
 impl std::error::Error for RecordAuditError {}
 
-/// No extension packages are loaded, so no extension validation is owed.
 struct NoCaps;
 
 impl Capabilities for NoCaps {
@@ -192,18 +91,13 @@ impl Capabilities for NoCaps {
     }
 }
 
-/// The qualified key definition of one catalog type.
 #[derive(Clone)]
 struct KeyDef {
     key_id: String,
-    /// The host catalog's key row ordinal. Without a database connection the checker
-    /// cannot re-derive it, so it rides along in key diagnostics rather than being
-    /// re-proved here.
     key_num: i64,
     prop_ids: Vec<i64>,
 }
 
-/// One qualified record type from the catalog context.
 #[derive(Clone)]
 struct TypeDef {
     type_id: i64,
@@ -211,12 +105,10 @@ struct TypeDef {
     module: String,
     element: String,
     key: KeyDef,
-    /// Catalog-order `(prop_id, field element, property name)` triples.
     prop_order: Vec<(i64, String, String)>,
     by_name: HashMap<String, i64>,
 }
 
-/// One relationship mapping from the catalog context.
 #[derive(Clone)]
 struct RelDef {
     rel_type_id: i64,
@@ -226,26 +118,18 @@ struct RelDef {
     pairs: Vec<((String, String), (String, String))>,
 }
 
-/// Per-source-document prepared evaluator and key encoder, prepared once.
 struct DocPrep {
     values: PreparedCoreRecordValues,
     keys: PreparedCoreKeyTuples,
 }
 
-/// What one checked page proved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PageReport {
-    /// Records in the page.
     pub records: usize,
-    /// Node records among them.
     pub nodes: usize,
-    /// Link records among them.
     pub links: usize,
 }
 
-/// A prepared audit: one engine, one registry, the catalog mappings and one
-/// [`DocPrep`] per source document. Preparation happens once per accepted source;
-/// [`Self::check_page`] then proves whole pages without re-preparing anything.
 pub struct RecordAudit {
     engine: Engine,
     registry: Registry,
@@ -256,18 +140,15 @@ pub struct RecordAudit {
     docs: HashMap<String, DocPrep>,
 }
 
-/// Parse UMF JSON text; a malformed payload is a named refusal, never a panic.
 fn parse_umf(code: &'static str, text: &str) -> Result<Value, RecordAuditError> {
     read_json_value(&text.encode_utf16().collect::<Vec<_>>(), Format::Json, &mut Context::ordinary())
         .map_err(|e| refuse(code, format!("{} {}", e.code, e.message.to_utf8().unwrap_or_default())))
 }
 
-/// Lowercase hex rendering, as PostgreSQL `encode(..., 'hex')` emits.
 fn canonical_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// Parse even-length lowercase hex; odd length or any non-hex digit refuses.
 fn unhex(s: &str) -> Option<Vec<u8>> {
     if s.len() % 2 != 0 || !s.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) {
         return None;
@@ -278,14 +159,10 @@ fn unhex(s: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-/// Whether `s` is a non-empty even-length lowercase hex string.
 fn is_hex(s: &str) -> bool {
     !s.is_empty() && unhex(s).is_some()
 }
 
-/// PostgreSQL jsonb::text: object keys ordered by (length, bytes), `, ` and `: `.
-/// Item and props text must round-trip through this rendering unchanged, which is
-/// what makes the stored text an exact carrier rather than a lossy projection.
 fn jb(v: &J) -> String {
     match v {
         J::Object(m) => {
@@ -304,8 +181,6 @@ fn jb(v: &J) -> String {
     }
 }
 
-/// Refuse any string carrying U+0000 before doing work with it; recurses through
-/// arrays and objects.
 fn ensure_no_nul(value: &J, at: &str, code: &'static str) -> Result<(), RecordAuditError> {
     match value {
         J::String(s) => {
@@ -328,7 +203,6 @@ fn ensure_no_nul(value: &J, at: &str, code: &'static str) -> Result<(), RecordAu
     Ok(())
 }
 
-/// Read one named member of an evaluation result as UTF-8 text when it is a string.
 fn umf_text(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => s.to_utf8().ok(),
@@ -336,7 +210,6 @@ fn umf_text(v: &Value) -> Option<String> {
     }
 }
 
-/// Read one named member of an evaluation result object.
 fn umf_member<'a>(v: &'a Value, name: &str) -> Option<&'a Value> {
     match v {
         Value::Object(members) => members.iter().find(|(k, _)| k == &Utf16::from(name)).map(|(_, v)| v),
@@ -345,11 +218,6 @@ fn umf_member<'a>(v: &'a Value, name: &str) -> Option<&'a Value> {
 }
 
 impl RecordAudit {
-    /// Prepare one audit from a host-built catalog context and the five engine
-    /// resource texts, in [`ENGINE_RESOURCES`] order. Every resource is digest-checked
-    /// against [`PINNED_RESOURCE_DIGESTS`] first, so a tree that drifted from
-    /// [`PINNED_UMF_REV`] refuses instead of evaluating records against other
-    /// resources. Each referenced source document is prepared exactly once here.
     pub fn prepare(context: &J, resources: [&str; 5]) -> Result<Self, RecordAuditError> {
         ensure_no_nul(context, "audit context", CODE_CONTEXT_INVALID)?;
         let mut parsed = Vec::with_capacity(ENGINE_RESOURCES.len());
@@ -413,8 +281,6 @@ impl RecordAudit {
                 return Err(refuse(CODE_CONTEXT_INVALID, format!("duplicate relationship {}.{}", rel.module, rel.element)));
             }
         }
-        // Prepare each referenced source document exactly once, in a deterministic
-        // order so refusals do not depend on hash iteration.
         let referenced: HashSet<String> = types_by_type.values().map(|ty| ty.document_id.clone()).collect();
         for doc_id in parts.sources.keys() {
             if !referenced.contains(doc_id) {
@@ -441,9 +307,6 @@ impl RecordAudit {
         Ok(Self { engine, registry, types_by_type, types_by_id, rels_by_type_id, rels_by_assoc, docs })
     }
 
-    /// Check one `records.read` success page: exactly `{"records": [...],
-    /// "continuation": ...}`. The continuation token is passed through untouched;
-    /// only its shape is proved. The first disagreement aborts the whole page.
     pub fn check_page(&self, page: &J) -> Result<PageReport, RecordAuditError> {
         let m = obj_of(page, CODE_PAGE_INVALID, "page")?;
         if !exact_members(m, &["records", "continuation"]) {
@@ -470,36 +333,26 @@ impl RecordAudit {
         Ok(PageReport { records: records.len(), nodes, links })
     }
 
-    /// Check one page given as the text `records.read` returned.
     pub fn check_page_text(&self, page: &str) -> Result<PageReport, RecordAuditError> {
         let parsed: J = serde_json::from_str(page)
             .map_err(|e| refuse(CODE_PAGE_INVALID, format!("page text does not parse: {e}")))?;
         self.check_page(&parsed)
     }
 
-    /// Share one prepared audit so sessions can outlive the preparing scope and be
-    /// handed to hosts that carry the audit by reference.
     pub fn into_shared(self) -> Arc<RecordAudit> {
         Arc::new(self)
     }
 
-    /// Prepare one shared audit from the text forms a host carries: one catalog
-    /// context document and the five engine resource texts in [`ENGINE_RESOURCES`] order.
     pub fn prepare_text(context: &str, resources: [&str; 5]) -> Result<Arc<RecordAudit>, RecordAuditError> {
         let context: J = serde_json::from_str(context)
             .map_err(|e| refuse(CODE_CONTEXT_INVALID, format!("the context text does not parse: {e}")))?;
         Ok(Self::prepare(&context, resources)?.into_shared())
     }
 
-    /// Start one bounded scan session over this shared audit's prepared proof with
-    /// the admitted option object, or no options for the default full policy.
     pub fn scan(this: Arc<Self>, options: Option<&J>) -> Result<RecordAuditScan, RecordAuditError> {
         RecordAuditScan::new(this, options)
     }
 
-    /// Derive the native key-tuple hex of one type's key carriers through exactly the
-    /// encoder that wrote the stored rows' key bytes, so a host preflight can compare
-    /// its own derivation against what the loader would store. Renders nothing.
     pub fn canary_key_hex(&self, module: &str, element: &str, carriers: &[J]) -> Result<String, RecordAuditError> {
         let ty = self
             .types_by_type
@@ -515,7 +368,6 @@ impl RecordAudit {
         self.derive_key_hex(ty, carriers, CODE_KEY_DERIVED)
     }
 
-    /// Re-derive one type's key hex through its document's prepared encoder.
     fn derive_key_hex(&self, ty: &TypeDef, carriers: &[J], code: &'static str) -> Result<String, RecordAuditError> {
         let doc = self.docs.get(&ty.document_id).ok_or_else(|| {
             refuse(CODE_CONTEXT_INVALID, format!("no prepared document for {}", ty.document_id))
@@ -537,19 +389,13 @@ impl RecordAudit {
     }
 }
 
-/// The audit's check policy: prove every row, or prove a deterministic 1-in-`N`
-/// sample selected by the stable digest of each row's qualified stored identity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SamplePolicy {
-    /// Prove every row; the default.
     Full,
-    /// Prove one row in `every`, chosen by [`identity_digest`] modulo `every`.
     Every(u64),
 }
 
 impl SamplePolicy {
-    /// The report rendering of this policy: `{"mode":"full"}` or
-    /// `{"mode":"sample","every":n}`.
     pub fn to_json(&self) -> J {
         match self {
             SamplePolicy::Full => json!({"mode": "full"}),
@@ -558,10 +404,6 @@ impl SamplePolicy {
     }
 }
 
-/// Parse one scan option object. Admitted shapes are exactly `{"mode":"full"}`
-/// and `{"mode":"sample","every":n}` with `n` an integer from 2 through
-/// [`SAMPLE_EVERY_MAX`]; `None` or JSON null selects [`SamplePolicy::Full`].
-/// Anything else refuses as `RECORD_AUDIT_OPTION_INVALID`.
 pub fn parse_sample_policy(options: Option<&J>) -> Result<SamplePolicy, RecordAuditError> {
     const CODE: &str = CODE_OPTION_INVALID;
     let Some(options) = options else { return Ok(SamplePolicy::Full) };
@@ -596,19 +438,10 @@ pub fn parse_sample_policy(options: Option<&J>) -> Result<SamplePolicy, RecordAu
     }
 }
 
-/// The stable digest of one qualified stored identity: SHA-256 over the UTF-8 bytes
-/// of `kind|typeId|itemKey`, rendered lowercase hex. Kind and item key admit no
-/// pipe characters and the type id is a canonical decimal string, so the joining is
-/// unambiguous. Page position and byte boundaries never enter the digest.
 pub fn identity_digest(kind: &str, type_id: &str, item_key: &str) -> String {
     canonical_hex(&Sha256::digest(format!("{kind}|{type_id}|{item_key}").as_bytes()))
 }
 
-/// Whether one identity falls inside the sample: full proves everything; a sample
-/// takes the first eight digest bytes as a big-endian integer and keeps the row
-/// when that integer modulo `every` is zero. The decision depends on the identity
-/// alone, so the same input yields the same checked identities wherever the rows
-/// arrive.
 pub fn sample_selected(digest_hex: &str, policy: SamplePolicy) -> bool {
     match policy {
         SamplePolicy::Full => true,
@@ -626,18 +459,10 @@ pub fn sample_selected(digest_hex: &str, policy: SamplePolicy) -> bool {
     }
 }
 
-/// One bounded data finding: a stable refusal code, the stable digest of the
-/// affected qualified stored identity when that identity was proved (`None` when
-/// the record could not even name one), and a detail bounded to
-/// [`DIAGNOSTIC_LIMIT`] characters that quotes no stored item or props value.
 #[derive(Debug, Clone)]
 pub struct AuditFinding {
-    /// A per-record `RECORD_AUDIT_*` token, never an operational one.
     pub code: &'static str,
-    /// Lowercase-hex [`identity_digest`] of the affected row, or null when the row
-    /// could not name a qualified identity.
     pub identity: Option<String>,
-    /// Bounded reason; no stored value rides along.
     pub detail: String,
 }
 
@@ -647,8 +472,6 @@ impl AuditFinding {
     }
 }
 
-/// The qualified stored identity one record names, proved at the sampling gate:
-/// kind node or link, canonical decimal type id, non-empty lowercase-hex item key.
 struct GateIdentity {
     kind: String,
     type_id: String,
@@ -669,9 +492,6 @@ fn gate_identity(record: &J) -> Result<GateIdentity, RecordAuditError> {
     if kind != "node" && kind != "link" {
         return Err(refuse(CODE, "kind must be node or link"));
     }
-    // The gate and check_record apply one typeId rule: a canonical i32 decimal
-    // string. Parsing the same bound here keeps an overflow id from slipping past
-    // sampling as "skipped" while the full checker would refuse it.
     let type_id = member("typeId")?.to_string();
     let type_id_num: i32 = type_id.parse().map_err(|_| refuse(CODE, "typeId must be an integer string"))?;
     if type_id != type_id_num.to_string() {
@@ -684,11 +504,6 @@ fn gate_identity(record: &J) -> Result<GateIdentity, RecordAuditError> {
     Ok(GateIdentity { kind, type_id, item_key })
 }
 
-/// One bounded audit session over prepared pages. [`Self::feed_page`] counts every
-/// row, propagates every operational failure as a named refusal that poisons the
-/// session, and collects per-record disagreements as bounded data findings under
-/// the [`SamplePolicy`] chosen once at construction. [`Self::finish`] renders the
-/// aggregate report; a poisoned session refuses instead of reporting.
 pub struct RecordAuditScan {
     audit: Arc<RecordAudit>,
     policy: SamplePolicy,
@@ -698,15 +513,10 @@ pub struct RecordAuditScan {
     findings_total: usize,
     kept: Vec<AuditFinding>,
     poisoned: bool,
-    /// True once the last accepted page carried a null continuation, proving the
-    /// session consumed a terminal page. A scan that stopped on a continuation
-    /// token, or never took any page, cannot claim full coverage.
     last_page_terminal: bool,
 }
 
 impl RecordAuditScan {
-    /// Construct one session: prepare nothing (the audit is prepared once by the
-    /// host), parse the option object, and start counting at zero.
     pub fn new(audit: Arc<RecordAudit>, options: Option<&J>) -> Result<Self, RecordAuditError> {
         Ok(Self {
             audit,
@@ -721,8 +531,6 @@ impl RecordAuditScan {
         })
     }
 
-    /// Construct one session from the option text a host carries: absent or null
-    /// selects the documented default full policy.
     pub fn from_options_text(audit: Arc<RecordAudit>, options: Option<&str>) -> Result<Self, RecordAuditError> {
         let parsed = match options {
             None => None,
@@ -734,15 +542,10 @@ impl RecordAuditScan {
         Self::new(audit, parsed.as_ref())
     }
 
-    /// The policy this session reports.
     pub fn policy(&self) -> SamplePolicy {
         self.policy
     }
 
-    /// Feed one checked `records.read` success page. Operational failures (an
-    /// unparseable text, a malformed envelope, an over-bound page) refuse with a
-    /// `RECORD_AUDIT_PAGE_INVALID` code and poison the session; data disagreements
-    /// become findings and never stop the page.
     pub fn feed_page(&mut self, page: &J) -> Result<(), RecordAuditError> {
         if self.poisoned {
             return Err(refuse(CODE_SCAN_POISONED, "the scan already refused operationally; start a new scan"));
@@ -771,14 +574,10 @@ impl RecordAuditScan {
         for record in records {
             self.scan_record(record);
         }
-        // The page is accepted whole; its continuation now proves whether the scan
-        // reached a terminal page or stopped mid-read.
         self.last_page_terminal = matches!(m.get("continuation"), Some(J::Null) | None);
         Ok(())
     }
 
-    /// Feed one page given as the text `records.read` returned. Text beyond the
-    /// read's 8 MiB cell budget cannot have come from the read and refuses.
     pub fn feed_page_text(&mut self, page: &str) -> Result<(), RecordAuditError> {
         if self.poisoned {
             return Err(refuse(CODE_SCAN_POISONED, "the scan already refused operationally; start a new scan"));
@@ -795,8 +594,6 @@ impl RecordAuditScan {
         }
     }
 
-    /// Render the bounded aggregate report. A poisoned session refuses instead of
-    /// reporting partial numbers.
     pub fn finish(&self) -> Result<J, RecordAuditError> {
         if self.poisoned {
             return Err(refuse(CODE_SCAN_POISONED, "the scan already refused operationally; start a new scan"));
@@ -804,10 +601,6 @@ impl RecordAuditScan {
         Ok(json!({
             "audit": AUDIT_RESULT_SPEC,
             "policy": self.policy.to_json(),
-            // A full scan claims full verification only when nothing remains and the
-            // last accepted page was terminal: any finding keeps this false, and a
-            // scan that stopped on a continuation token or never took a page did not
-            // prove coverage of the store (contract 14.8).
             "verifiedFully": self.policy == SamplePolicy::Full && self.findings_total == 0 && self.last_page_terminal,
             "scanned": self.scanned,
             "checked": self.checked,
@@ -818,25 +611,17 @@ impl RecordAuditScan {
         }))
     }
 
-    /// Render the bounded aggregate report as JSON text.
     pub fn finish_text(&self) -> Result<String, RecordAuditError> {
         let report = self.finish()?;
         serde_json::to_string(&report)
             .map_err(|e| refuse(CODE_RENDER_REFUSED, format!("the report does not render: {e}")))
     }
 
-    /// Record one operational refusal: poison the session so neither further feeds
-    /// nor the report can paper over it, then hand the refusal to the host.
     fn fail(&mut self, error: RecordAuditError) -> Result<(), RecordAuditError> {
         self.poisoned = true;
         Err(error)
     }
 
-    /// Count and classify one record row. The identity gate runs before the sample
-    /// decision because sampling needs a proved identity; a gate failure is a data
-    /// finding counted as checked, since the row was examined and found invalid
-    /// rather than skipped. Only rows with a proved identity that the sample passed
-    /// over count as skipped.
     fn scan_record(&mut self, record: &J) {
         self.scanned += 1;
         let gated = match gate_identity(record) {
@@ -853,10 +638,6 @@ impl RecordAuditScan {
             return;
         }
         self.checked += 1;
-        // Position plays no part in what gets proved nor in what a finding says: the
-        // report stays identical across page groupings and byte renderings, so the
-        // positional prefix the checker writes is stripped and the finding rides the
-        // identity digest alone.
         let position = self.scanned - 1;
         if let Err(error) = self.audit.check_record(record, position) {
             let prefix = format!("record {position}");
@@ -869,8 +650,6 @@ impl RecordAuditScan {
         }
     }
 
-    /// Append one bounded data finding, keeping at most [`MAX_REPORTED_FINDINGS`]
-    /// in encounter order and counting every finding toward the total.
     fn record_finding(&mut self, code: &'static str, identity: Option<String>, detail: String) {
         self.findings_total += 1;
         if self.kept.len() < MAX_REPORTED_FINDINGS {
@@ -879,7 +658,6 @@ impl RecordAuditScan {
     }
 }
 
-/// The catalog context split into its three admitted parts.
 struct CatalogParts {
     types: Vec<TypeDef>,
     rels: Vec<RelDef>,
@@ -917,8 +695,6 @@ fn pair_of(v: &J, code: &'static str, what: &str) -> Result<(String, String), Re
     ))
 }
 
-/// Parse and prove the host-built catalog context. Everything not admitted here is
-/// refused; nothing is approximated downstream.
 fn parse_context(context: &J) -> Result<CatalogParts, RecordAuditError> {
     const CODE: &str = CODE_CONTEXT_INVALID;
     let m = obj_of(context, CODE, "context")?;
@@ -1053,27 +829,17 @@ fn parse_context(context: &J) -> Result<CatalogParts, RecordAuditError> {
     Ok(CatalogParts { types, rels, sources })
 }
 
-/// One parsed item's proved shape: key cells' carriers in key order, and the named
-/// (non-key) cells by property name.
 struct BodyProof {
     carriers: Vec<J>,
     named: Map<String, J>,
-    /// For links: the proved `(module, element)` pair of each endpoint, source first.
     endpoints: Option<((String, String), (String, String))>,
 }
 
-/// The transport spelling `truss.object_key_bucket.key_bytes` carries as its UTF-8
-/// bytes: the key hex prefixed by the tuple profile name. `bucketKey` is the hex of
-/// those very bytes; the SHA-256 of them is a different thing entirely — it only ever
-/// reaches the guard column (`key_bucket_guard` / `key_sha256`), never `bucketKey`.
 fn transport_spelling(item_key_hex: &str) -> String {
     format!("umf-key-tuple-v1:hex:{item_key_hex}")
 }
 
 impl RecordAudit {
-    /// Route one record by kind and type id, then prove it. Returns `"node"` or
-    /// `"link"`. Node records must map to a plain catalog type; link records must
-    /// map to a relationship; anything else refuses rather than guessing.
     fn check_record(&self, record: &J, position: usize) -> Result<&'static str, RecordAuditError> {
         const CODE: &str = CODE_RECORD_INVALID;
         let at = format!("record {position}");
@@ -1139,8 +905,6 @@ impl RecordAudit {
         Ok(routed)
     }
 
-    /// Prove one node item: exact-text carriers, qualified triple, key cells, named
-    /// values, props agreement, evaluation, derived key bytes and bucket bytes.
     fn check_node(&self, ty: &TypeDef, item_text: &str, props_text: &str, item_key: &str, bucket_key: &str, at: &str) -> Result<(), RecordAuditError> {
         let body = self.prove_item_body("node", ty.document_id.as_str(), ty.module.as_str(), ty.element.as_str(), item_text, at, None)?;
         self.prove_props_and_evaluate(ty, &body, props_text, at)?;
@@ -1148,8 +912,6 @@ impl RecordAudit {
         Ok(())
     }
 
-    /// Prove one link item: the association body plus both typed endpoints proved
-    /// against their own types' prepared key encoders and the stored endpoint keys.
     #[allow(clippy::too_many_arguments)]
     fn check_link(&self, rel: &RelDef, assoc: &TypeDef, item_text: &str, props_text: &str, item_key: &str, bucket_key: &str, source_key: &str, target_key: &str, at: &str) -> Result<(), RecordAuditError> {
         let body = self.prove_item_body("link", rel.document_id.as_str(), rel.module.as_str(), rel.element.as_str(), item_text, at, Some((source_key, target_key)))?;
@@ -1164,12 +926,6 @@ impl RecordAudit {
         Ok(())
     }
 
-    /// Parse one stored item text, prove its jsonb::text round-trip, its single
-    /// member body, the qualified type triple, version, key cells and named values.
-    /// Link bodies additionally carry resolved `source`/`target` endpoint objects,
-    /// each proved against its own declared type and the stored endpoint key hex;
-    /// whether the two resolved sides are mates is decided by the caller, which owns
-    /// the relationship's declared endpoint pairs.
     fn prove_item_body(&self, kind: &str, document_id: &str, module: &str, element: &str, item_text: &str, at: &str, endpoints: Option<(&str, &str)>) -> Result<BodyProof, RecordAuditError> {
         const CODE: &str = CODE_RECORD_INVALID;
         let item: J = serde_json::from_str(item_text).map_err(|e| refuse(CODE, format!("{at}.item does not parse: {e}")))?;
@@ -1234,10 +990,6 @@ impl RecordAudit {
         Ok(BodyProof { carriers, named: named_cells, endpoints: ends })
     }
 
-    /// Prove one resolved endpoint object: its qualified triple must resolve to a
-    /// catalog type, and re-deriving its key carriers through that type's encoder
-    /// must equal the stored endpoint key hex. Returns the proved `(module, element)`
-    /// so the caller can check the two sides are mates in one declared pair.
     fn prove_endpoint(&self, end: &J, stored_key: &str, side: &str, at: &str) -> Result<(String, String), RecordAuditError> {
         const CODE: &str = CODE_LINK_END_INVALID;
         let em = obj_of(end, CODE, &format!("{at}.endpoint {side}"))?;
@@ -1274,11 +1026,6 @@ impl RecordAudit {
         Ok((st.module.clone(), st.element.clone()))
     }
 
-    /// Prove the stored props agree with the item's present cells exactly — same
-    /// property ids, same cells, nothing extra, nothing missing — then reconstruct
-    /// the field-state array in catalog order and run it through the prepared
-    /// evaluator. Absent fields stay absent; an explicit null cell is a present
-    /// field whose value is null, and only nullability admits it.
     fn prove_props_and_evaluate(&self, ty: &TypeDef, body: &BodyProof, props_text: &str, at: &str) -> Result<(), RecordAuditError> {
         const CODE: &str = CODE_RECORD_INVALID;
         let props: J = serde_json::from_str(props_text).map_err(|e| refuse(CODE, format!("{at}.props does not parse: {e}")))?;
@@ -1313,7 +1060,6 @@ impl RecordAudit {
         if seen.len() != expected.len() {
             return Err(refuse(CODE, format!("{at}.props presents {} properties, the item presents {}", seen.len(), expected.len())));
         }
-        // Reconstruct the field-state array in catalog order and evaluate.
         let doc = self.docs.get(&ty.document_id).ok_or_else(|| {
             refuse(CODE_CONTEXT_INVALID, format!("no prepared document for {}", ty.document_id))
         })?;
@@ -1331,9 +1077,6 @@ impl RecordAudit {
         })?;
         let valid = umf_member(&result, "validation").and_then(|v| umf_member(v, "valid")) == Some(&Value::Bool(true));
         if !valid {
-            // The evaluator's own error diagnostics are what tell a required field
-            // left absent apart from one carrying an explicit null, so the first
-            // error diagnostic names the failure inside the bounded detail.
             let mut detail = "the UMF evaluator rejected the reconstructed field states".to_string();
             if let Some(Value::Array(diags)) = umf_member(&result, "validation").and_then(|v| umf_member(v, "diagnostics")) {
                 if let Some(first) = diags.iter().find(|d| umf_member(d, "severity").and_then(umf_text).as_deref() == Some("error")) {
@@ -1348,8 +1091,6 @@ impl RecordAudit {
         Ok(())
     }
 
-    /// Re-derive the item key and the transport bucket spelling; both must equal the
-    /// stored hex exactly.
     fn prove_key_bytes(&self, ty: &TypeDef, carriers: &[J], item_key: &str, bucket_key: &str, code: &'static str, at: &str) -> Result<(), RecordAuditError> {
         let derived = self.derive_key_hex(ty, carriers, code)?;
         if derived != item_key {
@@ -1363,9 +1104,6 @@ impl RecordAudit {
     }
 }
 
-/// Prove one scalar cell of the shape `truss.valid_scalar_cell` admits: kind-tagged
-/// with exactly the members its family carries. Binary text is standard base64 and
-/// must round-trip canonically.
 fn prove_cell(cell: &J, code: &'static str, at: &str) -> Result<(), RecordAuditError> {
     let cm = obj_of(cell, code, at)?;
     let kind = cm.get("kind").and_then(J::as_str).ok_or_else(|| refuse(code, format!("{at}.kind must be a string")))?;
@@ -1404,8 +1142,6 @@ fn prove_cell(cell: &J, code: &'static str, at: &str) -> Result<(), RecordAuditE
     Ok(())
 }
 
-/// One admitted cell rendered back as its UMF carrier: JSON null for the null cell,
-/// otherwise exactly one typed wrapper the loader's `cell_of` came from.
 fn reverse_cell(cell: &J) -> Result<J, RecordAuditError> {
     const CODE: &str = CODE_RECORD_INVALID;
     let cm = obj_of(cell, CODE, "cell")?;
@@ -1431,20 +1167,11 @@ fn reverse_cell(cell: &J) -> Result<J, RecordAuditError> {
     }
 }
 
-/// A stored props cell rendered back as its UMF carrier, with the same family rules.
 fn cell_to_carrier(cell: &J, code: &'static str, at: &str) -> Result<J, RecordAuditError> {
     prove_cell(cell, code, at)?;
     reverse_cell(cell)
 }
 
-// ---------------------------------------------------------------------------
-// Normalized storage facts (W3s, CONTRACT-020 section 14.9)
-// ---------------------------------------------------------------------------
-
-/// The wire-spec token of a normalized storage-facts document. A backend adapter
-/// projects its physical store into this closed shape; the pure checker below owns
-/// only the fact schema and the structural invariants on top of it, so it runs on
-/// any conforming backend without knowing the physical projection.
 pub const STORAGE_FACTS_SPEC: &str = "weft-storage-facts/0.1";
 
 const CODE_STORAGE_FACT_INVALID: &str = "STORAGE_FACT_INPUT_INVALID";
@@ -1456,9 +1183,6 @@ const FINDING_METADATA: &str = "STORAGE_FACT_METADATA";
 const FINDING_COUNT_MISMATCH: &str = "STORAGE_FACT_COUNT_MISMATCH";
 const FINDING_RECEIPT_MISMATCH: &str = "STORAGE_FACT_RECEIPT_MISMATCH";
 
-/// The closed set of companion relations, in canonical finding order. Every
-/// document enumerates each relation exactly once; `rows` counts stored rows on
-/// the left whose counterpart on the right is missing.
 const COMPANION_RELATIONS: [&str; 10] = [
     "item_without_object",
     "object_without_item",
@@ -1477,17 +1201,13 @@ const DUPLICATE_MEMBERS: [&str; 2] = ["bucketKeys", "itemKeys"];
 const GUARD_MEMBERS: [&str; 1] = ["hashMismatched"];
 const METADATA_MEMBERS: [&str; 4] = ["objectColumns", "itemColumns", "keySpellings", "edgeEndTypes"];
 
-/// The bound on how many identity digests one companion group may name.
 const MAX_COMPANION_EXAMPLES: usize = 8;
 
-/// One parsed companion group: the discrepancy count plus the adapter's bounded
-/// sample of affected identity digests (never stored payloads).
 struct CompanionGroup {
     rows: u64,
     examples: Vec<String>,
 }
 
-/// The seven row-count carriers, each an exact canonical decimal string.
 struct ParsedCounts {
     objects: u64,
     items: u64,
@@ -1498,22 +1218,15 @@ struct ParsedCounts {
     edges: u64,
 }
 
-/// One fully proved storage-facts document, ready for evaluation.
 struct ParsedFacts {
-    /// `(recordCount, exact text carrier)` when a load receipt exists.
     receipt: Option<(u64, String)>,
     counts: ParsedCounts,
-    /// One group per [`COMPANION_RELATIONS`] entry, in canonical order.
     companions: Vec<CompanionGroup>,
-    /// `[bucketKeys, itemKeys]` duplicate-key group counts.
     duplicates: [u64; 2],
     guard_mismatch: u64,
-    /// `[objectColumns, itemColumns, keySpellings, edgeEndTypes]`.
     metadata: [u64; 4],
 }
 
-/// One canonical decimal carrier: `"0"` or digits without a leading zero, within
-/// `u64`. Anything else refuses rather than passing as a silent rewrite.
 fn facts_decimal(v: &J, what: &str) -> Result<u64, RecordAuditError> {
     const CODE: &str = CODE_STORAGE_FACT_INVALID;
     let s = text_of(v, CODE, what)?;
@@ -1526,8 +1239,6 @@ fn facts_decimal(v: &J, what: &str) -> Result<u64, RecordAuditError> {
     s.parse::<u64>().map_err(|_| refuse(CODE, format!("{what} exceeds the u64 bound")))
 }
 
-/// A companion example is a lowercase-hex digest the adapter chose for the affected
-/// row identity: nonempty, even length, at most 64 characters.
 fn prove_digest(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 64
@@ -1535,8 +1246,6 @@ fn prove_digest(s: &str) -> bool {
         && s.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
 }
 
-/// Parse and prove one normalized storage-facts document. Everything not admitted
-/// here is refused; nothing is approximated downstream.
 fn parse_storage_facts(root: &J) -> Result<ParsedFacts, RecordAuditError> {
     const CODE: &str = CODE_STORAGE_FACT_INVALID;
     let m = obj_of(root, CODE, "storage facts")?;
@@ -1547,8 +1256,6 @@ fn parse_storage_facts(root: &J) -> Result<ParsedFacts, RecordAuditError> {
         return Err(refuse(CODE, format!("facts token must be {STORAGE_FACTS_SPEC}")));
     }
 
-    // The receipt is either explicitly absent or present with an exact count; the
-    // two states are different claims and never collapse into one another.
     let receipt_m = obj_of(member_of(m, "receipt", CODE, "receipt")?, CODE, "receipt")?;
     let state = text_of(member_of(receipt_m, "state", CODE, "receipt")?, CODE, "receipt state")?;
     let receipt = match state {
@@ -1584,8 +1291,6 @@ fn parse_storage_facts(root: &J) -> Result<ParsedFacts, RecordAuditError> {
         edges: get_count("edges")?,
     };
 
-    // Companions: exactly one group per closed relation, in any order; every
-    // relation must be enumerated so coverage is explicit, zero rows included.
     let list = member_of(m, "companions", CODE, "companions")?
         .as_array()
         .ok_or_else(|| refuse(CODE, "companions must be an array"))?;
@@ -1658,10 +1363,6 @@ fn parse_storage_facts(root: &J) -> Result<ParsedFacts, RecordAuditError> {
     Ok(ParsedFacts { receipt, counts, companions, duplicates, guard_mismatch, metadata })
 }
 
-/// Evaluate one proved document into the bounded report. Findings come in a fixed
-/// canonical order — companion groups, duplicate groups, guard hashes, metadata
-/// counters, count bounds, closure identities, receipt cross-check — so hosts can
-/// compare reports across runs and backends deterministically.
 fn evaluate_storage_facts(p: &ParsedFacts) -> J {
     let mut total = 0usize;
     let mut kept: Vec<AuditFinding> = Vec::new();
@@ -1673,12 +1374,6 @@ fn evaluate_storage_facts(p: &ParsedFacts) -> J {
     };
     let c = &p.counts;
 
-    // 1. Companion groups in canonical relation order. A group with named examples
-    // reports one identity-carrying finding per example; a group without them
-    // reports once at group level. Neither ever quotes a stored payload. Examples
-    // can only describe rows the group actually counted: naming more identities
-    // than rows — any example over a zero-row group included — contradicts itself
-    // and reports as one clear finding rather than one per example.
     for (relation, group) in COMPANION_RELATIONS.iter().zip(&p.companions) {
         if group.examples.is_empty() {
             if group.rows > 0 {
@@ -1699,7 +1394,6 @@ fn evaluate_storage_facts(p: &ParsedFacts) -> J {
         }
     }
 
-    // 2. Duplicate key groups.
     if p.duplicates[0] > 0 {
         emit(FINDING_DUPLICATE, None, format!("duplicate bucket-key groups: {}", p.duplicates[0]));
     }
@@ -1707,12 +1401,10 @@ fn evaluate_storage_facts(p: &ParsedFacts) -> J {
         emit(FINDING_DUPLICATE, None, format!("duplicate item-key groups: {}", p.duplicates[1]));
     }
 
-    // 3. Guard hashes: guard rows whose stored digest disagrees with their bucket.
     if p.guard_mismatch > 0 {
         emit(FINDING_GUARD_HASH, None, format!("guard rows whose stored hash disagrees with the bucket digest: {}", p.guard_mismatch));
     }
 
-    // 4. Loader-written metadata columns and spellings records.read never surfaces.
     let metadata_findings = [
         ("object rows with unexpected loader-written columns", p.metadata[0]),
         ("item rows with unexpected loader-written columns", p.metadata[1]),
@@ -1725,7 +1417,6 @@ fn evaluate_storage_facts(p: &ParsedFacts) -> J {
         }
     }
 
-    // 5. Bounds: every counter stays within the host relation it counts against.
     let bounds: [(&str, u64, u64); 18] = [
         (COMPANION_RELATIONS[0], p.companions[0].rows, c.items),
         (COMPANION_RELATIONS[1], p.companions[1].rows, c.objects),
@@ -1752,10 +1443,6 @@ fn evaluate_storage_facts(p: &ParsedFacts) -> J {
         }
     }
 
-    // 6. Closure identities under the copy-store bijection contract: the matched
-    // sides of each pairing must agree, and items split exactly into nodes and
-    // links. An underflow means the facts contradict themselves, reported the same
-    // way as a mismatch rather than papered over.
     let pair = |name: &str, left: Option<u64>, right: Option<u64>| match (left, right) {
         (Some(l), Some(r)) if l != r => Some(format!("{name}: {} matched rows vs {} matched counterparts", l, r)),
         (Some(_), None) | (None, Some(_)) | (None, None) => Some(format!("{name}: pairing counts underflow")),
@@ -1783,24 +1470,16 @@ fn evaluate_storage_facts(p: &ParsedFacts) -> J {
         emit(FINDING_COUNT_MISMATCH, None, detail);
     }
 
-    // 7. The whole-load cross-check: a present receipt must agree with the stored
-    // item count. An absent receipt is a coverage statement, not a failure.
     if let Some((count, text)) = &p.receipt {
         if *count != c.items {
             emit(FINDING_RECEIPT_MISMATCH, None, format!("load receipt records {text} items but the store holds {} items", c.items));
         }
     }
 
-    // Coverage is complete only when a present receipt proved the whole-load count:
-    // a receipt whose count disagrees proves nothing and reads as absent, matching
-    // the contract's closed vocabulary.
     let receipt_proved = matches!(&p.receipt, Some((count, _)) if *count == c.items);
 
     json!({
         "audit": STORAGE_FACTS_SPEC,
-        // Full verification claims both halves: no finding anywhere and a receipt
-        // that proved the whole-load count. Without a proving receipt the coverage
-        // is explicitly absent and verified stays false.
         "verified": total == 0 && receipt_proved,
         "receiptCoverage": if receipt_proved { "complete" } else { "absent" },
         "findingsTotal": total,
@@ -1809,13 +1488,6 @@ fn evaluate_storage_facts(p: &ParsedFacts) -> J {
     })
 }
 
-/// Pure structural check of one normalized storage-facts document (CONTRACT-020
-/// section 14.9). The backend adapter owns the physical projection; this function
-/// owns only the closed fact schema and the invariants above it, so it runs on any
-/// conforming backend. No I/O, no SQL and no sampling: structural checks always run
-/// in full, independently of any item sample, and never quote stored payloads.
-/// Malformed input refuses as `STORAGE_FACT_INPUT_INVALID`; otherwise the bounded
-/// report renders as JSON text.
 pub fn check_storage_facts_text(facts: &str) -> Result<String, RecordAuditError> {
     const CODE: &str = CODE_STORAGE_FACT_INVALID;
     if facts.len() > PAGE_TEXT_BUDGET {
@@ -1834,10 +1506,6 @@ mod tests {
     use super::*;
     use std::path::{Path, PathBuf};
 
-    /// Invented source document: one audit module with a note record (string key plus
-    /// absent-allowed body, blob, flag, count and ratio fields), a tag record, a mark
-    /// record (required key plus required non-key field) and a relationship whose
-    /// association record is `Relates` and which declares two endpoint pairs.
     const SOURCE_TEXT: &str = r#"{"umf":"0.10.0","id":"audit-fixtures","vocabularies":{},"extensions":{},
 "modules":[{"id":"audit","namespace":"audit","extensions":{},"elements":[
 {"id":"Note","name":"Note","kind":"record","members":[{"module":"audit","element":"Note-title"},{"module":"audit","element":"Note-body"},{"module":"audit","element":"Note-blob"},{"module":"audit","element":"Note-flag"},{"module":"audit","element":"Note-count"},{"module":"audit","element":"Note-ratio"}],"keys":[{"id":"note-key","name":"key","primary":true,"fields":[{"module":"audit","element":"Note-title"}]}],"extensions":{}},
@@ -1892,8 +1560,6 @@ mod tests {
         })
     }
 
-    /// Cargo's own git checkout of [`PINNED_UMF_REV`], so tests qualify against exactly
-    /// the dependency revision compiled into this crate rather than any sibling tree.
     fn cargo_umf_root() -> PathBuf {
         let cargo_home = std::env::var("CARGO_HOME").map(PathBuf::from).unwrap_or_else(|_| {
             let home = std::env::var("HOME").expect("HOME must locate cargo's git checkouts when CARGO_HOME is unset");
@@ -1911,8 +1577,6 @@ mod tests {
         }
         assert_eq!(hits.len(), 1, "expected exactly one cargo git checkout of umf rev {} under {}", &PINNED_UMF_REV[..7], base.display());
         let root = hits.remove(0);
-        // A stale checkout sharing the directory name must not pass: the located tree
-        // has to be exactly the pinned revision, not merely an old sibling of it.
         let head = std::process::Command::new("git")
             .args(["-C", root.to_str().expect("the checkout path must be utf8"), "rev-parse", "HEAD"])
             .output()
@@ -1949,9 +1613,6 @@ mod tests {
         json!({"kind": "string", "text": text})
     }
 
-    /// The bucket key the storage layer stores: the hex encoding of the transport
-    /// spelling's UTF-8 bytes. Deliberately not a hash — the SHA-256 of those bytes
-    /// belongs to the guard column, which must never be offered as `bucketKey`.
     fn bucket_hex(item_key_hex: &str) -> String {
         canonical_hex(transport_spelling(item_key_hex).as_bytes())
     }
@@ -1960,9 +1621,6 @@ mod tests {
         json!({"records": records, "continuation": null})
     }
 
-    /// One clean node record: derived item and bucket keys, exact-text carriers and
-    /// props agreeing with the item's present cells. Named cells are `(name, cell)`
-    /// pairs; a name left out stays absent from both the item and props.
     fn note_record(audit: &RecordAudit, title: &str, named: &[(&str, J)]) -> J {
         let ty = &audit.types_by_id[&1];
         let key_carrier = json!({"string": title});
@@ -1980,8 +1638,6 @@ mod tests {
         json!({"kind": "node", "typeId": "1", "itemKey": item_key, "item": jb(&item), "props": jb(&J::Object(props)), "bucketKey": bucket_key, "sourceKey": "", "targetKey": ""})
     }
 
-    /// One clean link record: association body plus both endpoints proved through
-    /// their own types' encoders.
     fn link_record(audit: &RecordAudit, rel_id: &str, src_title: &str, tgt_label: &str) -> J {
         let rel_ty = audit.types_by_id.get(&3).expect("relates mapped");
         let note_ty = audit.types_by_type.get(&("audit".to_string(), "Note".to_string())).expect("note mapped");
@@ -1997,8 +1653,6 @@ mod tests {
         json!({"kind": "link", "typeId": "3", "itemKey": rel_key, "item": jb(&item), "props": jb(&props), "bucketKey": bucket_key, "sourceKey": src_key, "targetKey": tgt_key})
     }
 
-    /// One link record whose endpoints are given as `(type id, key carrier, key cell)`
-    /// triples, so a test can build any direction against the declared pairs.
     fn link_between(audit: &RecordAudit, rel_id: &str, src: (i64, J, J), tgt: (i64, J, J)) -> J {
         let rel_ty = audit.types_by_id.get(&3).expect("relates mapped");
         let src_ty = audit.types_by_id.get(&src.0).expect("source type mapped");
@@ -2014,9 +1668,6 @@ mod tests {
         json!({"kind": "link", "typeId": "3", "itemKey": rel_key, "item": jb(&item), "props": jb(&props), "bucketKey": bucket_key, "sourceKey": src_key, "targetKey": tgt_key})
     }
 
-    /// One Mark node record: required key `id` plus a required non-key `note`. With
-    /// `omit_note` the required field stays out of item and props; with `null_note` it
-    /// carries an explicit null cell instead.
     fn mark_record(audit: &RecordAudit, id: &str, omit_note: bool, null_note: bool) -> J {
         let ty = &audit.types_by_id[&4];
         let key_carrier = json!({"string": id});
@@ -2065,27 +1716,19 @@ mod tests {
         ])]);
         assert_eq!(audit.check_page(&clean).expect("canonical carriers prove").nodes, 1);
 
-        // A binary cell whose text is not base64 at all refuses at the carrier gate.
         let mutated = page_of(vec![note_record(&audit, "n-1", &[("blob", json!({"kind": "binary", "text": "not/base64!"}))])]);
         assert_eq!(code_of(audit.check_page(&mutated)), CODE_RECORD_INVALID);
 
-        // Item text that is not its jsonb rendering refuses: the carrier is the text.
         let mut spaced = clean.clone();
         let item_text = spaced["records"][0]["item"].as_str().unwrap().to_string();
         spaced["records"][0]["item"] = json!(format!("{item_text} "));
         assert_eq!(code_of(audit.check_page(&spaced)), CODE_RECORD_INVALID);
 
-        // Absence and explicit null are different claims: an absent-allowed field may
-        // carry a null cell (the clean page above proves that), but a required key
-        // property refused by its own nullability refuses at evaluation.
         let mut forced = page_of(vec![note_record(&audit, "n-1", &[])]);
         forced["records"][0]["item"] = json!(jb(&json!({"node": {"type": ["docs", "audit", "Note"], "key": [{"kind": "null"}], "values": {}, "version": "1"}})));
         forced["records"][0]["props"] = json!(jb(&json!({"11": {"kind": "null"}})));
         assert_eq!(code_of(audit.check_page(&forced)), CODE_EVALUATION_REFUSED);
 
-        // Numeric spellings the evaluator does not admit refuse rather than pass as
-        // silent rewrites: a leading-zero integer token is not an exact JSON numeric
-        // token, while decimal tokens ride their exact text through evaluation.
         let padded = page_of(vec![note_record(&audit, "n-1", &[("count", json!({"kind": "integer", "text": "007"}))])]);
         assert_eq!(code_of(audit.check_page(&padded)), CODE_EVALUATION_REFUSED);
         let trailing = page_of(vec![note_record(&audit, "n-1", &[("ratio", json!({"kind": "decimal", "text": "1.50"}))])]);
@@ -2099,21 +1742,15 @@ mod tests {
     #[test]
     fn record_check_absent_vs_null() {
         let audit = prepare_default();
-        // A required non-key field left absent refuses at evaluation, and the refusal
-        // names it as such through the evaluator's own error diagnostic.
         let missing_required = page_of(vec![mark_record(&audit, "m-1", true, false)]);
         let e1 = audit.check_page(&missing_required).expect_err("a required field left absent refuses");
         assert_eq!(e1.code, CODE_EVALUATION_REFUSED);
         assert!(e1.detail.contains("REQUIRED_RECORD_VALUE"), "absent refusal should name the missing-value diagnostic: {}", e1.detail);
-        // A required non-key field carrying an explicit null also refuses, with a
-        // different diagnostic: the checker distinguishes absent from explicit null
-        // rather than collapsing one into the other.
         let null_required = page_of(vec![mark_record(&audit, "m-1", false, true)]);
         let e2 = audit.check_page(&null_required).expect_err("a required field carrying null refuses");
         assert_eq!(e2.code, CODE_EVALUATION_REFUSED);
         assert!(e2.detail.contains("CORE_SCHEMA_PROPERTIES"), "null refusal should name the schema diagnostic: {}", e2.detail);
         assert_ne!(e1.detail, e2.detail, "absent and explicit null must refuse with distinct details");
-        // An absent-allowed field proves clean both absent and explicitly null.
         let absent = page_of(vec![note_record(&audit, "n-1", &[])]);
         assert_eq!(audit.check_page(&absent).expect("an absent-allowed field may stay absent").nodes, 1);
         let null = page_of(vec![note_record(&audit, "n-1", &[("body", json!({"kind": "null"}))])]);
@@ -2123,24 +1760,17 @@ mod tests {
     #[test]
     fn record_check_known_answer_key() {
         let audit = prepare_default();
-        // Invented known answer: Note keyed by the string "hello". Key tuple UMFK1
-        // 0x01 0x04 0x05 'hello'; these literals were cross-checked with a one-off
-        // snippet outside the checker — nothing here re-derives them first.
         const KNOWN_KEY_HEX: &str = "554d464b3101040568656c6c6f";
         const KNOWN_BUCKET_HEX: &str = "756d662d6b65792d7475706c652d76313a6865783a3535346434363462333130313034303536383635366336633666";
-        // The SHA-256 of the transport spelling belongs to the guard column only;
-        // offering it as bucketKey must refuse even though it hashes the right bytes.
         const GUARD_SHA256_HEX: &str = "01e1dcefcf9dfb1e7320406573e46ae0a0b77b9717003b55aaf5b44a109fef50";
         let item = json!({"node": {"type": ["docs", "audit", "Note"], "key": [str_cell("hello")], "values": {}, "version": "1"}});
         let props = json!({"11": str_cell("hello")});
         let record = json!({"kind": "node", "typeId": "1", "itemKey": KNOWN_KEY_HEX, "item": jb(&item), "props": jb(&props), "bucketKey": KNOWN_BUCKET_HEX, "sourceKey": "", "targetKey": ""});
         assert_eq!(audit.check_page(&page_of(vec![record.clone()])).expect("the known answer proves").nodes, 1);
-        // One flipped character of the known key must refuse.
         let flipped = format!("{}{}", &KNOWN_KEY_HEX[..KNOWN_KEY_HEX.len() - 1], if KNOWN_KEY_HEX.ends_with('0') { '1' } else { '0' });
         let mut bad = record.clone();
         bad["itemKey"] = json!(flipped);
         assert_eq!(code_of(audit.check_page(&page_of(vec![bad]))), CODE_KEY_DERIVED);
-        // The guard's sha256 is not the bucket key: offering it refuses too.
         let mut guarded = record;
         guarded["bucketKey"] = json!(GUARD_SHA256_HEX);
         assert_eq!(code_of(audit.check_page(&page_of(vec![guarded]))), CODE_KEY_DERIVED);
@@ -2152,14 +1782,10 @@ mod tests {
         let note = |t: &str| (1i64, json!({"string": t}), str_cell(t));
         let tag = |l: &str| (2i64, json!({"string": l}), str_cell(l));
         let mark = |m: &str| (4i64, json!({"string": m}), str_cell(m));
-        // The declared second pair (Mark -> Note) proves clean.
         let second_pair = link_between(&audit, "r-2", mark("m-1"), note("n-1"));
         assert_eq!(audit.check_page(&page_of(vec![second_pair])).expect("the second declared pair proves").links, 1);
-        // Reversing a declared pair refuses even though both sides are admitted types.
         let reversed = link_between(&audit, "r-1", tag("t-1"), note("n-1"));
         assert_eq!(code_of(audit.check_page(&page_of(vec![reversed]))), CODE_LINK_END_INVALID);
-        // Crossing pairs: the target side of one pair paired with the source side of
-        // another refuses although every single endpoint name is admitted somewhere.
         let crossed = link_between(&audit, "r-1", mark("m-1"), tag("t-1"));
         assert_eq!(code_of(audit.check_page(&page_of(vec![crossed]))), CODE_LINK_END_INVALID);
     }
@@ -2232,18 +1858,15 @@ mod tests {
         let clean = page_of(vec![link_record(&audit, "r-1", "n-1", "t-1")]);
         assert_eq!(audit.check_page(&clean).expect("clean link proves").links, 1);
 
-        // The target endpoint carrying the source's key hex: right bytes, wrong type.
         let mut swapped = clean.clone();
         swapped["records"][0]["targetKey"] = swapped["records"][0]["sourceKey"].clone();
         assert_eq!(code_of(audit.check_page(&swapped)), CODE_LINK_END_INVALID);
 
-        // An endpoint naming a mapped type the relationship does not admit refuses.
         let mut ghost = clean.clone();
         let ghost_item: String = ghost["records"][0]["item"].as_str().unwrap().replace("\"Tag\"", "\"Relates\"");
         ghost["records"][0]["item"] = json!(ghost_item);
         assert_eq!(code_of(audit.check_page(&ghost)), CODE_LINK_END_INVALID);
 
-        // An endpoint whose key cells do not re-derive to the stored hex refuses.
         let mut bad_cells = clean.clone();
         let bad_item: String = bad_cells["records"][0]["item"].as_str().unwrap().replace("\"t-1\"", "\"t-2\"");
         bad_cells["records"][0]["item"] = json!(bad_item);
@@ -2305,13 +1928,8 @@ mod tests {
     #[test]
     fn audit_sampling_page_invariant() {
         let audit = prepare_default();
-        // One sampled row carries a props cell that disagrees with the item's own
-        // cell, so exactly one data finding exists whenever its identity falls inside
-        // the sample. The qualified identity (kind, typeId, itemKey) is untouched, so
-        // selection never depends on what the tampering did.
         let titles: Vec<String> = (0..40).map(|i| format!("n-{i:02}")).collect();
         let mut records: Vec<J> = titles.iter().map(|t| note_record(&audit, t, &[])).collect();
-        // Pick a row whose identity the 1-in-7 sample selects.
         let selected_of = |title: &str| {
             let carrier = json!({"string": title});
             let ty = &audit.types_by_id[&1];
@@ -2323,23 +1941,19 @@ mod tests {
             .position(|t| sample_selected(&selected_of(t), SamplePolicy::Every(7)))
             .expect("some row falls inside a 1-in-7 sample");
         let bad_identity = selected_of(&titles[bad_index]);
-        // Rewrite the title cell inside props only: the item still presents one
-        // value, props presents another, and the row refuses as a data disagreement.
         let mut bad_props: Map<String, J> = serde_json::from_str(records[bad_index]["props"].as_str().unwrap()).unwrap();
         bad_props.insert("11".to_string(), str_cell("tampered"));
         records[bad_index]["props"] = json!(jb(&J::Object(bad_props)));
 
-        // One scan over every grouping and byte rendering of the same identities.
         let mut groupings: Vec<Vec<Vec<J>>> = vec![
-            vec![records.clone()],                                // one page
-            vec![records[..20].to_vec(), records[20..].to_vec()], // two pages
+            vec![records.clone()],
+            vec![records[..20].to_vec(), records[20..].to_vec()],
         ];
         let mut per_row = Vec::new();
         for record in &records {
             per_row.push(vec![record.clone()]);
         }
         groupings.push(per_row);
-        // Reversed encounter order: selection rides identity, never position.
         let mut reversed = records.clone();
         reversed.reverse();
         groupings.push(vec![reversed.clone()]);
@@ -2359,7 +1973,6 @@ mod tests {
             let mut scan = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
             for (p, page_records) in grouping.iter().enumerate() {
                 let page = page_of(page_records.clone());
-                // Alternate value and text feeds across byte boundaries.
                 let result = if (g + p) % 2 == 0 {
                     scan.feed_page(&page)
                 } else {
@@ -2387,12 +2000,10 @@ mod tests {
                 }
             }
         }
-        // A full-policy scan proves all forty rows and skips none.
         let mut full = RecordAudit::scan(Arc::clone(&shared), None).expect("default options parse");
         full.feed_page(&page_of(records.clone())).expect("the page feeds");
         let report = full.finish().expect("the scan reports");
         assert_eq!(report["policy"], json!({"mode": "full"}));
-        // Full policy, but one finding remains: verifiedFully stays false.
         assert_eq!(report["verifiedFully"], false, "a dirty full scan does not claim full verification");
         assert_eq!(report["scanned"], 40);
         assert_eq!(report["checked"], 40);
@@ -2402,19 +2013,12 @@ mod tests {
 
     #[test]
     fn audit_sampling_known_answers() {
-        // Literals computed outside the checker (printf | sha256sum) and copied in:
-        // SHA-256 of the ASCII preimage node|1|554d464b3101040568656c6c6f is
-        // 1c2234fbae967cf3fe67ef919e9ac7f96f270956e6f341efc05d559d9871b714. Its
-        // first eight bytes as a big-endian integer are 2027241037840678131,
-        // which modulo 7 is 3, so this identity is skipped at every=7.
         const KNOWN_KEY_HEX: &str = "554d464b3101040568656c6c6f";
         const KNOWN_BUCKET_HEX: &str = "756d662d6b65792d7475706c652d76313a6865783a3535346434363462333130313034303536383635366336633666";
         const KNOWN_DIGEST: &str = "1c2234fbae967cf3fe67ef919e9ac7f96f270956e6f341efc05d559d9871b714";
         assert_eq!(identity_digest("node", "1", KNOWN_KEY_HEX), KNOWN_DIGEST, "the digest pins its preimage kind|typeId|itemKey");
         assert!(!sample_selected(KNOWN_DIGEST, SamplePolicy::Every(7)), "2027241037840678131 % 7 = 3 skips this identity at every=7");
 
-        // End to end: a 1-in-7 scan skips the known row, a full scan of the same
-        // page checks it, so the sample provably checks fewer rows than full.
         let audit = prepare_default();
         let item = json!({"node": {"type": ["docs", "audit", "Note"], "key": [str_cell("hello")], "values": {}, "version": "1"}});
         let props = json!({"11": str_cell("hello")});
@@ -2434,11 +2038,6 @@ mod tests {
 
     #[test]
     fn audit_sampling_selects_expected_subset() {
-        // Twelve synthetic identities whose digests were computed outside the
-        // checker (python hashlib, first eight bytes big-endian mod 3) and copied
-        // in as literals. At every=3 exactly the keys "10" and "11" fall inside
-        // the sample. Each row tampers props against the item so every selected
-        // row yields exactly one finding naming its externally known digest.
         let table: [(&str, &str); 12] = [
             ("10", "b29bb310af8684c9fa0483f4a3a275a9c5679f39f12ad5774d9d5e7d7b7668d9"),
             ("11", "f72e8487a2ac7fc884b67f1d66b95ab34ec9236e32b60fa8e667b3242b04ad0c"),
@@ -2491,12 +2090,9 @@ mod tests {
 
     #[test]
     fn audit_gate_refuses_int32_overflow_type_id() {
-        // One typeId rule across gate and checker: a canonical integer outside
-        // int32 refuses everywhere, so sampling can never silently skip it.
         let audit = prepare_default();
         let mut record = note_record(&audit, "n-1", &[]);
         record["typeId"] = json!("2147483648");
-        // The full checker refuses the same string before any proof.
         assert_eq!(code_of(audit.check_page(&page_of(vec![record.clone()]))), CODE_RECORD_INVALID);
         let shared = audit.into_shared();
         let mut scan = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
@@ -2514,8 +2110,6 @@ mod tests {
     #[test]
     fn audit_findings_limit() {
         let audit = prepare_default();
-        // Forty-one invented bad rows: each note key's last hex digit flipped, so
-        // every row produces one KEY_DERIVED data finding under the full policy.
         let count = MAX_REPORTED_FINDINGS + 9;
         let records: Vec<J> = (0..count)
             .map(|i| {
@@ -2543,10 +2137,8 @@ mod tests {
             assert_eq!(finding["code"], CODE_KEY_DERIVED);
             assert!(finding["identity"].as_str().unwrap().len() == 64);
             assert!(finding["detail"].as_str().unwrap().chars().count() <= DIAGNOSTIC_LIMIT);
-            // Diagnostics quote keys and property ids, never stored item or props text.
             assert!(!finding["detail"].as_str().unwrap().contains("bad-"), "the detail must not carry stored values");
         }
-        // The rendered payload stays small: bounded findings, bounded details.
         let rendered = serde_json::to_string(&report).unwrap();
         assert!(rendered.len() < 32 * 1024, "the report payload must stay bounded, got {} bytes", rendered.len());
     }
@@ -2555,18 +2147,17 @@ mod tests {
     fn audit_bad_sample_refused() {
         let audit = prepare_default();
         let clean = note_record(&audit, "n-1", &[]);
-        // Invalid option shapes refuse before any row is counted.
         let bad_options = [
-            json!({"mode": "sample"}),                      // missing every
-            json!({"mode": "sample", "every": 0}),           // below the bound
-            json!({"mode": "sample", "every": 1}),           // one-in-one passes for full
+            json!({"mode": "sample"}),
+            json!({"mode": "sample", "every": 0}),
+            json!({"mode": "sample", "every": 1}),
             json!({"mode": "sample", "every": SAMPLE_EVERY_MAX + 1}),
-            json!({"mode": "sample", "every": "7"}),         // not an integer
-            json!({"mode": "half"}),                         // unknown mode
-            json!({"mode": "full", "every": 3}),             // full takes no every
-            json!({"mode": "full", "extra": 1}),             // extra member on full
+            json!({"mode": "sample", "every": "7"}),
+            json!({"mode": "half"}),
+            json!({"mode": "full", "every": 3}),
+            json!({"mode": "full", "extra": 1}),
             json!({"mode": "sample", "every": 7, "extra": 1}),
-            json!([]),                                       // not an object
+            json!([]),
             json!("sample"),
         ];
         let shared = audit.into_shared();
@@ -2574,12 +2165,9 @@ mod tests {
             let err = RecordAudit::scan(Arc::clone(&shared), Some(&options)).err().expect("invalid options refuse");
             assert_eq!(err.code, CODE_OPTION_INVALID, "{options} must refuse as option invalid");
         }
-        // Null and absent options select the documented default: full.
         assert_eq!(RecordAudit::scan(Arc::clone(&shared), None).expect("absent options default").policy(), SamplePolicy::Full);
         assert_eq!(RecordAudit::scan(Arc::clone(&shared), Some(&J::Null)).expect("null options default").policy(), SamplePolicy::Full);
 
-        // Malformed pages refuse operationally; each variant gets a fresh session
-        // because one refusal poisons its own.
         let refuses_with = |text: &str| {
             let mut scan = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
             scan.feed_page_text(text).expect_err("the malformed page refuses").code
@@ -2591,11 +2179,9 @@ mod tests {
         let oversized: Vec<J> = (0..MAX_PAGE_RECORDS + 1).map(|_| json!({})).collect();
         let mut big = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
         assert_eq!(big.feed_page(&page_of(oversized)).expect_err("over-bound page refuses").code, CODE_PAGE_INVALID);
-        // A poisoned session neither feeds nor reports again.
         assert_eq!(big.feed_page_text("{}").expect_err("poisoned feed refuses").code, CODE_SCAN_POISONED);
         assert_eq!(big.finish().expect_err("poisoned finish refuses").code, CODE_SCAN_POISONED);
 
-        // A fresh session is unaffected by the poisoned one.
         let mut fresh = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
         fresh.feed_page(&page_of(vec![clean])).expect("a clean page feeds");
         assert_eq!(fresh.finish().expect("the fresh scan reports")["scanned"], 1);
@@ -2604,14 +2190,10 @@ mod tests {
     #[test]
     fn audit_full_checks_all() {
         let audit = prepare_default();
-        // A mixed invented page: two clean rows, a required field left absent (data
-        // finding) and an unmapped type id (data finding).
         let mark_missing = mark_record(&audit, "m-1", true, false);
         let mut unmapped = note_record(&audit, "n-9", &[]);
         unmapped["typeId"] = json!("9");
         let clean_note = note_record(&audit, "n-1", &[]);
-        // Every finding names the stable digest of its qualified identity; derive the
-        // digests before the records move into the page and the audit is shared.
         let mark_key = audit
             .derive_key_hex(&audit.types_by_id[&4], &[json!({"string": "m-1"})], CODE_KEY_DERIVED)
             .expect("mark key derives");
@@ -2640,22 +2222,18 @@ mod tests {
         let findings = sorted_findings(&report);
         assert_eq!(findings[0].0, CODE_EVALUATION_REFUSED);
         assert_eq!(findings[1].0, CODE_UNKNOWN_TYPE);
-        // Every finding names the stable digest of its qualified identity.
         assert_eq!(findings[0].1, mark_digest);
         assert_eq!(findings[1].1, unknown_digest);
 
-        // A clean sample is reported as a sample only: never as full verification.
         let mut sampled = RecordAudit::scan(Arc::clone(&shared), Some(&scan_options("sample"))).expect("options parse");
         sampled.feed_page(&page_of(vec![clean_note.clone()])).expect("the page feeds");
         let report = sampled.finish().expect("the scan reports");
         assert_eq!(report["policy"], json!({"mode": "sample", "every": 7}));
         assert_eq!(report["verifiedFully"], false, "a clean sample claims only the sample");
         assert_eq!(report["findingsTotal"], 0);
-        // Whether that one row was proved depends on its identity alone.
         assert_eq!(report["checked"], if selected { 1 } else { 0 });
         assert_eq!(report["skipped"], if selected { 0 } else { 1 });
 
-        // A clean full scan is the only case that claims full verification.
         let mut clean_full = RecordAudit::scan(Arc::clone(&shared), None).expect("default options parse");
         clean_full.feed_page(&page_of(vec![clean_note])).expect("the page feeds");
         let report = clean_full.finish().expect("the scan reports");
@@ -2670,32 +2248,23 @@ mod tests {
         let clean = note_record(&audit, "n-1", &[]);
         let shared = audit.into_shared();
 
-        // A session that never took a page proves nothing.
         let untouched = RecordAudit::scan(Arc::clone(&shared), None).expect("default options parse");
         let report = untouched.finish().expect("the scan reports");
         assert_eq!(report["scanned"], 0);
         assert_eq!(report["verifiedFully"], false, "an empty scan cannot claim full verification");
 
-        // A session that stopped on a continuation token saw only part of the read:
-        // even a clean first page does not prove coverage.
         let mut partial = RecordAudit::scan(Arc::clone(&shared), None).expect("default options parse");
         partial.feed_page(&json!({"records": [clean.clone()], "continuation": "tok-1"})).expect("the page feeds");
         let report = partial.finish().expect("the scan reports");
         assert_eq!(report["scanned"], 1);
         assert_eq!(report["verifiedFully"], false, "a scan stopped mid-read cannot claim full verification");
 
-        // The same records reached through a terminal page still claim full
-        // verification once the last accepted page carried a null continuation.
         let mut complete = RecordAudit::scan(shared, None).expect("default options parse");
         complete.feed_page(&page_of(vec![clean])).expect("the page feeds");
         let report = complete.finish().expect("the scan reports");
         assert_eq!(report["verifiedFully"], true, "a clean terminal-page scan claims full verification");
     }
 
-    // --- Normalized storage facts (W3s, CONTRACT-020 section 14.9) ---------------
-
-    /// A clean invented document: four objects, four items (three nodes, one link),
-    /// four buckets, four guards, one edge, no discrepancies, receipt proving four.
     fn facts_clean() -> J {
         json!({
             "facts": "weft-storage-facts/0.1",
@@ -2730,7 +2299,6 @@ mod tests {
 
     #[test]
     fn audit_structural_orphan_duplicate_hash() {
-        // The clean invented document proves: verified, complete coverage, nothing reported.
         let clean = facts_report(&facts_clean());
         assert_eq!(clean["audit"], json!("weft-storage-facts/0.1"));
         assert_eq!(clean["verified"], true);
@@ -2739,10 +2307,6 @@ mod tests {
         assert_eq!(clean["findingsOmitted"], 0);
         assert_eq!(clean["findings"], json!([]));
 
-        // Plant three structural defects records.read cannot surface: two orphaned
-        // items carrying bounded identity examples, one duplicate bucket-key group
-        // and one guard whose stored hash disagrees with its bucket digest. The
-        // orphan also breaks the object/item closure, which reports alongside.
         let mut bad = facts_clean();
         bad["companions"][0] = json!({
             "relation": "item_without_object", "rows": "2",
@@ -2757,8 +2321,6 @@ mod tests {
         assert_eq!(report["findingsOmitted"], 0);
         let findings = report["findings"].as_array().expect("findings ride as an array");
         assert_eq!(findings.len(), 5);
-        // Canonical order: companion examples first, each naming its adapter digest;
-        // then the duplicate group, the guard hash and the broken pairing closure.
         assert_eq!(findings[0]["code"], "STORAGE_FACT_ORPHAN");
         assert_eq!(findings[0]["identity"], "0102030405060708");
         assert_eq!(findings[0]["detail"], json!("companion item_without_object: stored row 0102030405060708"));
@@ -2775,8 +2337,6 @@ mod tests {
             assert!(finding["detail"].as_str().unwrap().chars().count() <= DIAGNOSTIC_LIMIT);
         }
 
-        // Malformed documents refuse instead of being partially checked. Each
-        // variant is a clean document mutated in exactly one admitted-shape way.
         let mut wrong_token = facts_clean();
         wrong_token["facts"] = json!("weft-storage-facts/0.2");
         let mut extra_member = facts_clean();
@@ -2808,7 +2368,6 @@ mod tests {
             assert_eq!(error.code, CODE_STORAGE_FACT_INVALID, "{}", error.detail);
         }
 
-        // Over-budget text refuses before parsing, however well formed underneath.
         let huge = format!("{}{}", facts_clean(), " ".repeat(PAGE_TEXT_BUDGET + 1));
         let error = check_storage_facts_text(&huge).expect_err("over-budget text refuses");
         assert_eq!(error.code, CODE_STORAGE_FACT_INVALID);
@@ -2816,12 +2375,9 @@ mod tests {
 
     #[test]
     fn audit_structural_counts_and_receipt_absence() {
-        // A present receipt proving the whole-load count verifies a clean store.
         let clean = facts_report(&facts_clean());
         assert_eq!(clean["verified"], true, "a clean store with a proving receipt verifies");
 
-        // An absent receipt is a coverage statement, not a failure: the report says
-        // so explicitly and never claims full verification without it.
         let mut no_receipt = facts_clean();
         no_receipt["receipt"] = json!({"state": "absent"});
         let report = facts_report(&no_receipt);
@@ -2830,10 +2386,6 @@ mod tests {
         assert_eq!(report["findingsTotal"], 0, "an absent receipt reports no discrepancy finding");
         assert_eq!(report["findings"], json!([]));
 
-        // A receipt that disagrees with the stored item count proves nothing: the
-        // whole-load cross-check reports the mismatch and coverage reads absent,
-        // because complete claims only what a receipt proved. Both exact decimal
-        // carriers ride the bounded detail.
         let mut mismatched = facts_clean();
         mismatched["receipt"] = json!({"state": "present", "recordCount": "5"});
         let report = facts_report(&mismatched);
@@ -2847,7 +2399,6 @@ mod tests {
         assert_eq!(finding["identity"], json!(null));
         assert_eq!(finding["detail"], json!("load receipt records 5 items but the store holds 4 items"));
 
-        // The partition closure: items must split exactly into nodes and links.
         let mut torn = facts_clean();
         torn["counts"]["nodes"] = json!("2");
         let report = facts_report(&torn);
@@ -2858,8 +2409,6 @@ mod tests {
         assert_eq!(finding["code"], "STORAGE_FACT_COUNT_MISMATCH");
         assert_eq!(finding["detail"], json!("partition: nodes + links (2 + 1) must equal items (4)"));
 
-        // A bound violation: more orphaned objects than objects exist contradicts
-        // itself, and the object/item pairing underflows with it — both report.
         let mut impossible = facts_clean();
         impossible["companions"][1] = json!({"relation": "object_without_item", "rows": "5"});
         let report = facts_report(&impossible);
@@ -2875,9 +2424,6 @@ mod tests {
 
     #[test]
     fn audit_structural_bounded_results() {
-        // Six companion groups each name the full bounded example set: 48 findings
-        // against a 32-report cap. The counts stay self-consistent so only the
-        // companion findings ride — the omission accounting is what is under test.
         const DIGEST_BASE: u64 = 0xaa;
         let mut facts = facts_clean();
         facts["counts"] = json!({
@@ -2904,11 +2450,7 @@ mod tests {
         let kept = report["findings"].as_array().expect("findings ride as an array");
         assert_eq!(kept.len(), MAX_REPORTED_FINDINGS);
         assert_eq!(report["verified"], false);
-        // Determinism: the same document renders byte-identically every time.
         assert_eq!(check_storage_facts_text(&facts.to_string()).expect("renders again"), text);
-        // Canonical order: the first kept findings are the first relation's examples
-        // in supplied order, each carrying its adapter digest as identity and its
-        // full literal detail.
         const FIRST_RELATION_ROWS: [(&str, &str); 8] = [
             ("00000000000000aa", "companion item_without_object: stored row 00000000000000aa"),
             ("00000000000000ab", "companion item_without_object: stored row 00000000000000ab"),
@@ -2925,17 +2467,12 @@ mod tests {
             assert_eq!(finding["detail"], json!(FIRST_RELATION_ROWS[i].1));
             assert!(finding["detail"].as_str().unwrap().chars().count() <= DIAGNOSTIC_LIMIT);
         }
-        // Every kept finding stays inside the closed code set; omitted ones are
-        // counted, never silently dropped.
         assert!(kept.iter().all(|f| f["code"] == "STORAGE_FACT_ORPHAN"));
         assert_eq!(report["findingsTotal"], json!(kept.len() as u64 + report["findingsOmitted"].as_u64().expect("omission count")));
     }
 
     #[test]
     fn audit_structural_example_count_over_rows() {
-        // Examples can only describe rows the group counted. Naming any example over
-        // a zero-row group contradicts itself and must produce a finding, never a
-        // silent pass — even under an otherwise proving receipt.
         let mut zero_rows = facts_clean();
         zero_rows["companions"][0] = json!({"relation": "item_without_object", "rows": "0", "examples": ["abcd"]});
         let report = facts_report(&zero_rows);
@@ -2950,9 +2487,6 @@ mod tests {
         assert_eq!(findings[0]["identity"], json!(null));
         assert_eq!(findings[0]["detail"], json!("companion item_without_object: 1 identity examples above 0 affected rows"));
 
-        // Eight digests over a single row reject with one clear finding rather than
-        // eight stored-row findings; edge_source_missing feeds no closure pairing,
-        // so exactly this one finding rides.
         let mut crowded = facts_clean();
         let digests: Vec<String> = (0..8).map(|i| format!("{:016x}", 0xc0 + i)).collect();
         crowded["companions"][6] = json!({"relation": "edge_source_missing", "rows": "1", "examples": digests});
@@ -2968,8 +2502,6 @@ mod tests {
 
     #[test]
     fn audit_structural_metadata_injected() {
-        // Loader-written column and spelling anomalies ride as STORAGE_FACT_METADATA
-        // findings in fixed order, each with its full literal detail.
         let mut facts = facts_clean();
         facts["metadata"]["objectColumns"] = json!("1");
         facts["metadata"]["keySpellings"] = json!("1");
@@ -2991,8 +2523,6 @@ mod tests {
 
     #[test]
     fn audit_structural_item_columns_injected() {
-        // Item rows carrying loader-written columns ride as one
-        // STORAGE_FACT_METADATA finding with its full literal detail.
         let mut facts = facts_clean();
         facts["metadata"]["itemColumns"] = json!("1");
         let report = facts_report(&facts);
@@ -3010,8 +2540,6 @@ mod tests {
 
     #[test]
     fn audit_structural_edge_end_types_injected() {
-        // An edge whose endpoint type disagrees with its object row rides as one
-        // STORAGE_FACT_METADATA finding with its full literal detail.
         let mut facts = facts_clean();
         facts["metadata"]["edgeEndTypes"] = json!("1");
         let report = facts_report(&facts);
@@ -3029,8 +2557,6 @@ mod tests {
 
     #[test]
     fn audit_structural_duplicate_item_keys_injected() {
-        // A duplicate item-key group rides as one STORAGE_FACT_DUPLICATE finding with
-        // its full literal detail, after any companion findings and before guard hashes.
         let mut facts = facts_clean();
         facts["duplicates"]["itemKeys"] = json!("1");
         let report = facts_report(&facts);
@@ -3047,9 +2573,6 @@ mod tests {
 
     #[test]
     fn audit_structural_object_bucket_closure_injected() {
-        // One object without a bucket breaks the object/bucket pairing closure:
-        // the companion finding rides first, then the closure mismatch naming both
-        // matched counts literally. No other pairing is touched.
         let mut facts = facts_clean();
         facts["companions"][2] = json!({"relation": "object_without_bucket", "rows": "1"});
         let report = facts_report(&facts);
@@ -3069,8 +2592,6 @@ mod tests {
 
     #[test]
     fn audit_structural_bucket_guard_closure_injected() {
-        // Five guards against four buckets breaks the bucket/guard pairing closure
-        // alone: one COUNT_MISMATCH finding naming both matched counts literally.
         let mut facts = facts_clean();
         facts["counts"]["guards"] = json!("5");
         let report = facts_report(&facts);
@@ -3087,8 +2608,6 @@ mod tests {
 
     #[test]
     fn audit_structural_edge_link_item_closure_injected() {
-        // Two edges against one link breaks the edge/link-item pairing closure alone:
-        // one COUNT_MISMATCH finding naming both matched counts literally.
         let mut facts = facts_clean();
         facts["counts"]["edges"] = json!("2");
         let report = facts_report(&facts);

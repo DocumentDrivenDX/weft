@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Planner helpers shared by the graph operations: the reader catalog read,
-//! pins, `association`, and the edge projection (CONTRACT-020 sections 4 and 6).
 
 use super::catalog::{AssociationShape, Catalog};
 use super::native::{self, EdgeRow};
@@ -13,9 +11,6 @@ pub fn malformed(error: Malformed) -> Stop {
     obligation(error.0)
 }
 
-/// R1. Native P1403 is `authorization_denied`, 55P03 is `busy`, and other
-/// native failures retain SQLSTATE. Missing or malformed catalog data is an
-/// execution obligation.
 pub fn catalog(cx: &mut Cx<'_>) -> Flow<Catalog> {
     match cx.read(reads::reader_catalog(cx.release))? {
         Entry::Native(sqlstate) => Err(native_stop(Site::Catalog, &sqlstate)),
@@ -36,8 +31,6 @@ fn pin(entry: Entry, relationship: bool, site: Site) -> Flow<Option<String>> {
     }
 }
 
-/// R3: the type definition pin, or `None` ("no pin"). A native read failure
-/// is returned with its SQLSTATE instead of being treated as a missing pin.
 pub fn type_pin(cx: &mut Cx<'_>, node_type: &NodeType) -> Flow<Option<String>> {
     let read = reads::type_reference(
         &node_type.document_id,
@@ -50,8 +43,6 @@ pub fn type_pin(cx: &mut Cx<'_>, node_type: &NodeType) -> Flow<Option<String>> {
     }
 }
 
-/// R4: the relationship definition pin, or `None`. A native read failure is
-/// returned with its SQLSTATE instead of being treated as a missing pin.
 pub fn relationship_pin(cx: &mut Cx<'_>, edge_type: &EdgeType) -> Flow<Option<String>> {
     let read = reads::relationship_reference(
         &edge_type.document_id,
@@ -64,7 +55,6 @@ pub fn relationship_pin(cx: &mut Cx<'_>, edge_type: &EdgeType) -> Flow<Option<St
     }
 }
 
-/// `association(EdgeType)`: the catalog shape with both pins.
 #[derive(Debug, Clone)]
 pub struct Association {
     pub shape: AssociationShape,
@@ -72,8 +62,6 @@ pub struct Association {
     pub relationship_pin: String,
 }
 
-/// `_association`. `extra` are further reads the caller will consult next; they
-/// are offered for prefetch once the pins are known to be needed.
 pub fn association(
     cx: &mut Cx<'_>,
     catalog: &Catalog,
@@ -111,7 +99,6 @@ pub fn association(
     })
 }
 
-/// R6: the edge row for a key, refusal mapping on error.
 pub fn edge_row(cx: &mut Cx<'_>, edge_type: &EdgeType, key: &str) -> Flow<Option<EdgeRow>> {
     let read = reads::edge_by_key(
         &edge_type.document_id,
@@ -126,7 +113,6 @@ pub fn edge_row(cx: &mut Cx<'_>, edge_type: &EdgeType, key: &str) -> Flow<Option
     }
 }
 
-/// `{"type": NodeType, "key": [cell…]}` for an edge endpoint (`_edge.endpoint`).
 fn endpoint(
     catalog_types: &std::collections::BTreeMap<i64, super::catalog::TypeInfo>,
     side: &native::RowEntity,
@@ -145,7 +131,6 @@ fn endpoint(
     Ok(json!({"type": info.node_type.to_json(), "key": key}))
 }
 
-/// The edge projection (`_edge`, section 6).
 pub fn project_edge(cx: &mut Cx<'_>, catalog: &Catalog, row: &EdgeRow) -> Flow<Value> {
     let types = catalog.types();
     let edge_type = EdgeType {
@@ -192,9 +177,6 @@ pub fn project_edge(cx: &mut Cx<'_>, catalog: &Catalog, row: &EdgeRow) -> Flow<V
     }))
 }
 
-/// Test harness: runs a planner through compile and check with a scripted
-/// database. `answer` maps a statement (as program JSON) to a cell or a
-/// SQLSTATE.
 #[cfg(test)]
 pub(crate) mod harness {
     use super::super::program::{check, compile, Spec};
@@ -205,7 +187,6 @@ pub(crate) mod harness {
 
     pub struct Run {
         pub outcome: Value,
-        /// The statements of every program, as the routine name each calls.
         pub rounds: Vec<Vec<String>>,
     }
 
@@ -230,7 +211,6 @@ pub(crate) mod harness {
         json!({"protocol": protocol, "operation": spec.operation, "input": input}).to_string()
     }
 
-    /// Drive to a terminal outcome. `answer` sees each statement's JSON.
     pub fn run(spec: &Spec, input: Value, answer: impl FnMut(&Value) -> Answer) -> Run {
         run_with_protocol(spec, input, "truss-host/0.2", answer)
     }

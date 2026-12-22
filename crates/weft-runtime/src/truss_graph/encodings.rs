@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Canonical encodings Weft owns (CONTRACT-020 section 3.4, E1 to E8).
-//!
-//! E1 and E3 to E5 must match Python's `json.dumps(sort_keys=True,
-//! separators=(',', ':'), ensure_ascii=False)` byte for byte so a request
-//! written by the Python host replays through Weft and the reverse. E7 needs
-//! `ensure_ascii=True`.
 
 use super::values::{Kind, Operation};
 use base64::{engine::general_purpose::URL_SAFE, Engine as _};
@@ -13,12 +7,10 @@ use serde_json::{json, Map, Value};
 pub const GRAPH_ORIGIN_KEY: &str = "truss.graph.request";
 pub const GRAPH_PROFILE: &str = "truss-graph-interface/0.1";
 
-/// Canonical JSON bytes: sorted keys, no whitespace, no escaping of non-ASCII.
 pub fn canonical_bytes(value: &Value) -> Vec<u8> {
     weft_core::mutation::canonical(value).into_bytes()
 }
 
-/// E1 wire for one operation (`_operation_wire`).
 pub fn operation_wire(operation: &Operation) -> Value {
     let mut wire = Map::new();
     wire.insert("operation".into(), json!(operation.kind.name()));
@@ -71,7 +63,6 @@ pub fn operation_wire(operation: &Operation) -> Value {
     Value::Object(wire)
 }
 
-/// E1: lowercase hex sha256 of the canonical request wire.
 pub fn graph_request_digest(operations: &[Operation]) -> String {
     let wire = json!({
         "profile": GRAPH_PROFILE,
@@ -80,7 +71,6 @@ pub fn graph_request_digest(operations: &[Operation]) -> String {
     weft_core::json::sha256(&canonical_bytes(&wire))
 }
 
-/// E2: the asserted origin map, entries sorted by key.
 pub fn asserted_origin(request_digest: &str, actor: Option<&str>, now: Option<&str>) -> Value {
     let mut entries = vec![(GRAPH_ORIGIN_KEY, request_digest)];
     if let Some(actor) = actor {
@@ -96,12 +86,10 @@ pub fn asserted_origin(request_digest: &str, actor: Option<&str>, now: Option<&s
     })
 }
 
-/// E3: bytes of the group input object.
 pub fn group_input_bytes(group_input: &Value) -> Vec<u8> {
     canonical_bytes(group_input)
 }
 
-/// E4: group request bytes. `identity` is `(authorized scope identity, request id)`.
 pub fn group_request_bytes(identity: Option<(&str, &str)>) -> Vec<u8> {
     let value = match identity {
         None => json!({"state": "none"}),
@@ -118,7 +106,6 @@ pub fn group_request_bytes(identity: Option<(&str, &str)>) -> Vec<u8> {
     canonical_bytes(&value)
 }
 
-/// E5: the original documents, in input order.
 pub fn documents_bytes(documents: &[(String, String)]) -> Vec<u8> {
     canonical_bytes(&Value::Array(
         documents
@@ -128,13 +115,10 @@ pub fn documents_bytes(documents: &[(String, String)]) -> Vec<u8> {
     ))
 }
 
-/// E6: the key values for a lookup. Native parses it as jsonb, so member order
-/// is not significant.
 pub fn lookup_key_values(key: &[Value]) -> Vec<u8> {
     canonical_bytes(&Value::Array(key.to_vec()))
 }
 
-/// E8: the history selection sent as jsonb.
 pub fn history_selection(
     kind: &str,
     document_id: &str,
@@ -151,9 +135,6 @@ pub fn history_selection(
     }))
 }
 
-/// `json.dumps(..., sort_keys=True, separators=(',', ':'), ensure_ascii=True)`:
-/// every character outside printable ASCII is escaped, astral characters as
-/// surrogate pairs, with lowercase hexadecimal.
 pub fn ascii_json(value: &Value) -> String {
     let mut out = String::new();
     write_ascii(value, &mut out);
@@ -187,7 +168,7 @@ fn write_ascii(value: &Value, out: &mut String) {
     match value {
         Value::Object(object) => {
             let mut entries: Vec<_> = object.iter().collect();
-            entries.sort_by(|a, b| a.0.cmp(b.0)); // Python sorts str by code point; UTF-8 byte order is the same.
+            entries.sort_by(|a, b| a.0.cmp(b.0));
             out.push('{');
             for (index, (key, member)) in entries.into_iter().enumerate() {
                 if index > 0 {
@@ -214,7 +195,6 @@ fn write_ascii(value: &Value, out: &mut String) {
     }
 }
 
-/// The cursor a neighborhood continuation carries: the last edge returned.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EdgeCursor {
     pub document_id: String,
@@ -230,14 +210,10 @@ impl EdgeCursor {
     }
 }
 
-/// E7: base64url with padding of the ASCII-escaped cursor object.
 pub fn neighborhood_continuation(cursor: &EdgeCursor) -> String {
     URL_SAFE.encode(ascii_json(&cursor.to_json()))
 }
 
-/// Strict inverse of E7 (D-5: padding required, no non-alphabet characters).
-/// The cursor must be an object with exactly the four members, all non-empty
-/// strings.
 pub fn decode_continuation(token: &str) -> Option<EdgeCursor> {
     if !token.is_ascii() {
         return None;
@@ -413,7 +389,6 @@ mod tests {
         };
         let token = neighborhood_continuation(&good);
         assert!(token.ends_with('=') || !token.is_empty());
-        // Padding is required (D-5).
         assert_eq!(
             decode_continuation(token.trim_end_matches('=')),
             if token.contains('=') {

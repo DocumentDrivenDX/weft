@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `history.revisions` (CONTRACT-020 section 10) and the history machinery the
-//! feed shares: entity events (R14), the edge history merge and node keys.
 
 use super::catalog::{Catalog, Property};
 use super::encodings::GRAPH_ORIGIN_KEY;
@@ -25,15 +23,12 @@ pub const SPEC: Spec = Spec {
     plan,
 };
 
-/// A history result that is not a list: the reason it is unavailable.
 pub type Hist<T> = Result<T, String>;
 
-/// The stop that ends an operation with `history_unavailable`.
 pub fn unavailable(reason: &str) -> Stop {
     Stop::Done(json!({"outcome": "ok", "value": {"kind": "history_unavailable", "reason": reason}}))
 }
 
-/// One retained event with its parsed content.
 #[derive(Debug, Clone)]
 pub struct Ev {
     pub xid: u64,
@@ -50,7 +45,6 @@ impl Ev {
         matches!(self.operation(), Some("create" | "metadata" | "delete"))
     }
 
-    /// `_image`: `before` for a delete, else `after`.
     pub fn image(&self) -> Flow<&Value> {
         let name = if self.operation() == Some("delete") {
             "before"
@@ -70,7 +64,6 @@ impl Ev {
     }
 }
 
-/// A JSON string or number holding a canonical non-negative decimal.
 pub fn decimal_text(value: &Value) -> Option<String> {
     let text = match value {
         Value::String(s) => s.clone(),
@@ -84,7 +77,6 @@ fn bounded_name(text: &str) -> bool {
     (1..=4096).contains(&text.len()) && !text.contains('\0')
 }
 
-/// R14 for one entity (`_events`, `_read_history`'s entity validation first).
 pub fn entity_events(
     cx: &mut Cx<'_>,
     kind: &str,
@@ -129,7 +121,6 @@ pub fn entity_events(
     }
 }
 
-/// A revision of a node, an edge or an association object.
 #[derive(Debug, Clone)]
 pub struct Revision {
     pub version: u128,
@@ -167,8 +158,6 @@ fn operation_name(raw: &str) -> &'static str {
     }
 }
 
-/// `(name, cell)` for each image property, sorted by name; the decimal
-/// property id names an unknown property.
 pub fn image_values(image: &Value, names: &BTreeMap<i64, String>) -> Flow<Vec<(String, Value)>> {
     let properties = image
         .get("properties")
@@ -191,7 +180,6 @@ pub fn image_values(image: &Value, names: &BTreeMap<i64, String>) -> Flow<Vec<(S
     Ok(values)
 }
 
-/// Asserted-origin entries other than the graph request digest, and the database role.
 pub fn actor_and_role(origin: &Value) -> Flow<(Vec<(String, Value)>, String)> {
     let mut actor = Vec::new();
     if let Some(entries) = origin
@@ -217,7 +205,6 @@ pub fn actor_and_role(origin: &Value) -> Flow<(Vec<(String, Value)>, String)> {
     Ok((actor, role))
 }
 
-/// `_revision` for one event of a node: `None` for a non-semantic event.
 fn node_revision(event: &Ev, names: &BTreeMap<i64, String>) -> Flow<Option<Revision>> {
     if !event.semantic() {
         return Ok(None);
@@ -256,11 +243,9 @@ fn event_version(event: &Ev) -> Flow<u128> {
         .ok_or_else(|| obligation("Invalid event version"))
 }
 
-/// The per-operation (or per-page) caches of the edge history.
 #[derive(Debug, Default)]
 pub struct EdgeCtx {
     node_keys: BTreeMap<(String, String), Value>,
-    /// `(record type triple, object id)` to edge id, for the feed.
     pub edge_of: BTreeMap<(String, String, String, String), String>,
 }
 
@@ -268,7 +253,6 @@ fn node_ref_json(node_type: &NodeType, key: Vec<Value>) -> Value {
     json!({"type": node_type.to_json(), "key": key})
 }
 
-/// `_node_key`: an endpoint as a node reference, from the node's retained history.
 fn node_key(
     cx: &mut Cx<'_>,
     catalog: &Catalog,
@@ -330,7 +314,6 @@ fn node_key(
     Ok(Ok(node))
 }
 
-/// `_event_key`: the association key of a semantic event.
 pub fn event_key(event: &Ev, association: &Association) -> Flow<Option<String>> {
     if !event.semantic() {
         return Ok(None);
@@ -402,8 +385,6 @@ fn names_of(properties: &[Property]) -> BTreeMap<i64, String> {
         .collect()
 }
 
-/// `_edge_history`: the revisions of one association edge, its object's and
-/// edge row's events merged per transaction, oldest first.
 pub fn edge_history(
     cx: &mut Cx<'_>,
     catalog: &Catalog,
@@ -415,7 +396,6 @@ pub fn edge_history(
 ) -> Flow<Hist<Vec<Revision>>> {
     let record = &association.shape.record_type;
     let (mut edge_id, mut object_id) = (edge_id, object_id);
-    // Both streams are consulted in the reference's order; offer the second with the first.
     if let (Some(edge), Some(object)) = (&edge_id, &object_id) {
         cx.prefetch(reads::entity_events(
             "object",
@@ -602,9 +582,6 @@ pub fn edge_history(
     Ok(Ok(revisions))
 }
 
-/// Offer the reads `edge_history` will want next, as far as the cache lets us
-/// see: the entity streams, then partners, then endpoint node streams. Nothing
-/// is demanded; every missing read is only queued.
 pub fn probe_edge_history(
     cx: &mut Cx<'_>,
     catalog: &Catalog,
@@ -755,7 +732,6 @@ pub fn probe_edge_history(
     }
 }
 
-/// Take the event's image as the state of its side.
 fn apply_event<'a>(
     side: char,
     event: &'a Ev,
@@ -774,8 +750,6 @@ fn apply_event<'a>(
     }
     Ok(())
 }
-
-// -- history.revisions ------------------------------------------------------------
 
 const MEMBERS: [&str; 6] = [
     "type",
@@ -1190,7 +1164,6 @@ pub(crate) mod tests {
         );
         assert_eq!(revisions[0]["database_role"], "consumer");
         assert_eq!(revisions[1]["operation"], "update");
-        // Names sorted; an unknown property is named by its decimal id.
         let names: Vec<&str> = revisions[1]["values"]
             .as_array()
             .unwrap()
@@ -1281,7 +1254,6 @@ pub(crate) mod tests {
             go(node_input(json!({})), &mut db).outcome["class"],
             "native"
         );
-        // A malformed payload and a wrong digest are obligations.
         let mut db = Db::new();
         db.events.insert(
             ("object".into(), "13".into()),
@@ -1316,8 +1288,6 @@ pub(crate) mod tests {
 
     pub(crate) fn edge_db() -> Db {
         let mut db = Db::new();
-        // Transaction 8100 creates the pair; 8110 changes values then the target (one merged update);
-        // 8120 updates only the object; 8130 deletes (edge row first, then object).
         db.events.insert(
             ("object".into(), "13".into()),
             Ok(Some(event_cell(&[
@@ -1405,7 +1375,6 @@ pub(crate) mod tests {
                 )
             })
             .collect();
-        // delete: object 4 + edge 3 - 1; the 8120 object-only update; the 8110 merged update; the create.
         assert_eq!(
             summary,
             [
@@ -1415,7 +1384,6 @@ pub(crate) mod tests {
                 ("1".into(), "create".into(), "8100".into())
             ]
         );
-        // The merged update takes the later origin, the larger updatedAt and both endpoint keys.
         let merged = &revisions[2];
         assert_eq!(
             merged["actor"],
@@ -1425,7 +1393,6 @@ pub(crate) mod tests {
         let node = |name: &str| json!({"type": {"document_id": "adoc", "module_id": "m", "record_id": "Person"}, "key": [{"kind": "string", "text": name}]});
         assert_eq!(merged["source"], node("alice"));
         assert_eq!(merged["target"], node("bob"));
-        // Association properties are named by the catalog and sorted.
         let names: Vec<&str> = merged["values"]
             .as_array()
             .unwrap()
@@ -1486,7 +1453,6 @@ pub(crate) mod tests {
 
     #[test]
     fn partners_and_pairs() {
-        // Identity only for the edge: the object is found through the partner read.
         let identity = json!({"id": "12", "type_id": "8", "definition_pin": "p", "owner": {"document_id": "adoc", "module_id": "m"}});
         let mut db = edge_db();
         db.partners
@@ -1501,7 +1467,6 @@ pub(crate) mod tests {
             "{}",
             run.outcome
         );
-        // No partner: exactly one stream has events.
         let mut db = edge_db();
         let run = go(
             edge_input(json!({"key": null, "identity": identity})),
@@ -1511,7 +1476,6 @@ pub(crate) mod tests {
             run.outcome["value"],
             json!({"kind": "history_unavailable", "reason": "association pair"})
         );
-        // Neither stream: empty history.
         let mut db = Db::new();
         let run = go(edge_input(json!({})), &mut db);
         assert_eq!(
