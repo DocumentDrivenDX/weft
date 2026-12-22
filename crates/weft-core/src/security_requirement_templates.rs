@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Conditional owner/template expansion. No authenticated profile or native admission.
 use std::collections::{BTreeMap,BTreeSet};
 use crate::{backend::ObligationOwner,error::{Diagnostic,Result},security_obligation_sources::{OwnerSourceDemands,OwnerEventKind},security_obligation_matching::{RequiredPremise,InstancePremise,DemandInstance,Contract,Atom,Subject},security_rule_occurrences::{RulePath,RulePayload},security_ir::{Effect,Expression,Term,Disposition},security_semantic_coverage::CoverageScope};
 fn fail()->Diagnostic {Diagnostic::new("WFT-SECURITY-LOWERING-UNSUPPORTED","capability","Independent template issuance refused")}
-/// Structural applicability is dispatched on actual typed payloads, never source text.
 #[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
 pub(crate) enum Selector {
  Event(OwnerEventKind), Selected, Payload(crate::security_payload_applicability::Selector),
@@ -14,11 +12,8 @@ pub(crate) enum Selector {
 pub(crate) struct Template {
  pub(crate) selector:Selector,pub(crate) kind:String,pub(crate) owner:ObligationOwner,
  pub(crate) site:String,pub(crate) failure:String,pub(crate) cases:BTreeSet<String>,
- /// Initial subset: prerequisites instantiate at the identical selector/occurrence.
  pub(crate) prerequisites:BTreeSet<String>,
 }
-/// Independently authored trusted premise. Not deserialized from manifest obligations.
-/// Closed case inventory and template completeness still require authenticated registration.
 #[derive(Clone)]
 pub(crate) struct Profile {
  pub(crate) version:String,pub(crate) id:String,pub(crate) registration_json:String,pub(crate) target:String,
@@ -34,7 +29,6 @@ pub(crate) struct Issued<'a,'d,'m,'c,'s> {
 impl Issued<'_, '_, '_, '_, '_> {
  pub(crate) fn required(&self)->&InstancePremise {&self.required}
 }
-/// Separate catalog-bound result; ordinary0.1 trusted-case issuance stays unchanged.
 #[allow(dead_code)]
 pub(crate) struct CatalogIssued<'a,'d,'m,'c,'s>{issued:Issued<'a,'d,'m,'c,'s>,catalog:&'a crate::security_case_catalog::CaseCatalog}
 #[allow(dead_code)]
@@ -43,8 +37,6 @@ impl CatalogIssued<'_, '_, '_, '_, '_>{
  pub(crate) fn pending_cases(&self)->&BTreeSet<String>{self.catalog.required()}
  pub(crate) fn original_case(&self,id:&str)->Result<&serde_json::Value>{self.catalog.original_case(id)}
 }
-/// Hash/source correspondence is conditional on the independently trusted pins.
-/// This does not authenticate either premise or verify a native case execution.
 #[allow(dead_code)]
 pub(crate) fn issue_catalog_bound<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,catalog:&'a crate::security_case_catalog::CaseCatalog)->Result<CatalogIssued<'a,'d,'m,'c,'s>>{
  catalog_preflight(owner,profile,catalog)?;
@@ -52,11 +44,8 @@ pub(crate) fn issue_catalog_bound<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'
 }
 fn catalog_preflight(owner:&OwnerSourceDemands<'_, '_, '_, '_>,profile:&Profile,catalog:&crate::security_case_catalog::CaseCatalog)->Result<()> {
  let actual=owner.coverage().declaration().manifest_json();
- // Hash only bounded registered source; exact case IDs remain trusted premises.
  if actual.len()>1024*1024||profile.registration_json!=actual||crate::json::sha256(actual.as_bytes())!=catalog.registration_sha256()||profile.cases!=*catalog.required(){return Err(fail());}Ok(())
 }
-/// Stricter independent deployment-duty boundary; earlier experimental issuance
-/// remains unchanged. All deployment duties stay pending without native evidence.
 #[allow(dead_code)]
 pub(crate) struct DeploymentIssued<'a,'d,'m,'c,'s>{catalog:CatalogIssued<'a,'d,'m,'c,'s>}
 #[allow(dead_code)]
@@ -110,7 +99,6 @@ fn validate(p:&Profile,b:&mut Budget)->Result<()> {
   if t.cases.is_empty()||t.cases.len()>4096||t.prerequisites.len()>4096{return Err(fail());}
   for c in &t.cases{b.id(c)?;if !p.cases.contains(c){return Err(fail());}}
   for dependency in &t.prerequisites{b.id(dependency)?;if p.templates.get(dependency).is_none_or(|d|d.selector!=t.selector){return Err(fail());}}
-  // Bounded explicit traversal rejects cycles and excessive prerequisite paths.
   let mut stack=vec![(id.as_str(),Vec::<&str>::new())];
   while let Some((current,ancestors))=stack.pop(){b.id(current)?;if ancestors.len()>=64||ancestors.contains(&current){return Err(fail());}
    let next=p.templates.get(current).ok_or_else(fail)?;for d in &next.prerequisites{b.charge((ancestors.len()+1)*std::mem::size_of::<&str>())?;let mut a=ancestors.clone();a.push(current);stack.push((d,a));}
@@ -176,12 +164,10 @@ fn issue_budget<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profil
 }
 fn issue_budget_deployment<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c,'s>,profile:&'a Profile,work:usize,text:usize,deployment:Option<&crate::security_case_catalog::CaseCatalog>)->Result<(Issued<'a,'d,'m,'c,'s>,usize,usize)> {
  let mut budget=Budget{work,text};validate(profile,&mut budget)?;
- // The same charged preflight bounds all IDs/maps before deployment comparison.
  if let Some(catalog)=deployment{crate::security_deployment_catalog::validate_charged(profile,catalog,&mut |bytes|budget.charge(bytes))?;}
  let coverage=owner.coverage();budget.charge(coverage.declaration().manifest_json().len())?;
  if profile.registration_json!=coverage.declaration().manifest_json()||profile.target!=coverage.declaration().target().id{return Err(fail());}
  for cap in coverage.selected_capabilities(){budget.id(cap)?;if !profile.capabilities.contains_key(cap){return Err(fail());}}
- // Charge every retained header/selection copy before allocating it.
  budget.id("weft.security.required-obligations/0.1.0")?;budget.id(&profile.id)?;budget.charge(profile.registration_json.len())?;budget.id(&profile.target)?;
  for cap in coverage.selected_capabilities(){budget.id(cap)?;budget.id(cap)?;}
  let base=RequiredPremise{version:"weft.security.required-obligations/0.1.0".into(),profile_id:profile.id.clone(),registration_json:profile.registration_json.clone(),target:profile.target.clone(),selected:coverage.selected_capabilities().clone(),selected_requirements:coverage.selected_capabilities().iter().map(|c|(c.clone(),BTreeSet::new())).collect(),contracts:BTreeMap::new(),atoms:BTreeSet::new()};
@@ -191,7 +177,6 @@ fn issue_budget_deployment<'a,'d,'m,'c,'s>(owner:&'a OwnerSourceDemands<'d,'m,'c
   b.budget.id(source)?;let scopes=owner.demands().get(source).ok_or_else(fail)?;if scopes.is_empty(){return Err(fail());}
   for scope in scopes{b.emit(Selector::Event(*kind),source,scope,"event",owner.candidates(scope).ok_or_else(fail)?)?;}
  }
- // Structural rules expand all nodes, including false/empty branches and disclosures.
  let rules=crate::security_rule_occurrences::issue(owner)?;
  for ((source,address),payload) in rules.entries(){let occurrence=path(address,&mut b.budget)?;for scope in owner.demands().get(*source).ok_or_else(fail)?{b.emit(node(payload),source,scope,&occurrence,owner.candidates(scope).ok_or_else(fail)?)?;}
   if profile.version=="weft.security.requirement-templates/0.3.0"{crate::security_payload_applicability::rule(source,payload,&occurrence,&mut PayloadDispatcher{owner,builder:&mut b})?;}
@@ -250,10 +235,7 @@ mod tests {
  #[test]
  fn independently_counted_small_encoding_and_retention_ledgers(){
   for (work,text,ok) in [(3,11,true),(2,11,false),(3,10,false)]{let mut b=Budget{work,text};assert_eq!(b.encode(&["a","b"]).is_ok(),ok);if ok{assert_eq!((b.work,b.text),(0,0));}}
-  // Tag10 + fixed index allowance20 + token bytes11 + JSON18 =59, five visits.
   for (work,text,ok) in [(5,59,true),(4,59,false),(5,58,false)]{let mut b=Budget{work,text};assert_eq!(path(&RulePath::Disclosure(2),&mut b).is_ok(),ok);if ok{assert_eq!((b.work,b.text),(0,0));}}
-  // One Selected template, one origin, two cases:13 header visits/176 bytes,
-  // then12 visits/148 bytes per retained case (includes full atom copy).
   let mut p=profile();p.templates.remove("b-duty");
   for (work,text,ok) in [(37,472,true),(36,472,false),(37,471,false)]{
    let mut b=builder(&p);b.budget=Budget{work,text};assert_eq!(b.emit(Selector::Selected,"a",&CoverageScope::Application,"deployment",&BTreeSet::from(["a".into()])).is_ok(),ok);

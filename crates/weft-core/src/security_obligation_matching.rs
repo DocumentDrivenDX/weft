@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Conditional private correspondence. Required premise must be independently issued.
-//! No native evidence, profile authentication, Permit, dispatch or release admission.
 use std::collections::{BTreeMap,BTreeSet};
 use crate::{backend::ObligationOwner,error::{Diagnostic,Result},security_obligation_custody::{ObligationCustody,ScopedDeclaration,ScopedSubject},security_obligation_sources::OwnerSourceDemands,security_semantic_coverage::CoverageScope};
 fn fail()->Diagnostic {Diagnostic::new("WFT-SECURITY-LOWERING-UNSUPPORTED","capability","Scoped obligation correspondence refused")}
@@ -10,8 +8,6 @@ pub(crate) enum Subject { Semantic{source:String,scope:CoverageScope}, SelectedC
 pub(crate) struct Atom {pub(crate) obligation:String,pub(crate) origin:String,pub(crate) subject:Subject,pub(crate) site:String,pub(crate) case:String}
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub(crate) struct Contract {pub(crate) owner:ObligationOwner,pub(crate) failure:String,pub(crate) prerequisites:BTreeSet<String>,pub(crate) site:String,pub(crate) semantic:bool}
-/// Explicit trusted premise for the experiment, not an authenticated profile issuer.
-/// Crate-local authoring only; never construct from the declaration under test.
 #[derive(Clone)]
 pub(crate) struct RequiredPremise {
  pub(crate) version:String,pub(crate) profile_id:String,
@@ -86,7 +82,6 @@ fn match_budget<'a,'d,'m,'c,'s>(demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,cust
     },
    };
    for case in &d.cases {
-    // Charge the complete retained copy before allocating each expanded atom.
     b.id(&d.original.id)?;b.id(origin)?;b.subject(&owned)?;b.id(d.site)?;b.id(case)?;
     if declared.len()>=4096 {return Err(fail());}
     declared.insert(Atom{obligation:d.original.id.clone(),origin:(*origin).to_owned(),subject:owned.clone(),site:d.site.to_owned(),case:(*case).to_owned()});
@@ -100,7 +95,6 @@ fn match_budget<'a,'d,'m,'c,'s>(demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,cust
   for candidate in candidates {
    b.id(candidate)?;let mut all=true;let mut population=false;
    for (source,scopes) in demands.demands() {b.id(source)?;if !scopes.contains(scope){continue;}population=true;
-    // Exact atoms above preserve every obligation; this witnesses a whole origin.
     let mut found=false;for a in &declared {b.step()?;if a.origin==*candidate&&matches!(&a.subject,Subject::Semantic{source:s,scope:q} if s==source&&q==scope){found=true;break;}}
     if !found {all=false;break;}
    }
@@ -116,13 +110,11 @@ pub(crate) fn test_budget(demands:&OwnerSourceDemands<'_, '_, '_, '_>,custody:&O
  let mut b=Budget{work,text};match_budget(demands,custody,required,&mut b)?;Ok((b.work,b.text))
 }
 
-/// Independently supplied requirement identity; never recovered from source text.
 #[derive(Clone,Debug,PartialEq,Eq,PartialOrd,Ord)]
 pub(crate) struct DemandInstance {
  pub(crate) source:String,pub(crate) scope:CoverageScope,
  pub(crate) kind:String,pub(crate) occurrence:String,
 }
-/// Separate private0.2 boundary. The nested0.1 premise remains source-level.
 #[derive(Clone)]
 pub(crate) struct InstancePremise {
  pub(crate) version:String,pub(crate) base:RequiredPremise,
@@ -136,7 +128,6 @@ pub(crate) struct InstanceCorrespondence<'a,'d,'m,'c,'s> {
 #[allow(dead_code)]
 impl InstanceCorrespondence<'_, '_, '_, '_, '_> {
  pub(crate) fn alternatives(&self)->&BTreeMap<CoverageScope,BTreeSet<String>> {&self.alternatives}
- /// Combined conditional correspondence using this matched original selection.
  pub(crate) fn check_candidate(&self,candidate:&crate::security_lowering::SecurityLowering)->Result<()> {
   let selected=self.source.demands.coverage().selected_capabilities();
   if candidate.capability_ids.len()>4096{return Err(fail());}
@@ -149,7 +140,6 @@ impl InstanceCorrespondence<'_, '_, '_, '_, '_> {
   ctx.check_result_declaration(&candidate.result_contract)?;
   self.check_candidate_obligations(&candidate.obligations)
  }
- /// Exact returned metadata projection from matched originals, never execution admission.
  pub(crate) fn check_candidate_obligations(&self,items:&[crate::security_lowering::SecurityAdmissionObligation])->Result<()> {
   use crate::security_lowering::SecurityEnforcementSite;
   let mut b=Budget{work:1_000_000,text:16_000_000};
@@ -158,7 +148,6 @@ impl InstanceCorrespondence<'_, '_, '_, '_, '_> {
   let ctx=self.source.demands.coverage().context();
   let mut frames=BTreeMap::new();
   for frame in ctx.semantic_source_ids()? {
-   // Reserve decoded carrier text before parsing this owner-generated bounded frame.
    b.text(&frame)?;b.text(&frame)?;
    let mut parts:Vec<String>=serde_json::from_str(&frame).map_err(|_|fail())?;
    if parts.len()!=3{return Err(fail());}
@@ -208,13 +197,11 @@ fn instance_budget<'a,'d,'m,'c,'s>(demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,c
    for atom in atoms {
     b.atom(atom)?;links=links.checked_add(1).ok_or_else(fail)?;if links>4096{return Err(fail());}
     if atom.origin!=*origin||!matches!(&atom.subject,Subject::Semantic{source:s,scope:q} if s==&instance.source&&q==&instance.scope)||!r.base.atoms.contains(atom)||!r.base.contracts.get(&atom.obligation).is_some_and(|c|c.semantic)||!seen.insert(atom){return Err(fail());}
-    // Identical shared original declarations cannot acquire different kind meaning.
     let identity=(instance.kind.as_str(),instance.occurrence.as_str());
     if let Some(previous)=identities.insert(atom.obligation.as_str(),identity){if previous!=identity{return Err(fail());}}
    }
   }
  }
- // No actual demanded edge or globally required semantic atom may disappear.
  for (s,qs) in demands.demands(){b.id(s)?;for q in qs {b.scope(q)?;if !projection.contains(&(s.as_str(),*q)){return Err(fail());}}}
  for atom in &r.base.atoms {b.atom(atom)?;if matches!(atom.subject,Subject::Semantic{..})&&!seen.contains(atom){return Err(fail());}}
  let mut alternatives=BTreeMap::new();
@@ -223,8 +210,6 @@ fn instance_budget<'a,'d,'m,'c,'s>(demands:&'a OwnerSourceDemands<'d,'m,'c,'s>,c
   for candidate in candidates {
    b.id(candidate)?;let mut all=true;let mut population=false;
    for (instance,origins) in &r.instances {b.step()?;if &instance.scope!=scope{continue;}population=true;
-    // Every nonempty expansion above is exact and already matched globally.
-    // One original must have a full expansion for EVERY kind/occurrence here.
     if !origins.contains_key(candidate){all=false;break;}
    }
    if all&&population {b.id(candidate)?;complete.insert(candidate.clone());}

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original declaration custody only. Parameter interpretation and admission are separate.
 use crate::{
     backend::{Obligation, Status},
     error::{Diagnostic, Result},
@@ -56,14 +55,12 @@ impl Budget {
         self.value(&o.parameters, 0)
     }
 }
-/// Every member borrows the same immutable registry entry; no constructor is public.
 #[allow(dead_code)]
 pub(crate) struct ObligationCustody<'a> {
     declaration: RegisteredSecurityDeclaration<'a>,
     entries: BTreeMap<&'a str, Entry<'a>>,
     selected: BTreeSet<&'a str>,
 }
-/// Private paired subjects; selected-wide requirements never invent semantic scope.
 #[allow(dead_code)]
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum ScopedSubject<'a> {
@@ -146,7 +143,6 @@ impl<'a> ObligationCustody<'a> {
                     return Err(fail());
                 }
                 if let Some(entry) = entries.get_mut(o.id.as_str()) {
-                    // Comparison traversal is charged again, independently of source indexing.
                     b.obligation(entry.original)?;
                     b.obligation(o)?;
                     if entry.original != o {
@@ -172,7 +168,6 @@ impl<'a> ObligationCustody<'a> {
             selected,
         })
     }
-    /// Versioned declaration decoding only; no independent requirements or evidence.
     pub(crate) fn project_scoped(&self) -> Result<Vec<ScopedDeclaration<'_>>> {
         self.scoped_budget(&mut Budget { work: 1_000_000, text: 16_000_000 })
     }
@@ -257,7 +252,6 @@ impl<'a> ObligationCustody<'a> {
             }
             result.push(ScopedDeclaration { original:e.original,origins:&e.capabilities,subjects,site,prerequisites,cases });
         }
-        // Complete original-ID DAG, including disconnected components.
         let indices:BTreeMap<_,_>=result.iter().enumerate().map(|(i,d)|(d.original.id.as_str(),i)).collect();
         let mut edges=vec![Vec::new();result.len()];
         let mut incoming=vec![0usize;result.len()];
@@ -274,7 +268,6 @@ impl<'a> ObligationCustody<'a> {
         if visited!=result.len() { return Err(fail()); }
         Ok(result)
     }
-    /// Closed declaration projection only; neither source/evidence existence nor enforcement.
     pub(crate) fn project_admission(
         &self,
     ) -> Result<Vec<crate::security_lowering::SecurityAdmissionObligation>> {
@@ -283,7 +276,6 @@ impl<'a> ObligationCustody<'a> {
             text: 16_000_000,
         })
     }
-    /// Exact source-ID correspondence only, not source meaning or native case qualification.
     pub(crate) fn project_for_context(
         &self,
         ctx: &crate::security_backend::SecurityBackendContext<'_>,
@@ -385,7 +377,6 @@ impl<'a> ObligationCustody<'a> {
                 evidence_case_ids,
             });
         }
-        // Kahn's algorithm covers every component, including disconnected cycles.
         let mut dependants = vec![Vec::new(); result.len()];
         let mut remaining = vec![0usize; result.len()];
         for (i, o) in result.iter().enumerate() {
@@ -418,7 +409,6 @@ impl<'a> ObligationCustody<'a> {
         }
         Ok(result)
     }
-    /// This equality must use an independently trusted host selection, not a packet's echo.
     pub(crate) fn same_registration(&self, host: &RegisteredSecurityDeclaration<'_>) -> Result<()> {
         let mut b = Budget {
             work: 1_000_000,
@@ -435,7 +425,6 @@ impl<'a> ObligationCustody<'a> {
         }
         Ok(())
     }
-    /// Includes selected capabilities with no obligation occurrences.
     pub(crate) fn selected_capabilities(&self) -> &BTreeSet<&'a str> {
         &self.selected
     }
@@ -754,10 +743,6 @@ mod tests {
             text: 16_000_000,
         };
         ObligationCustody::collect_budget(selected(&empty), &names, false, &mut baseline).unwrap();
-        // This fixed opaque fixture has 8 value nodes, 3 names, 2 string payloads,
-        // plus ID/failure-code visits: 15 visits and 66 UTF8 bytes per traversal.
-        // Shared entry adds 3 traversals and one capability-origin retention visit.
-        // Raw manifest lengths differ, so exclude that separately charged payload.
         assert_eq!(baseline.work - full.work, 46);
         let raw_delta = selected(&r).manifest_json().len() - selected(&empty).manifest_json().len();
         assert_eq!(baseline.text - full.text - raw_delta, 199);
@@ -878,7 +863,6 @@ mod tests {
                 assert_eq!(value[field], source["parameters"][field]);
             }
         }
-        // Opaque originals remain preservable, but cannot be projected with guessed semantics.
         assert!(project_fixture(manifest()).is_err());
     }
     #[test]
@@ -941,7 +925,6 @@ mod tests {
             .unwrap()
             .push(cycle);
         assert!(project_fixture(disconnected).is_err());
-        // The admitted shared-prerequisite counterpart does not form a cycle.
         assert!(project_fixture(base).is_ok());
     }
 

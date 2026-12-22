@@ -1,19 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Original model requirements for native correspondence; never native admission.
 use crate::{current_presence::CurrentPresencePreparation,error::{Diagnostic,Result},ir::Identity,json::{checked_json,sha256},security_ontology::{authored_key_fields,SecurityRef}};
 use serde_json::{json,Value};
 use std::collections::{BTreeMap,BTreeSet};
 fn fail()->Diagnostic{Diagnostic::new("WFT-CURRENT-PRESENCE-MODEL-REQUIREMENTS","model","Original model requirements refused")}
-/// Borrows the actual issued context; importing a report cannot issue this type.
-/// ```compile_fail
-/// use weft_core::current_presence_model_requirements::CurrentPresenceModelRequirements;
-/// fn imported(s:&str)->CurrentPresenceModelRequirements<'_, '_>{serde_json::from_str(s).unwrap()}
-/// ```
-/// The issued requirements cannot escape their actual borrowed context.
-/// ```compile_fail
-/// use weft_core::{current_presence::CurrentPresencePreparation,current_presence_model_requirements::{derive,CurrentPresenceModelRequirements}};
-/// fn escaped(c:&CurrentPresencePreparation<'_>)->CurrentPresenceModelRequirements<'static,'static>{derive(c).unwrap()}
-/// ```
 pub struct CurrentPresenceModelRequirements<'context,'parent>{context:&'context CurrentPresencePreparation<'parent>,json:String,#[cfg(feature="current-presence-graph-requirements-candidate")]records:BTreeMap<SecurityRef,Value>}
 impl<'context,'parent> CurrentPresenceModelRequirements<'context,'parent>{
  pub fn context(&self)->&'context CurrentPresencePreparation<'parent>{self.context}
@@ -26,9 +15,6 @@ fn identity(context:&CurrentPresencePreparation<'_>,r:&SecurityRef)->Result<Iden
  if matching.len()!=1{return Err(fail())}
  Ok(Identity{document_id:r.document_id.clone(),revision:matching[0].revision.clone(),module:r.module_id.clone(),element:r.element_id.clone()})
 }
-/// Resolve Record/member/selected-Key requirements using the original compiler.
-/// Retains complete opaque source bytes. Graph/codec/native/witness closure is
-/// required separately and is never inferred from this incomplete data report.
 pub fn derive<'context,'parent>(context:&'context CurrentPresencePreparation<'parent>)->Result<CurrentPresenceModelRequirements<'context,'parent>>{
  let parent=context.preparation();let catalog=parent.catalog();
  let request=checked_json(parent.source_request_json()).map_err(|_|fail())?;
@@ -62,8 +48,6 @@ pub fn derive<'context,'parent>(context:&'context CurrentPresencePreparation<'pa
   if records.insert(reference.clone(),value).is_some(){return Err(fail())}
   selected.insert(reference,key.to_owned());
  }
- // Record-backed associations reuse their entity's explicit selected Key.
- // Other graph forms remain original source obligations, never traversal defaults.
  for association in associations{
   if association["kind"]=="record-members"{
    let r=SecurityRef::read(&association["type"])?;

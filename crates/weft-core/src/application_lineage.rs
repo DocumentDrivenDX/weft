@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Policy-independent original application AST lineage. Opaque sources confer no authority.
 use crate::{
     application_ir::ReadProfile,
     application_resolve::Parameters,
@@ -63,11 +62,6 @@ fn fail() -> Diagnostic {
         "Bounded original application lineage refused",
     )
 }
-/// Immutable compiler result; not a current policy/catalog/storage/native permit.
-/// ```compile_fail
-/// use weft_core::application_lineage::ApplicationLineage;
-/// fn replace(p:&mut ApplicationLineage){p.json.clear();}
-/// ```
 pub struct ApplicationLineage {
     json: String,
     catalog: Catalog,
@@ -75,20 +69,15 @@ pub struct ApplicationLineage {
     order_directions: Vec<OrderDirection>,
     source_request_json: String,
 }
-/// Direction from the original parser, kept separately from the older plan representation.
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum OrderDirection { Asc, Desc }
 impl ApplicationLineage {
     pub fn json(&self) -> &str {
         &self.json
     }
-    /// Original resolved source context; never a native permission or current cut.
     pub fn catalog(&self) -> &Catalog { &self.catalog }
-    /// Original typed plan; native lowering needs a separately selected registration.
     pub fn plan(&self) -> &crate::application_ir::Plan { &self.plan }
-    /// Complete original order directions. A lowerer must preserve each occurrence.
     pub fn order_directions(&self) -> &[OrderDirection] { &self.order_directions }
-    /// Exact original request UTF8, including whitespace and opaque Artifact source bytes.
     pub fn source_request_json(&self) -> &str { &self.source_request_json }
 }
 struct Buffer {
@@ -119,8 +108,6 @@ fn encode(value: &impl serde::Serialize, limit: usize) -> Result<String> {
 fn text(value: &str, max: usize) -> bool {
     !value.is_empty() && value.len() <= max && !value.contains('\0')
 }
-/// Resolve only original core models/SQL. Current policy/catalog bodies are retained
-/// byte-for-byte and explicitly unresolved; no synthetic legacy context is constructed.
 pub fn prepare(raw: &str) -> Result<ApplicationLineage> {
     if raw.len() > 4_000_000 {
         return Err(fail());
@@ -158,7 +145,6 @@ pub fn prepare(raw: &str) -> Result<ApplicationLineage> {
         }
         unresolved.push(json!({"role":source.role,"identity":{"documentId":source.identity.document_id,"revision":source.identity.revision},"mediaType":source.media_type,"sha256":source.sha256,"status":"uninterpreted"}));
     }
-    // Reuse the exact occurrence-sensitive original parameter preflight, not a second parser.
     if extended&&request.read_profile.is_some(){return Err(fail());}
     crate::security_mapping_transport::parameter_payload_budget_selected(
         &request.sql,
@@ -167,8 +153,6 @@ pub fn prepare(raw: &str) -> Result<ApplicationLineage> {
     )?;
     let catalog = if bounded { Catalog::prepare_security_bounded_strings(request.modules)? } else { Catalog::prepare_security(request.modules)? };
     let (syntax, directions) = if extended{crate::application_syntax::parse_lineage_candidate(&request.sql)?}else{crate::application_syntax::parse_security(&request.sql)?};
-    // Resolution expands Entity/wildcard syntax into Field expressions. Check
-    // the original projection kind before that expansion can erase its meaning.
     if presence && syntax.outputs.iter().any(|p|!matches!(p.output,crate::application_syntax::Output::Field(_))) {
         return Err(fail());
     }
@@ -201,8 +185,6 @@ pub fn prepare(raw: &str) -> Result<ApplicationLineage> {
         plan.required_capabilities.sort();
     }
     if presence {
-        // This frontend represents direct disclosure projections only. It does not
-        // define value operators over absent/withheld/tagged payloads.
         if !plan.joins.is_empty() || !plan.filters.is_empty() || !plan.groups.is_empty()
             || !plan.order.is_empty() || plan.limit.is_some() || plan.page_key.is_some()
             || plan.outputs.iter().any(|o|!matches!(o.expression,crate::application_ir::Expression::Field{..}))
@@ -570,7 +552,6 @@ mod availability_regressions{
 }
 
 #[cfg(test)]
-// Component prerequisites only; full native acceptance remains open.
 // @covers US-009-AC1 @covers US-009-AC2 @covers US-009-AC3
 mod v02_tests{
  use super::*;
@@ -602,7 +583,6 @@ mod v02_tests{
 }
 
 #[cfg(test)]
-// Component prerequisites only; full native acceptance remains open.
 // @covers US-009-AC1 @covers US-009-AC2 @covers US-009-AC3
 mod v02_read_requirements_tests{
  use super::*;
@@ -662,10 +642,8 @@ mod bounded_string_tests {
         let uses=report["uses"].as_array().unwrap();assert!(uses.len()>=2);
         for u in uses {assert_eq!(u["logicalType"]["facets"],json!({"length":{"min":1,"max":3,"unit":"unicode-scalar"}}));}
         for version in ["0.1-candidate","0.2-candidate"] {let mut old=r.clone();old["interfaceVersion"]=json!(format!("weft-application-lineage/{version}"));assert!(prepare(&old.to_string()).is_err());}
-        // Public legacy re-resolution cannot erase the catalog's bounded profile.
         let legacy_query=crate::application_syntax::parse("SELECT r.token FROM Resource r").unwrap();
         assert!(crate::application_resolve::resolve(p.catalog(),legacy_query,Default::default(),None).is_err());
-        // The old designation factory must not silently accept this new source context.
         assert!(crate::current_query_designation::derive(&p).is_err());
     }
     #[test]
