@@ -52,8 +52,10 @@ fn fail(message: &str) -> Diagnostic {
 pub fn requests(plan: Plan<'_>) -> Result<Vec<Request>> {
     use weft_core::{application_ir as app, ir::Expression};
     let mut fields: Vec<(String, Identity)> = Vec::new();
+    if matches!(plan, Plan::V03(_)) {
+        return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3"));
+    }
     match plan {
-        Plan::V03(_) => return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3")),
         Plan::V01(plan) => {
             let mut nodes = vec![&plan.root];
             let mut expressions = Vec::new();
@@ -169,7 +171,6 @@ pub fn requests(plan: Plan<'_>) -> Result<Vec<Request>> {
                 }
             }
         }
-            #[allow(unreachable_patterns)]
         _=>return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION","capability","This PostgreSQL profile does not admit the original ordered-page IR")),
     }
     let mut unique = BTreeMap::new();
@@ -227,8 +228,10 @@ fn lower_with_owners<'a>(
     admit_context(context, properties, comparators)?;
     let reads = self::requests(context.plan)?;
     let mut scans = BTreeMap::new();
+    if matches!(context.plan, Plan::V03(_)) {
+        return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3"));
+    }
     match context.plan {
-        Plan::V03(_) => return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3")),
         Plan::V01(plan) => {
             let mut nodes = vec![&plan.root];
             while let Some(node) = nodes.pop() {
@@ -253,7 +256,6 @@ fn lower_with_owners<'a>(
                 scans.insert(join.right.occurrence.clone(), join.right.record.clone());
             }
         }
-            #[allow(unreachable_patterns)]
         _=>return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION","capability","This PostgreSQL profile does not admit the original ordered-page IR")),
     }
     let aliases: BTreeMap<_, _> = scans
@@ -381,11 +383,12 @@ pub struct Prepared<'a> {
     pub accesses: Vec<Access<'a>>,
 }
 fn context_pin(context: &Context<'_>) -> Result<String> {
+    if matches!(context.plan, Plan::V03(_)) {
+        return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3"));
+    }
     let plan = match context.plan {
-        Plan::V03(_) => return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3")),
         Plan::V01(plan) => serde_json::to_value(plan),
         Plan::V02(plan) => serde_json::to_value(plan),
-            #[allow(unreachable_patterns)]
         _=>return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION","capability","This PostgreSQL profile does not admit the original ordered-page IR")),
     }
     .map_err(|_| fail("Prepared plan encoding refused"))?;

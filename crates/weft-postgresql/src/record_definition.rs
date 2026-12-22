@@ -254,8 +254,10 @@ pub(crate) fn lower_scoped(
         }
         Ok(())
     };
+    if matches!(context.plan, Plan::V03(_)) {
+        return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3"));
+    }
     match context.plan {
-        Plan::V03(_) => return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3")),
         Plan::V01(plan) => {
             let mut nodes = vec![&plan.root];
             while let Some(node) = nodes.pop() {
@@ -284,7 +286,6 @@ pub(crate) fn lower_scoped(
                 add(&join.right.occurrence, &join.right.record, &join.right.pin)?;
             }
         }
-            #[allow(unreachable_patterns)]
         _=>return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION","capability","This PostgreSQL profile does not admit the original ordered-page IR")),
     }
     let namespace = Identifier::new(

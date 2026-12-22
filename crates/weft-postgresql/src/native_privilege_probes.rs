@@ -33,6 +33,7 @@ struct Hole {
     target: String,
 }
 /// Scan only compiler-emitted parameter holes. Quoted SQL bytes stay untouched.
+#[cfg(test)]
 fn holes(sql: &str) -> Result<Vec<Hole>> {
     holes_with_native_types(sql, &BTreeMap::new())
 }

@@ -160,8 +160,10 @@ fn predicate(
 pub fn collect(plan: Plan<'_>) -> Result<Vec<Requirement>> {
     let mut all = BTreeMap::new();
     let mut owners = BTreeMap::new();
+    if matches!(plan, Plan::V03(_)) {
+        return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3"));
+    }
     match plan {
-        Plan::V03(_) => return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3")),
         Plan::V01(plan) => {
             let mut nodes = vec![&plan.root];
             let mut expressions = vec![];
@@ -271,7 +273,6 @@ pub fn collect(plan: Plan<'_>) -> Result<Vec<Requirement>> {
                 }
             }
         }
-            #[allow(unreachable_patterns)]
         _=>return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION","capability","This PostgreSQL profile does not admit the original ordered-page IR")),
     }
     Ok(all.into_values().collect())
@@ -311,8 +312,10 @@ pub fn collect_reads(plan: Plan<'_>) -> Result<Vec<(Identity, Identity)>> {
         .collect();
     let mut owners = BTreeMap::new();
     let mut reads = Vec::new();
+    if matches!(plan, Plan::V03(_)) {
+        return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3"));
+    }
     match plan {
-        Plan::V03(_) => return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3")),
         Plan::V01(plan) => {
             let mut nodes = vec![&plan.root];
             let mut expressions = Vec::new();
@@ -366,7 +369,6 @@ pub fn collect_reads(plan: Plan<'_>) -> Result<Vec<(Identity, Identity)>> {
                 }
             }
         }
-            #[allow(unreachable_patterns)]
         _=>return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION","capability","This PostgreSQL profile does not admit the original ordered-page IR")),
     }
     for (occurrence, identity) in reads {
