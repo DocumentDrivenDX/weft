@@ -265,7 +265,6 @@ fn language_and_binding_root_guards_precede_backend_validation() {
         m.language_profiles.remove(index);
         for capability in &mut m.capabilities {capability.language_profiles=m.language_profiles.clone();}
         let mut r=Registry::default();
-        // Any accidental call into the fixture backend panics and changes the diagnostic.
         r.register(Third{manifest:m,behavior:Behavior::Panics}).unwrap();
         let e=r.compile(&catalog,plan,&target(false),&binding(&catalog)).unwrap_err();
         assert_eq!(e.code,"WFT-BACKEND-VERSION");

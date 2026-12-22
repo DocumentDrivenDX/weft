@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! PostgreSQL emission primitives shared by weft's PostgreSQL backends and other
-//! compilers' PostgreSQL bindings: quoted identifiers, numbered parameter slots,
-//! string literals, typed casts with the `C` collation, and result decoders.
-//! Storage layouts (Truss, Fireweed) and engine support are separate bindings
-//! over these primitives. See `README.md` for the versioned surface.
 use weft_backend::sql::{ExactParameterKind, ParameterSlot, ParameterType, ScalarDecoder};
 use weft_model::{
     descriptor::ExactScalarType,
@@ -11,10 +6,7 @@ use weft_model::{
     types::{Family, FamilySet, LogicalType, ScalarFamily},
 };
 
-/// The weft release version this crate was built at (see `README.md`).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-/// Exact quoted identifier in the proposed standard NAMEDATALEN=64 profile.
-/// Nonstandard server builds require a separately qualified identifier profile.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Identifier(String);
 impl Identifier {
@@ -32,12 +24,9 @@ impl Identifier {
         format!("\"{}\"", self.0.replace('"', "\"\""))
     }
 }
-/// Namespace and object are separately quoted; dots in either remain literal.
 pub fn qualified(namespace: &Identifier, object: &Identifier) -> String {
     format!("{}.{}", namespace.sql(), object.sql())
 }
-/// Per-query slots: values never enter emitted SQL. Common emission validation
-/// remains responsible for exact lexical/domain checking before any artifact.
 #[derive(Debug, Default, Clone)]
 pub struct Parameters(Vec<ParameterSlot>);
 impl Parameters {
@@ -139,18 +128,13 @@ impl Parameters {
     pub fn into_slots(self) -> Vec<ParameterSlot> {
         self.0
     }
-    /// Slots pushed so far, in position order.
     pub fn slots(&self) -> &[ParameterSlot] {
         &self.0
     }
-    /// Replace the recorded origin of slot `index` (0-based). Values, types and
-    /// positions cannot be changed after a push.
     pub fn set_origin(&mut self, index: usize, origin: serde_json::Value) -> bool {
         self.0.get_mut(index).map(|slot| slot.origin = origin).is_some()
     }
 }
-/// Native catalog discriminator domain, independent of logical business keys.
-/// Historical nonpositive IDs are retained; allocation policy belongs to Truss.
 #[derive(Debug, Clone, Copy)]
 pub enum CatalogDomain {
     Int,
@@ -193,24 +177,16 @@ impl Parameters {
         )
     }
 }
-/// The bytewise collation every emitted text comparison and ordering uses.
 pub const COLLATE_C: &str = "COLLATE pg_catalog.\"C\"";
-/// `expression COLLATE pg_catalog."C"`.
 pub fn collate_c(expression: &str) -> String {
     format!("{expression} {COLLATE_C}")
 }
-/// A standard-conforming string literal `'...'`, or `None` for text containing
-/// NUL, which PostgreSQL text cannot represent.
 pub fn string_literal(text: &str) -> Option<String> {
     (!text.contains('\0')).then(|| format!("'{}'", text.replace('\'', "''")))
 }
-/// An escape string literal `E'...'` (backslashes doubled), or `None` for NUL.
 pub fn escape_string_literal(text: &str) -> Option<String> {
     (!text.contains('\0')).then(|| format!("E'{}'", text.replace('\\', "\\\\").replace('\'', "''")))
 }
-/// The `pg_catalog` type a value of `family` is carried as: `text`, `bool`,
-/// `numeric` (integers and decimals, exact), and for opt-in families
-/// `timestamptz` and `float8`.
 pub fn cast_type<F: FamilySet>(family: &F) -> &'static str {
     match family.widen() {
         ScalarFamily::String => "text",
@@ -220,28 +196,16 @@ pub fn cast_type<F: FamilySet>(family: &F) -> &'static str {
         ScalarFamily::Float => "float8",
     }
 }
-/// `expression::pg_catalog.<type>`, collated `C` when the family is string.
 pub fn typed<F: FamilySet>(expression: &str, family: &F) -> String {
     let value = format!("{expression}::pg_catalog.{}", cast_type(family));
     if family.widen() == ScalarFamily::String { collate_c(&value) } else { value }
 }
-/// The exact result decoder for a column of a core family.
 pub fn decoder(family: &Family) -> ScalarDecoder {
     ScalarDecoder::exact(family)
 }
-/// The exact result decoder for a column of any family set.
 pub fn decoder_for<F: FamilySet>(family: &F) -> ScalarDecoder {
     ScalarDecoder::exact(family)
 }
-/// Project `expression` (already typed as `family`) to the text its decoder
-/// reads: `timestamptz` as `to_char(.. AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
-/// for [`ScalarDecoder::UtcInstant`]; `float8` as `encode(float8send(..), 'hex')`
-/// for [`ScalarDecoder::Ieee754Binary64Hex`], independent of
-/// `extra_float_digits`; integers and decimals as `::pg_catalog.text`; strings
-/// and booleans unchanged.
-///
-/// `to_char` gives `NULL` for infinite instants and has no era marker, so an
-/// instant outside years 0001–9999 is not decodable: hosts refuse its text.
 pub fn decodable<F: FamilySet>(expression: &str, family: &F) -> String {
     match family.widen() {
         ScalarFamily::String | ScalarFamily::Boolean => expression.to_owned(),

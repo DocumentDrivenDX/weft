@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use pyo3::prelude::*;
-/// Original ontology Subject/Record/Key source selection only; no authority.
 #[pyfunction]
 fn inspect_security_mapping_subject_key_json(request: &str, selection: &str) -> String {
     weft_runtime::inspect_security_mapping_subject_key_json(request, selection)
@@ -13,7 +12,6 @@ fn prepare_security_mapping_json(request: &str) -> String {
 fn compile_json(request: &str) -> String {
     weft_runtime::compile_json(request)
 }
-/// Explicit PathsKeys transport; generic compile_json retains its original composition.
 #[cfg(feature = "ashlar-databricks-paths-keys")]
 #[pyfunction]
 fn compile_paths_keys_json(request: &str) -> String {
@@ -24,13 +22,11 @@ fn compile_paths_keys_json(request: &str) -> String {
 fn compile_json_with_conformance_configuration(request: &str, configuration: &str) -> String {
     weft_runtime::compile_json_with_conformance_configuration(request, configuration)
 }
-/// Host-selected production Truss PG18 composition, not a conformance feature.
 #[cfg(feature = "truss-postgresql-pg18")]
 #[pyfunction]
 fn compile_truss_postgresql_json(request: &str, composition: &str) -> String {
     weft_runtime::compile_truss_postgresql_json(request, composition)
 }
-/// Truss host operations (Truss CONTRACT-015). Pure JSON; no I/O or authority.
 #[pyfunction]
 fn compile_truss_installation_inspect_json(request: &str) -> String {
     weft_runtime::truss_host::compile_truss_installation_inspect_json(request)
@@ -43,7 +39,6 @@ fn check_truss_installation_inspect_json(program: &str, results: &str) -> String
 fn call_truss_host_json(name: &str, input: &str) -> String {
     weft_runtime::truss_host::call_json(name, input)
 }
-/// Truss graph operations (Truss CONTRACT-020). Pure JSON; no I/O or authority.
 macro_rules! graph_pairs {
     ($(($compile:ident, $check:ident, $module:ident)),* $(,)?) => {
         $(
@@ -114,11 +109,6 @@ fn compile_truss_graph_apply_batch_json(request: &str) -> String {
 fn check_truss_graph_apply_batch_json(program: &str, results: &str) -> String {
     weft_runtime::truss_graph::apply_batch::check_json(program, results)
 }
-/// Stored-record audit of `records.read` pages (Truss CONTRACT-020 section 14.8).
-/// Pure JSON; no I/O or authority. Preparation digest-checks the five engine
-/// resources once and prepares each referenced source document exactly once; each
-/// scan session then proves rows under one admitted policy and reports bounded,
-/// aggregateable findings that never quote stored values.
 #[pyclass(frozen, module = "weft")]
 struct PreparedRecordAudit {
     inner: std::sync::Arc<weft_runtime::truss_graph::record_check::RecordAudit>,
@@ -128,10 +118,6 @@ fn record_audit_error(e: weft_runtime::truss_graph::record_check::RecordAuditErr
 }
 #[pymethods]
 impl PreparedRecordAudit {
-    /// Start one scan session. `policy_json` selects the check policy: omitted or
-    /// null means the default full policy; otherwise exactly
-    /// `{"mode":"sample","every":n}` with n an integer from 2 through 1000000.
-    /// Invalid options refuse as RECORD_AUDIT_OPTION_INVALID before any row counts.
     #[pyo3(signature=(policy_json=None))]
     fn scan(&self, policy_json: Option<&str>) -> PyResult<RecordAuditScan> {
         let inner = weft_runtime::truss_graph::record_check::RecordAuditScan::from_options_text(
@@ -158,40 +144,23 @@ fn prepare_record_audit_json(context: &str, resources: Vec<String>) -> PyResult<
             .map_err(record_audit_error)?;
     Ok(PreparedRecordAudit { inner })
 }
-/// Pure structural check of one normalized storage-facts document: the closed
-/// `weft-storage-facts/0.1` shape a backend adapter projects from its physical
-/// store (counts, companion relations, duplicate key groups, guard hashes,
-/// loader-written metadata and the load receipt). Structural checks always run in
-/// full independently of any item sample, never quote stored payloads, and refuse
-/// malformed input as STORAGE_FACT_INPUT_INVALID.
 #[pyfunction]
 fn check_storage_facts(facts_json: &str) -> PyResult<String> {
     weft_runtime::truss_graph::record_check::check_storage_facts_text(facts_json)
         .map_err(record_audit_error)
 }
-/// One bounded audit scan session over checked `records.read` pages. Feed every
-/// page of one read exactly once, in order; finish renders the versioned report.
-/// A malformed or oversized page refuses operationally and poisons the session:
-/// later feeds and the report refuse as RECORD_AUDIT_SCAN_POISONED instead of
-/// silently dropping rows, so data findings never hide an operational failure.
 #[pyclass(module = "weft")]
 struct RecordAuditScan {
     inner: weft_runtime::truss_graph::record_check::RecordAuditScan,
 }
 #[pymethods]
 impl RecordAuditScan {
-    /// Feed one page given as the text `records.read` returned. The continuation
-    /// token passes through untouched; only its shape is proved.
     fn feed_page(&mut self, page: &str) -> PyResult<()> {
         self.inner.feed_page_text(page).map_err(record_audit_error)
     }
-    /// Render the versioned report: the audit spec token, the admitted policy,
-    /// scanned/checked/skipped counts, total and omitted findings, and at most 32
-    /// findings, each naming the stable digest of one qualified stored identity.
     fn finish(&self) -> PyResult<String> {
         self.inner.finish_text().map_err(record_audit_error)
     }
-    /// The admitted policy as JSON: `{"mode":"full"}` or `{"mode":"sample","every":n}`.
     fn policy(&self) -> String {
         self.inner.policy().to_json().to_string()
     }
@@ -365,7 +334,6 @@ fn compile_truss_runtime_page_json(
     weft_runtime::compile_truss_runtime_page_json(request, page_size, after)
 }
 
-/// Host-owned original mutation/action registry. This class executes no database effects.
 #[pyclass]
 struct MutationCompiler {
     registry: weft_runtime::MutationRegistry,
@@ -519,7 +487,6 @@ fn inspect_truss_security_relationship_result_json(request: &str) -> PyResult<St
         .map_err(|d| pyo3::exceptions::PyValueError::new_err(format!("{}: {}", d.code, d.message)))
 }
 
-/// Opt-in source lineage candidate; no native authorization or execution.
 #[cfg(feature = "application-lineage-candidate")]
 #[pyfunction]
 fn prepare_application_lineage_json(request: &str) -> PyResult<String> {
@@ -527,7 +494,6 @@ fn prepare_application_lineage_json(request: &str) -> PyResult<String> {
         .map_err(|d| pyo3::exceptions::PyValueError::new_err(format!("{}: {}", d.code, d.message)))
 }
 
-/// Core-issued immutable preparation. Actual source/current/native admission remains external.
 #[cfg(feature = "application-lineage-candidate")]
 #[pyclass(frozen, module = "weft")]
 struct ApplicationLineagePreparation {
@@ -575,7 +541,6 @@ fn prepare_application_lineage(request: &str) -> PyResult<ApplicationLineagePrep
         .map_err(|d| pyo3::exceptions::PyValueError::new_err(format!("{}: {}", d.code, d.message)))
 }
 
-/// Non-importable original-object custody. Possession establishes no native authority.
 #[cfg(feature = "application-lineage-candidate")]
 #[pyclass(frozen, module = "weft")]
 struct CurrentQueryPreparation {
@@ -983,7 +948,6 @@ fn presence_text(value: &Bound<'_, PyAny>, maximum: usize) -> PyResult<String> {
     }
     Ok(text)
 }
-/// Distinct issued type. No constructor, subclassing, report import or old methods.
 #[cfg(feature = "current-presence-candidate")]
 #[pyclass(frozen, module = "weft")]
 struct CurrentPresencePreparation {

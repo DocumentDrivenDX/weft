@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Comparison operators and their typing rule.
 use serde::{Deserialize, Serialize};
 use weft_model::{
     diagnostic::{Diagnostic, Result},
     types::{FamilySet, LogicalType, ScalarFamily, Span},
 };
 
-/// The six scalar comparisons. Wire spelling is the `weft.update-selection/1`
-/// spelling: `eq`, `ne`, `lt`, `le`, `gt`, `ge`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CompareOp {
@@ -20,11 +17,9 @@ pub enum CompareOp {
 }
 impl CompareOp {
     pub const ALL: [CompareOp; 6] = [Self::Eq, Self::Ne, Self::Lt, Self::Le, Self::Gt, Self::Ge];
-    /// Read the selection spelling.
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|op| op.name() == name)
     }
-    /// The selection spelling.
     pub fn name(self) -> &'static str {
         match self {
             Self::Eq => "eq",
@@ -35,7 +30,6 @@ impl CompareOp {
             Self::Ge => "ge",
         }
     }
-    /// Standard SQL operator text.
     pub fn sql(self) -> &'static str {
         match self {
             Self::Eq => "=",
@@ -46,12 +40,9 @@ impl CompareOp {
             Self::Ge => ">=",
         }
     }
-    /// True for `lt`, `le`, `gt`, `ge`.
     pub fn orders(self) -> bool {
         !matches!(self, Self::Eq | Self::Ne)
     }
-    /// Whether this comparison is defined on `family`: equality on every family,
-    /// ordering on every family except boolean.
     pub fn admits(self, family: ScalarFamily) -> bool {
         !(self.orders() && family == ScalarFamily::Boolean)
     }
@@ -67,9 +58,6 @@ impl From<ComparisonOperator> for CompareOp {
     }
 }
 
-/// Type a comparison of two operands: same family and facets, and the operator
-/// defined on that family. Nullability may differ; a null operand makes the
-/// comparison unknown, which is the evaluator's concern.
 pub fn check<F: FamilySet>(op: CompareOp, left: &LogicalType<F>, right: &LogicalType<F>, span: &Span) -> Result<()> {
     let fail = |message| Diagnostic::new("WFT-TYPE", "type", message).at(span);
     if left.family != right.family || left.facets != right.facets {
@@ -81,8 +69,6 @@ pub fn check<F: FamilySet>(op: CompareOp, left: &LogicalType<F>, right: &Logical
     Ok(())
 }
 
-/// weft-sql 0.3 additive scalar comparison operators. The original `=` and `>`
-/// keep their own plan shapes, so this wire enum has four members.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ComparisonOperator { Less, LessEqual, GreaterEqual, NotEqual }

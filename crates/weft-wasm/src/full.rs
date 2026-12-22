@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use crate::strict_text;
-/// Original ontology Subject/Record/Key source selection only; no authority.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn inspect_security_mapping_subject_key_json(request: js_sys::JsString, selection: js_sys::JsString) -> String {
     let Ok(selection)=strict_text(&selection,16_384) else {return weft_runtime::inspect_security_mapping_subject_key_json("","");};
@@ -9,7 +8,6 @@ pub fn inspect_security_mapping_subject_key_json(request: js_sys::JsString, sele
         Err(_)=>weft_runtime::inspect_security_mapping_subject_key_json("",&selection),
     }
 }
-/// Pure logical preparation; never native execution admission.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn prepare_security_mapping_json(request: js_sys::JsString) -> String {
     match strict_text(&request,4_000_000) {
@@ -23,15 +21,12 @@ pub fn compile_json(request: &str) -> String {
     weft_runtime::compile_json(request)
 }
 
-/// Explicit fixed Truss runtime lowering, shared with the Python binding.
-/// Compilation alone grants no native execution or authorization.
 #[cfg(feature = "truss-postgresql-pg18")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_truss_runtime_json(request: &str) -> String {
     weft_runtime::compile_truss_runtime_json(request)
 }
 
-/// Typed page transport only; all page semantics remain in the shared compiler.
 #[cfg(feature = "truss-postgresql-pg18")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_truss_runtime_page_json(request:&js_sys::JsString,page_size:&wasm_bindgen::JsValue,after_json:&js_sys::JsString)->Result<String,wasm_bindgen::JsValue> {
@@ -45,7 +40,6 @@ pub fn compile_json_with_conformance_configuration(request: &str, configuration:
     weft_runtime::compile_json_with_conformance_configuration(request, configuration)
 }
 
-/// Explicit PathsKeys transport; generic compile_json retains its original composition.
 #[cfg(feature = "ashlar-databricks-paths-keys")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_paths_keys_json(request: &str) -> String {
@@ -58,21 +52,18 @@ pub fn compile_implicit_arithmetic_json(request: &str) -> String {
     weft_runtime::implicit_arithmetic::compile_json(request)
 }
 
-/// Opt-in source lineage candidate; no native authorization or execution.
 #[cfg(feature="application-lineage-candidate")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn prepare_application_lineage_json(request:js_sys::JsString)->Result<String,wasm_bindgen::JsValue>{
  weft_runtime::prepare_application_lineage_json(&strict_text(&request,4_000_000)?).map_err(|d|wasm_bindgen::JsValue::from_str(&format!("{}: {}",d.code,d.message)))
 }
 
-/// Source-bound designation only. It cannot authorize a native operation.
 #[cfg(feature="application-lineage-candidate")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn prepare_current_query_designations_json(request:js_sys::JsString)->Result<String,wasm_bindgen::JsValue>{
  weft_runtime::prepare_current_query_designations_json(&strict_text(&request,4_000_000)?).map_err(|d|wasm_bindgen::JsValue::from_str(&format!("{}: {}",d.code,d.message)))
 }
 
-/// Host-installed action preparation. Compiles plans; grants no execution authority.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub struct MutationCompiler {
     registry: weft_runtime::MutationRegistry,
@@ -103,8 +94,6 @@ impl MutationCompiler {
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_raw_read_json(request:&js_sys::JsString)->Result<String,wasm_bindgen::JsValue> { let original=strict_text(request,4_194_304)?;Ok(weft_runtime::compile_raw_read_json(&original)) }
 
-/// Pure preparation for a source-pinned PostgreSQL table query. The prepared
-/// value carries no native connection, cursor, authorization, or result state.
 #[cfg(feature="raw-postgresql-reads")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub struct TableQueryPreparation { inner: weft_runtime::PreparedTableQuery }
@@ -124,7 +113,6 @@ impl TableQueryPreparation {
     }
 }
 
-/// Module-level immutable query source index with lazy operation preparation.
 #[cfg(feature="raw-postgresql-reads")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub struct TableQueryModulePreparation { inner: weft_runtime::PreparedTableQueryModule }
@@ -163,7 +151,6 @@ pub fn compile_native_bulk_json(request:&js_sys::JsString)->Result<String,wasm_b
 #[cfg(feature="raw-postgresql-reads")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_search_json(request:&js_sys::JsString)->Result<String,wasm_bindgen::JsValue> { let original=strict_text(request,4_194_304)?;Ok(weft_runtime::compile_search_json(&original)) }
-/// Original source preparation object; metadata never confers native authority.
 #[cfg(feature="bounded-current-string-candidate")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub struct ApplicationLineagePreparation {inner:weft_runtime::ApplicationLineagePreparation}
@@ -265,19 +252,16 @@ pub fn check_engine_temporal_read_json(program:&js_sys::JsString,request:&js_sys
 #[wasm_bindgen::prelude::wasm_bindgen(js_name=check_engine_temporal_page_json)]
 pub fn check_engine_temporal_page_json(program:&js_sys::JsString,request:&js_sys::JsString,after_json:&js_sys::JsString)->Result<String,wasm_bindgen::JsValue>{let program=strict_text(program,4_194_304)?;let request=strict_text(request,4_194_304)?;let after=strict_text(after_json,1_048_576)?;Ok(weft_runtime::engine_temporal::check_json(&program,&request,Some(&after),true,false))}
 
-/// Truss host operations (Truss CONTRACT-015). Pure JSON; no I/O or authority.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_truss_installation_inspect_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
     Ok(weft_runtime::truss_host::compile_truss_installation_inspect_json(&strict_text(&request, usize::MAX)?))
 }
 
-/// Truss host protocol advertised by this embedding.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn truss_host_protocol() -> String {
     weft_runtime::truss_host::PROTOCOL.to_owned()
 }
 
-/// Generic Truss host operation dispatcher used by protocol transcript harnesses.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn call_truss_host_json(name: js_sys::JsString, input: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
     Ok(weft_runtime::truss_host::call_json(&strict_text(&name, usize::MAX)?, &strict_text(&input, usize::MAX)?))
@@ -286,7 +270,6 @@ pub fn call_truss_host_json(name: js_sys::JsString, input: js_sys::JsString) -> 
 pub fn check_truss_installation_inspect_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
     Ok(weft_runtime::truss_host::check_truss_installation_inspect_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
-/// Truss graph operations (Truss CONTRACT-020). Pure JSON; no I/O or authority.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_truss_object_read_by_key_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
     Ok(weft_runtime::truss_graph::object_read::compile_json(&strict_text(&request, usize::MAX)?))

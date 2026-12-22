@@ -1,12 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The `weft.update-selection/1` predicate format (CONTRACT-009).
-//!
-//! A predicate is exactly `{compare:{field:FieldRef,op,value:CoreLiteral}}`,
-//! `{and:[Predicate; 2..=64]}` or `{or:[Predicate; 2..=64]}`, at most
-//! [`MAX_DEPTH`] deep with at most [`MAX_COMPARISONS`] comparisons. FieldRef and
-//! CoreLiteral stay JSON here: whether a FieldRef names a Field of the selected
-//! Record and whether a literal is in that Field's domain is the caller's check,
-//! made through the visitor passed to [`walk`].
 use crate::compare::CompareOp;
 use serde_json::{json, Value};
 
@@ -16,8 +8,6 @@ pub const MIN_OPERANDS: usize = 2;
 pub const MAX_OPERANDS: usize = 64;
 pub const MAX_COMPARISONS: usize = 256;
 
-/// One comparison: a local FieldRef (`{module, element}`), an operator and a UMF
-/// CoreLiteral.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Compare {
     pub field: Value,
@@ -30,32 +20,18 @@ pub enum Predicate {
     And(Vec<Predicate>),
     Or(Vec<Predicate>),
 }
-/// Why a predicate is structurally outside the format. Callers attach their
-/// own diagnostic codes and messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
-    /// Nesting deeper than [`MAX_DEPTH`].
     Depth,
-    /// A node that is not a one-member object.
     Node,
-    /// A `compare` member that is not an object.
     CompareObject,
-    /// A `compare` object without exactly `field`, `op` and `value`.
     CompareMembers,
-    /// An operator outside `eq ne lt le gt ge`.
     Operator,
-    /// Neither `compare`, nor `and`/`or` with at least [`MIN_OPERANDS`] operands.
     Operands,
-    /// More than [`MAX_OPERANDS`] operands.
     OperandCount,
-    /// More than [`MAX_COMPARISONS`] comparisons.
     Comparisons,
 }
 
-/// Decode a predicate, calling `visit` on each `compare` object (members checked,
-/// operator not yet parsed) in source pre-order. A `visit` error stops the walk;
-/// structural refusals go through `refuse`. The order of checks is fixed so that
-/// every caller reports the same first refusal.
 pub fn walk<E>(
     root: &Value,
     mut visit: impl FnMut(&Value) -> Result<(), E>,
@@ -105,7 +81,6 @@ fn walk_node<E>(
 }
 
 impl Predicate {
-    /// The format's JSON. `walk(&p.to_json(), ..)` returns `p`.
     pub fn to_json(&self) -> Value {
         match self {
             Self::Compare(c) => json!({"compare": {"field": c.field, "op": c.op.name(), "value": c.value}}),
@@ -113,7 +88,6 @@ impl Predicate {
             Self::Or(children) => json!({"or": children.iter().map(Self::to_json).collect::<Vec<_>>()}),
         }
     }
-    /// Comparisons in source pre-order.
     pub fn comparisons(&self) -> Vec<&Compare> {
         let mut out = Vec::new();
         fn visit<'a>(p: &'a Predicate, out: &mut Vec<&'a Compare>) {
@@ -125,8 +99,6 @@ impl Predicate {
         visit(self, &mut out);
         out
     }
-    /// Every compared FieldRef once, in first source-use order (CONTRACT-009
-    /// plan `dependencies`).
     pub fn dependencies(&self) -> Vec<Value> {
         let mut out: Vec<Value> = Vec::new();
         for c in self.comparisons() {
@@ -136,8 +108,6 @@ impl Predicate {
         }
         out
     }
-    /// Append `child` to a conjunction (`and == true`) or disjunction under
-    /// construction, splicing a child of the same connective into it.
     pub fn splice(operands: &mut Vec<Predicate>, and: bool, child: Predicate) {
         match child {
             Self::And(children) if and => operands.extend(children),
