@@ -1412,7 +1412,7 @@ fn build_v6_internal(mut request: Request, binding_digest: String, require_eligi
         let precondition_source = "SELECT cn.nspname, co.collname, co.collisdeterministic FROM pg_catalog.pg_attribute AS a JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace JOIN pg_catalog.pg_collation AS co ON co.oid = a.attcollation JOIN pg_catalog.pg_namespace AS cn ON cn.oid = co.collnamespace WHERE n.nspname = $1::pg_catalog.text AND c.relname = $2::pg_catalog.text AND a.attname = $3::pg_catalog.text AND a.attnum > 0 AND NOT a.attisdropped";
         let (precondition_sql, precondition_order) = dbapi_sql_with_order(precondition_source, &["schema","table","column"])?;
         let page_template_sha = weft_core::json::sha256(sql.as_bytes());
-        let mut descriptor = json!({
+        let descriptor = json!({
             "profile":"weft.generated-ordinary-page/1","status":"eligible","maxSize":1000,"snapshot":{"supported":false,"trueOutcome":"UNSUPPORTED"},
             "key":{"id":key_id,"fieldId":pk_field_id,"codec":codec,"output":key_output,"direction":"asc","nulls":"last","collation":"pg_catalog.\"C\""},
             "size":{"slot":"size","carrier":"int64","minimum":1,"maximum":1000,"identity":true},

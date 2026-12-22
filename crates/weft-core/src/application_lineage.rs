@@ -8,7 +8,7 @@ use crate::{
     security_ontology::SecurityRef,
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::collections::BTreeSet;
 #[jsonschema::validator(
     path = "../../docs/helix/02-design/contracts/application-lineage-request-v0.1-candidate.schema.json"
@@ -237,6 +237,7 @@ pub fn prepare(raw: &str) -> Result<ApplicationLineage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
     fn presence_fixture()->Value {
         serde_json::from_str(include_str!("../../../tests/current-query-presence/fixtures/optional-token-lineage.request.json")).unwrap()
     }
@@ -539,6 +540,7 @@ mod tests {
 #[cfg(test)]
 mod availability_regressions{
  use super::*;
+ use serde_json::Value;
  #[test]
  fn independent_selected_absence_witnesses_refuse_without_erasing_count_scans(){
   let cases:Value=serde_json::from_str(include_str!("../../../tests/lineage-availability/expanded-before.json")).unwrap();
@@ -555,6 +557,7 @@ mod availability_regressions{
 // @covers US-009-AC1 @covers US-009-AC2 @covers US-009-AC3
 mod v02_tests{
  use super::*;
+ use serde_json::Value;
  fn request(sql:&str)->Value{let mut r:Value=serde_json::from_str(include_str!("../../../tests/application-lineage/fixtures/token-equality.request.json")).unwrap();r["interfaceVersion"]=json!("weft-application-lineage/0.2-candidate");r["sql"]=json!(sql);r}
  fn report(sql:&str)->Value{serde_json::from_str(prepare(&request(sql).to_string()).unwrap().json()).unwrap()}
  #[test]
@@ -586,6 +589,7 @@ mod v02_tests{
 // @covers US-009-AC1 @covers US-009-AC2 @covers US-009-AC3
 mod v02_read_requirements_tests{
  use super::*;
+ use serde_json::Value;
  fn report(sql:&str)->Value{let mut r:Value=serde_json::from_str(include_str!("../../../tests/application-lineage/fixtures/token-equality.request.json")).unwrap();r["interfaceVersion"]=json!("weft-application-lineage/0.2-candidate");r["sql"]=json!(sql);serde_json::from_str(prepare(&r.to_string()).unwrap().json()).unwrap()}
  #[test]
  fn projection_occurrences_and_hidden_uses_have_owner_derived_read_sources(){
@@ -606,6 +610,7 @@ mod v02_read_requirements_tests{
 #[cfg(test)]
 mod original_context_tests{
  use super::*;
+ use serde_json::Value;
  // @covers US-009-AC1 @covers US-009-AC2 @covers US-009-AC3
  #[test]
  fn typed_preparation_keeps_actual_catalog_plan_and_complete_order_directions(){
@@ -624,6 +629,7 @@ mod original_context_tests{
 #[cfg(test)]
 mod bounded_string_tests {
     use super::*;
+    use serde_json::Value;
     fn request() -> Value {
         let mut r:Value=serde_json::from_str(include_str!("../../../tests/current-query-designation/fixtures/mixed-original-uses.request.json")).unwrap();
         r["interfaceVersion"]=json!("weft-application-lineage/0.3-candidate");

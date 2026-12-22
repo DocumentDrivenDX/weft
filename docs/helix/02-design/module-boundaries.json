@@ -1861,7 +1861,6 @@
             "fn:hops",
             "fn:start_record",
             "fn:terminal_record",
-            "fn:terminal_key",
             "struct:PathExpansion",
             "fn:new",
             "fn:occurrence",

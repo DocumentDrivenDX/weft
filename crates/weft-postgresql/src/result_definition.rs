@@ -376,8 +376,10 @@ pub fn projection_columns(
         }
         Ok(())
     };
+    if matches!(context.plan, Plan::V03(_)) {
+        return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3"));
+    }
     match context.plan {
-        Plan::V03(_) => return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3")),
         Plan::V01(plan) => {
             let mut nodes = vec![&plan.root];
             while let Some(node) = nodes.pop() {
@@ -400,7 +402,6 @@ pub fn projection_columns(
                 add_owner(&join.right.occurrence, &join.right.record)?;
             }
         }
-            #[allow(unreachable_patterns)]
         _=>return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION","capability","This PostgreSQL profile does not admit the original ordered-page IR")),
     }
     let selected_property =
@@ -415,8 +416,10 @@ pub fn projection_columns(
                 .ok_or_else(|| fail("Result field lacks exact original owning property"))
         };
     let mut columns = Vec::new();
+    if matches!(context.plan, Plan::V03(_)) {
+        return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3"));
+    }
     match context.plan {
-        Plan::V03(_) => return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION", "capability", "This PostgreSQL backend does not admit arithmetic 0.3")),
         Plan::V01(plan) => {
             let Node::Project { outputs, .. } = &plan.root else {
                 return Err(fail("Result plan has no outer projection"));
@@ -509,7 +512,6 @@ pub fn projection_columns(
                 });
             }
         }
-            #[allow(unreachable_patterns)]
         _=>return Err(weft_core::error::Diagnostic::new("WFT-BACKEND-VERSION","capability","This PostgreSQL profile does not admit the original ordered-page IR")),
     }
     Ok(columns)

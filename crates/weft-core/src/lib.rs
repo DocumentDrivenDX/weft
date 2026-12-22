@@ -168,21 +168,28 @@ mod security_result_selection;
 
 mod security_semantic_coverage;
 
+#[cfg(test)]
 mod security_record_homes;
 
+#[cfg(test)]
 mod security_obligation_custody;
 
 mod security_obligation_sources;
 mod security_rule_occurrences;
 
+#[cfg(test)]
 mod security_obligation_matching;
 
 mod security_budget;
 
+#[cfg(test)]
 mod security_requirement_templates;
 
+#[cfg(test)]
 mod security_case_catalog;
+#[cfg(test)]
 mod security_deployment_catalog;
+#[cfg(test)]
 mod security_payload_applicability;
 
 mod security_physical_check;

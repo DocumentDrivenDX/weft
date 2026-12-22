@@ -21,12 +21,10 @@ fn string_list(v:&Value,nonempty:bool,max:usize)->Result<BTreeSet<&str>>{
  for v in values{let s=v.as_str().ok_or_else(fail)?;if s.is_empty()||!unique.insert(s){return Err(fail());}}Ok(unique)
 }
 /// Immutable full-plan snapshot. IDs select requirements only, never evidence.
-#[allow(dead_code)]
 pub(crate) struct CaseCatalog {
- raw:String,plan:Value,backend:String,plan_sha256:String,registration_sha256:String,
+ raw:String,plan:Value,backend:String,registration_sha256:String,
  required:BTreeSet<String>,indices:BTreeMap<String,usize>,
 }
-#[allow(dead_code)]
 impl CaseCatalog{
  /// Both expected hashes and backend mapping are independently trusted host premises.
  /// An agreeing caller-supplied hash does not authenticate this catalog.
@@ -57,10 +55,9 @@ impl CaseCatalog{
   let mut required=BTreeSet::new();for id in indices.keys(){b.id(id)?;required.insert(id.clone());}
   // Frozen source and all selected identities are copied only after their charges.
   b.charge(raw.len())?;b.id(backend)?;b.id(pin)?;b.id(registration)?;
-  let remaining=(b.work,b.text);Ok((Self{raw:raw.to_owned(),plan,backend:backend.to_owned(),plan_sha256:pin.to_owned(),registration_sha256:registration.to_owned(),required,indices},remaining.0,remaining.1))
+  let remaining=(b.work,b.text);Ok((Self{raw:raw.to_owned(),plan,backend:backend.to_owned(),registration_sha256:registration.to_owned(),required,indices},remaining.0,remaining.1))
  }
  pub(crate) fn required(&self)->&BTreeSet<String>{&self.required}
- pub(crate) fn plan_sha256(&self)->&str{&self.plan_sha256}
  pub(crate) fn registration_sha256(&self)->&str{&self.registration_sha256}
  pub(crate) fn backend(&self)->&str{&self.backend}
  pub(crate) fn original_case(&self,id:&str)->Result<&Value>{let index=self.indices.get(id).ok_or_else(fail)?;self.plan["cases"].get(*index).ok_or_else(fail)}

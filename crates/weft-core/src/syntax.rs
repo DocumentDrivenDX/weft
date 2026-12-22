@@ -215,6 +215,7 @@ impl Parser {
         }
         Ok(())
     }
+    #[cfg(test)]
     pub(crate) fn finish(&mut self) -> Result<()> {
         if self.peek_symbol(';') {
             self.symbol(';')?;

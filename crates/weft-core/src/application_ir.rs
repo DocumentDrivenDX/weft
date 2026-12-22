@@ -148,6 +148,7 @@ pub struct ReadOrder { selected_key:crate::application_model::AuthoredKey, sort_
 impl ReadOrder {
  pub fn selected_key(&self)->&crate::application_model::AuthoredKey{&self.selected_key}
  pub fn sort_slots(&self)->&[ReadSortSlot]{&self.sort_slots}
+ #[cfg(feature="engine-ordered-page-candidate")]
  pub(crate) fn new(selected_key:crate::application_model::AuthoredKey,sort_slots:Vec<ReadSortSlot>)->Self{Self{selected_key,sort_slots}}
 }
 /// Original read ordering; unlike page slots these carry no hidden output ordinals.
