@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Backend manifests (CONTRACT-002): identity, language and target profiles,
-//! capabilities with evidence and obligations, and their structural validation.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -70,24 +68,18 @@ pub struct Manifest {
     pub capabilities: Vec<Capability>,
     pub evidence: Vec<String>,
 }
-/// A capability-phase refusal.
 pub fn failure(code: &str, message: &str) -> Diagnostic {
     Diagnostic::new(code, "capability", message)
 }
-/// Non-empty text without NUL.
 pub fn nonempty(s: &str) -> bool {
     !s.is_empty() && !s.contains('\0')
 }
-/// Distinct non-empty texts.
 pub fn unique_strings(v: &[String]) -> bool {
     let mut seen = BTreeSet::new();
     v.iter().all(|s| nonempty(s) && seen.insert(s))
 }
-/// Which manifest interface versions and language/IR pairs a frontend accepts.
 pub trait ManifestRules {
-    /// Whether `interface` (a manifest `interfaceVersion`) is accepted.
     fn admits_interface(interface: &str) -> bool;
-    /// Whether `profile` is a valid language/IR pair under `interface`.
     fn admits_language(interface: &str, profile: &LanguageProfile) -> bool;
 }
 fn valid_languages<R: ManifestRules>(profiles: &[LanguageProfile], interface: &str) -> bool {
@@ -96,7 +88,6 @@ fn valid_languages<R: ManifestRules>(profiles: &[LanguageProfile], interface: &s
         && profiles.iter().all(|p| R::admits_language(interface, p))
         && profiles.iter().all(|p| seen.insert((&p.dialect_profile, &p.ir_version)))
 }
-/// Opaque declaration members, held aside while the typed manifest is read.
 pub struct OpaqueManifest { settings:Vec<Value>, capabilities:Vec<(Value,Value,Vec<Value>)> }
 fn take_opaque(value:&mut Value,key:&str)->Result<Value>{
  let member=value.as_object_mut().and_then(|o|o.get_mut(key)).ok_or_else(||failure("WFT-BACKEND-VERSION","Missing opaque declaration member"))?;
@@ -125,7 +116,6 @@ pub fn restore_manifest_opaque(targets:&mut [TargetProfile],capabilities:&mut [C
   for (obligation,parameter) in capability.obligations.iter_mut().zip(parameters){obligation.parameters=parameter;}
  }Ok(())
 }
-/// Read and validate a manifest JSON text under frontend rules `R`.
 pub fn validate_manifest_json<R: ManifestRules>(raw: &str) -> Result<Manifest> {
     if raw.len() > 1024 * 1024 {
         return Err(failure("WFT-LIMIT", "Backend manifest exceeds one MiB"));
@@ -147,7 +137,6 @@ pub fn validate_manifest_json<R: ManifestRules>(raw: &str) -> Result<Manifest> {
     validate_manifest::<R>(&manifest)?;
     Ok(manifest)
 }
-/// Validate a manifest's structure under frontend rules `R`.
 pub fn validate_manifest<R: ManifestRules>(m: &Manifest) -> Result<()> {
     if !R::admits_interface(&m.interface_version) || !valid_languages::<R>(&m.language_profiles, &m.interface_version) {
         return Err(failure(
