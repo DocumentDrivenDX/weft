@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Static physical selector correspondence for original row-home join definitions.
 use crate::leaf_codec_definition::OriginalArtifact;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::Value;
@@ -15,8 +14,6 @@ pub struct Column {
     pub relation_identity: String,
     pub name: String,
 }
-/// The registry must establish this inventory's correspondence to its original
-/// bytes. Shape validation alone cannot construct this trusted selection.
 pub struct Selection<'a> {
     pub profile: &'a Value,
     pub original_artifacts: &'a BTreeMap<String, OriginalArtifact>,
@@ -34,20 +31,16 @@ pub struct Definition {
     pub original_artifacts: BTreeMap<String, Vec<u8>>,
     pub record_kind: RecordKind,
 }
-/// Physical root location; stored-domain integrity and codec decoding follow.
 #[derive(Debug)]
 pub struct RootLocation {
     node_relation: String,
     scalar_relation: String,
     pub joins: Vec<String>,
-    /// Prerequisite in the same complete authorized view, never a query filter.
     pub structural_integrity: String,
     pub state_alias: crate::Identifier,
     pub node_alias: crate::Identifier,
     pub scalar_alias: crate::Identifier,
 }
-/// Raw custody for a selected scalar decoder. Native numeric output is text;
-/// the original token remains independent. This is not a decoded logical value.
 #[derive(Debug)]
 pub struct ScalarObservation {
     pub present: String,
@@ -61,8 +54,6 @@ pub struct ScalarObservation {
     pub other_payloads_absent: String,
 }
 impl ScalarObservation {
-    /// Scalar result carrier selected by the original UMF family. Numeric
-    /// spelling comes from the original token, never native numeric rendering.
     pub(crate) fn result_carrier(&self, family: weft_core::ir::Family) -> String {
         use weft_core::ir::Family;
         match family {
@@ -71,9 +62,6 @@ impl ScalarObservation {
             Family::Integer | Family::Decimal => self.original_numeric_token.clone(),
         }
     }
-    /// Private observation columns for the selected source/native decoder.
-    /// Native NULL remains NULL; empty strings/byte sequences remain present.
-    /// This is not Weft Column metadata or an adopted public decoder ABI.
     pub fn custody_projection(&self) -> Vec<String> {
         [
             (
@@ -98,7 +86,6 @@ impl ScalarObservation {
         .map(|(name, expression)| format!("{expression} AS \"{name}\""))
         .collect()
     }
-    /// Physical slot requirements only; source grammar, facets and equality follow.
     pub fn payload_integrity(&self, family: weft_core::ir::Family) -> String {
         use weft_core::ir::Family;
         let (kind, selected, unused) = match family {
@@ -136,9 +123,6 @@ impl ScalarObservation {
     }
 }
 impl RootLocation {
-    /// Private complete-state custody bag. Every native node/payload occurrence
-    /// is retained, including duplicate or orphan payload rows. Original topology,
-    /// source/codec interpretation and host allocation admission follow separately.
     pub fn tree_custody(&self) -> String {
         let node = "weft_tree_node";
         let scalar = "weft_tree_scalar";
@@ -213,7 +197,6 @@ impl RootLocation {
         }
     }
 }
-/// Use the captured admitted join bytes, never a fresh registry lookup.
 pub(crate) fn root_location(
     raw: &str,
     namespace: &crate::Identifier,
@@ -227,7 +210,6 @@ pub(crate) fn root_location(
     if !Shape::is_valid(&value) {
         return Err(fail("Captured row join grammar refused"));
     }
-    // Validate both domains before mutating the caller's parameter collection.
     let mut validation = crate::Parameters::default();
     validation.catalog(
         crate::CatalogDomain::Int,
@@ -314,8 +296,6 @@ fn fail(message: &str) -> Diagnostic {
     Diagnostic::new("WFT-BINDING", "binding", message)
 }
 impl Definition {
-    /// Compose the admitted join with its enclosing original property home.
-    /// This does not establish the runtime procedure behind a host obligation.
     pub fn verify_home(
         &self,
         binding: &crate::binding::Admission,
