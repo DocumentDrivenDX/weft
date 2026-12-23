@@ -114,10 +114,10 @@ pub fn edge_by_key(
     }
 }
 
-pub struct IncidentPage<'a> {
-    pub after: Option<&'a EdgeCursor>,
-    pub limit: &'a str,
-    pub maximum_bytes: &'a str,
+pub(crate) struct IncidentPage<'a> {
+    pub(crate) after: Option<&'a EdgeCursor>,
+    pub(crate) limit: &'a str,
+    pub(crate) maximum_bytes: &'a str,
 }
 
 pub fn incident_edges(
