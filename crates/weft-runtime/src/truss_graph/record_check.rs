@@ -64,6 +64,13 @@ pub struct RecordAuditError {
     pub detail: String,
 }
 
+struct LinkKeys<'a> {
+    item_key: &'a str,
+    bucket_key: &'a str,
+    source_key: &'a str,
+    target_key: &'a str,
+}
+
 fn refuse(code: &'static str, detail: impl Into<String>) -> RecordAuditError {
     let detail = detail.into();
     let count = detail.chars().count();
@@ -899,7 +906,7 @@ impl RecordAudit {
             let assoc = self.types_by_type.get(&(rel.module.clone(), rel.element.clone())).ok_or_else(|| {
                 refuse(CODE_CONTEXT_INVALID, format!("{}.{} has no catalog type mapping", rel.module, rel.element))
             })?;
-            self.check_link(rel, assoc, item_text, props_text, item_key, bucket_key, source_key, target_key, &at)?;
+            self.check_link(rel, assoc, item_text, props_text, LinkKeys { item_key, bucket_key, source_key, target_key }, &at)?;
             "link"
         };
         Ok(routed)
@@ -912,8 +919,8 @@ impl RecordAudit {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn check_link(&self, rel: &RelDef, assoc: &TypeDef, item_text: &str, props_text: &str, item_key: &str, bucket_key: &str, source_key: &str, target_key: &str, at: &str) -> Result<(), RecordAuditError> {
+    fn check_link(&self, rel: &RelDef, assoc: &TypeDef, item_text: &str, props_text: &str, keys: LinkKeys<'_>, at: &str) -> Result<(), RecordAuditError> {
+        let LinkKeys { item_key, bucket_key, source_key, target_key } = keys;
         let body = self.prove_item_body("link", rel.document_id.as_str(), rel.module.as_str(), rel.element.as_str(), item_text, at, Some((source_key, target_key)))?;
         let Some(ends) = body.endpoints.as_ref() else {
             return Err(refuse(CODE_LINK_END_INVALID, format!("{at}: a link proves no endpoint pair")));

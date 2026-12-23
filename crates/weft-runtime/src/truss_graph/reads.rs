@@ -114,17 +114,21 @@ pub fn edge_by_key(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct IncidentPage<'a> {
+    pub(crate) after: Option<&'a EdgeCursor>,
+    pub(crate) limit: &'a str,
+    pub(crate) maximum_bytes: &'a str,
+}
+
 pub fn incident_edges(
     node_id: &str,
     node_type_id: &str,
     direction: &str,
     relationship_type_id: Option<&str>,
-    after: Option<&EdgeCursor>,
-    limit: &str,
-    maximum_bytes: &str,
+    page: IncidentPage<'_>,
     release: &Release,
 ) -> Read {
+    let IncidentPage { after, limit, maximum_bytes } = page;
     let mut args = Args::new();
     args.int8(node_id).int4(node_type_id).text(direction);
     match relationship_type_id {
@@ -467,7 +471,7 @@ mod tests {
         assert_eq!(sql(&r6), "SELECT pg_catalog.encode(truss.person_graph_edge_by_key($1::pg_catalog.text,$2::pg_catalog.text,$3::pg_catalog.text,$4::pg_catalog.text,$5::pg_catalog.text,$6::pg_catalog.text),'base64')");
         assert_eq!(r6.key, "[\"edge\",\"adoc\",\"m\",\"L\",\"e1\"]");
 
-        let r7 = incident_edges("10", "4", "both", None, None, "100", "8388608", &rel);
+        let r7 = incident_edges("10", "4", "both", None, IncidentPage { after: None, limit: "100", maximum_bytes: "8388608" }, &rel);
         assert_eq!(sql(&r7), "SELECT pg_catalog.encode(truss.person_graph_incident_edges($1::pg_catalog.int8,$2::pg_catalog.int4,$3::pg_catalog.text,NULL::pg_catalog.int4,NULL::pg_catalog.jsonb,$4::pg_catalog.int4,$5::pg_catalog.int4,$6::pg_catalog.text,$7::pg_catalog.text),'base64')");
         assert_eq!(
             r7.statement.params[..5],
@@ -484,9 +488,7 @@ mod tests {
             "4",
             "out",
             Some("7"),
-            Some(&cursor),
-            "1000",
-            "1",
+            IncidentPage { after: Some(&cursor), limit: "1000", maximum_bytes: "1" },
             &rel,
         );
         assert_eq!(sql(&r7c), "SELECT pg_catalog.encode(truss.person_graph_incident_edges($1::pg_catalog.int8,$2::pg_catalog.int4,$3::pg_catalog.text,$4::pg_catalog.int4,$5::pg_catalog.jsonb,$6::pg_catalog.int4,$7::pg_catalog.int4,$8::pg_catalog.text,$9::pg_catalog.text),'base64')");
@@ -549,7 +551,7 @@ mod tests {
             relationship_reference("d", "m", "L", &rel),
             original_request("r", None, &rel),
             edge_by_key("d", "m", "L", "e", &rel),
-            incident_edges("1", "2", "in", None, None, "1", "1", &rel),
+            incident_edges("1", "2", "in", None, IncidentPage { after: None, limit: "1", maximum_bytes: "1" }, &rel),
             read_after(None, "1", &[], "1", &rel),
             association_partner("1", "d", "m", "L", "e", "k", &rel),
             entity_events("object", "d", "m", "R", "1", &rel),
