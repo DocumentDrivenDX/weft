@@ -318,9 +318,7 @@ fn live_incident(
                 type_id,
                 "both",
                 None,
-                after.as_ref(),
-                "1000",
-                "8388608",
+                reads::IncidentPage { after: after.as_ref(), limit: "1000", maximum_bytes: "8388608" },
                 cx.release,
             );
             let (rows, more) = match cx.read(read)? {

@@ -121,9 +121,7 @@ fn plan(cx: &mut Cx<'_>) -> Flow<Value> {
         &found.identity.type_id,
         &direction,
         relationship_type_id.as_deref(),
-        after.as_ref(),
-        &limit.to_string(),
-        &maximum_bytes.to_string(),
+        reads::IncidentPage { after: after.as_ref(), limit: &limit.to_string(), maximum_bytes: &maximum_bytes.to_string() },
         cx.release,
     );
     let (rows, more) = match cx.read(read)? {
