@@ -33,8 +33,8 @@ publication. The statement returns one `jsonb` value, the raw result, which UMF'
 ## Acceptance Criteria
 
 - **US-012-AC1:** Given a UMF read set and its model, when it is lowered, then the
-  result is one statement whose nodes each fetch `page + 1` rows (one row for `one`
-  and `optional`) in the read's declared order, with child nodes joined by lateral
+  result is one statement whose nodes each fetch `page + 1` rows (`page` is 1 for `one` and
+  `optional`, so two rows reach the decoder) in the read's declared order, with child nodes joined by lateral
   subqueries on the parent row.
 - **US-012-AC2:** Given each UMF `hostCases` entry, when it is lowered, then the
   statement vector matches the stored vector and every member of the entry's
@@ -48,5 +48,4 @@ publication. The statement returns one `jsonb` value, the raw result, which UMF'
 
 ## Edge Cases
 
-A parent the person cannot see produces no children. A read set whose reads declare
-a page order that does not end with the unbound Key components is refused.
+A parent the person cannot see produces no children. A page read whose order is not the complete Key is refused by table-operation admission.

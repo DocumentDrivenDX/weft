@@ -11,7 +11,11 @@ pub(crate) fn q(value: &str) -> Result<String> {
         .map_err(|_| "operation identifier outside PG18 profile")
 }
 pub(crate) enum ParameterBind {
-    Sql(String),
+    Parent {
+        raw: String,
+        collated: String,
+        nullable: bool,
+    },
     Source(Value),
 }
 pub(crate) struct Lower<'a> {
@@ -112,7 +116,7 @@ impl<'a> Lower<'a> {
         }
         if value["kind"] == "parameter" {
             match value["parameter"].as_str().and_then(|id| self.binds.get(id)) {
-                Some(ParameterBind::Sql(sql)) => return Ok(sql.clone()),
+                Some(ParameterBind::Parent { collated, .. }) => return Ok(collated.clone()),
                 Some(ParameterBind::Source(source)) => {
                     let source = source.clone();
                     return Ok(self.slot(source, field));
@@ -196,6 +200,16 @@ impl<'a> Lower<'a> {
                 format!("({column} IN ({}))", values.join(", "))
             }
             _ => {
+                if op == "eq" {
+                    if let Some(ParameterBind::Parent { raw, nullable: false, .. }) = node["value"]["parameter"]
+                        .as_str()
+                        .and_then(|id| self.binds.get(id))
+                    {
+                        if !self.field(&node["field"])?.nullable {
+                            return Ok(format!("({} = {raw})", self.column(&node["field"], true)?));
+                        }
+                    }
+                }
                 let column = self.compared_column(&node["field"], true)?;
                 let value = self.value(&node["value"], &node["field"])?;
                 if op == "startsWith" {

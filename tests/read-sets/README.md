@@ -20,3 +20,9 @@ entry against `weft_postgresql::read_set::lower_json` and checks:
 No database runs. Row equality with each `oracle` is the host gate's job.
 `migration-during-call/migration-before-call` expects zero statements and is host-only.
 `carriers/all-domains` is refused: Weft carriers have no `float` or `binary`.
+
+The vendored `list_members` and `list_versions` order by Key components after an
+equality-fixed prefix, which CONTRACT-079 does not allow. The adapter prepends the
+fixed Key components (constant per parent, so the rows are the same) before Weft sees
+the model; UMF's own admission still sees the original. Remove this when PR 393
+settles the order rule.

@@ -3933,12 +3933,24 @@
           "optional": false,
           "source": "git+https://github.com/DocumentDrivenDX/umf.git?branch=easel/umf-read-sets-impl",
           "req": "*",
-          "rename": "umf-read-sets",
+          "rename": null,
           "target": null,
           "features": [
             "full-core"
           ],
           "defaultFeatures": false,
+          "path": null
+        },
+        {
+          "name": "umf-core-wire",
+          "kind": "dev",
+          "optional": false,
+          "source": "git+https://github.com/DocumentDrivenDX/umf.git?branch=easel/umf-read-sets-impl",
+          "req": "*",
+          "rename": null,
+          "target": null,
+          "features": [],
+          "defaultFeatures": true,
           "path": null
         },
         {

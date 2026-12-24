@@ -64,6 +64,75 @@ fn binding(model: &Value, module: &Value) -> Value {
     })
 }
 
+fn fixed_by_equality(predicate: &Value, out: &mut Vec<Value>) {
+    match predicate["op"].as_str() {
+        Some("eq") if predicate["value"]["kind"] != "currentPrincipal" => {
+            out.push(predicate["field"].clone())
+        }
+        Some("and") => {
+            for arg in predicate["args"].as_array().unwrap() {
+                fixed_by_equality(arg, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn with_complete_key_order(model: &Value) -> Value {
+    let mut model = model.clone();
+    let module = &mut model["modules"][0];
+    let elements = module["elements"].as_array().unwrap().clone();
+    let tables = module["extensions"]["umf.tables"]["tables"].clone();
+    for command in module["extensions"]["umf.tables"]["commands"]
+        .as_array_mut()
+        .unwrap()
+    {
+        let body = &mut command["body"];
+        if body["result"] != "page" {
+            continue;
+        }
+        let table = tables
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == body["table"])
+            .unwrap();
+        let record = elements
+            .iter()
+            .find(|e| e["id"] == table["record"]["element"])
+            .unwrap();
+        let key = record["keys"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|k| k["id"] == body["cursorKey"])
+            .unwrap();
+        let mut fixed = vec![];
+        fixed_by_equality(&body["where"], &mut fixed);
+        let missing: Vec<Value> = key["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| fixed.contains(f))
+            .cloned()
+            .collect();
+        let mut order: Vec<Value> = missing
+            .iter()
+            .map(|f| json!({"field":f,"direction":"asc"}))
+            .collect();
+        order.extend(
+            body["orderBy"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|o| !missing.contains(&o["field"]))
+                .cloned(),
+        );
+        body["orderBy"] = Value::Array(order);
+    }
+    model
+}
+
 fn load(dir: &str) -> Vec<(String, Value)> {
     let mut files: Vec<_> = std::fs::read_dir(root().join(dir))
         .unwrap()
@@ -173,70 +242,90 @@ fn vector(program: &Value) -> Vec<String> {
     lines
 }
 
+struct NoCapabilities;
+impl umf_core::Capabilities for NoCapabilities {
+    fn validate_extension(
+        &mut self,
+        _: u64,
+        _: &umf_core::Value,
+        _: &umf_core::SemanticContext,
+    ) -> Result<Vec<umf_core::Diagnostic>, umf_core::Utf16> {
+        Ok(Vec::new())
+    }
+}
+
+fn umf_admit(model: &Value) -> Value {
+    let request = json!({"op":"readSets/admit","source":model}).to_string();
+    let parsed = umf_core::serialization::read_json_value(
+        &request.encode_utf16().collect::<Vec<_>>(),
+        umf_core::serialization::Format::Json,
+        &mut umf_core::Context::ordinary(),
+    )
+    .unwrap();
+    let wire = umf_core_wire::encode(&parsed, &mut umf_core_wire::transport_context()).unwrap();
+    let response = umf_core_wire::execute_request(
+        &wire,
+        umf_core::ResourceProfile::Cooperative,
+        &mut NoCapabilities,
+    );
+    let envelope: Value = serde_json::from_str(&response).unwrap();
+    assert_eq!(envelope["status"], "ok", "{response}");
+    let value = umf_core_wire::decode(
+        envelope["wire"].as_str().unwrap(),
+        &mut umf_core_wire::transport_context(),
+    )
+    .unwrap();
+    serde_json::from_str(
+        &umf_core::serialization::stringify_compact(&value)
+            .unwrap()
+            .to_utf8()
+            .unwrap(),
+    )
+    .unwrap()
+}
+
 fn agrees_with_umf_admission(model: &Value, case: &Value, nodes: &[Value], what: &str) {
-    let (diagnostics, plans) = umf_read_sets::read_sets::admit::admit(model, &[]);
-    let plan = plans
+    let admitted = umf_admit(model);
+    let summary = admitted["readSets"]
+        .as_array()
+        .unwrap()
         .iter()
-        .find(|p| {
-            p.id == case["readSet"]["id"].as_str().unwrap()
-                && p.version == case["readSet"]["version"].as_u64().unwrap()
-        })
+        .find(|p| p["id"] == case["readSet"]["id"] && p["version"] == case["readSet"]["version"])
         .unwrap_or_else(|| {
             panic!(
-                "{what}: UMF did not admit the read set: {:?}",
-                diagnostics.iter().map(|d| d.to_json()).collect::<Vec<_>>()
+                "{what}: UMF did not admit the read set: {}",
+                admitted["diagnostics"]
             )
         });
-    let prefix = |path: &str| nodes.iter().any(|n| n["path"] == path);
+    let planned_nodes = summary["nodes"].as_array().unwrap();
     if case.get("continue").is_none() {
         assert_eq!(
-            nodes
+            nodes.iter().map(|n| n["path"].clone()).collect::<Vec<_>>(),
+            planned_nodes
                 .iter()
-                .map(|n| n["path"].as_str().unwrap().to_owned())
-                .collect::<Vec<_>>(),
-            plan.nodes
-                .iter()
-                .map(|n| n.path.clone())
+                .map(|n| n["path"].clone())
                 .collect::<Vec<_>>(),
             "{what}: node paths"
         );
     }
-    for planned in &plan.nodes {
-        assert!(
-            prefix(&planned.path),
-            "{what}: {} not lowered",
-            planned.path
-        );
+    for planned in planned_nodes {
+        let path = planned["path"].as_str().unwrap();
         let lowered = nodes
             .iter()
-            .find(|n| n["path"] == planned.path.as_str())
-            .unwrap();
-        assert_eq!(
-            lowered["read"],
-            planned.read.as_str(),
-            "{what}: {} read",
-            planned.path
-        );
-        assert_eq!(
-            lowered["page"], planned.page,
-            "{what}: {} page",
-            planned.path
-        );
-        assert_eq!(
-            lowered["more"],
-            if planned.cursor { "cursor" } else { "omit" },
-            "{what}: {} more",
-            planned.path
-        );
-        let key: Vec<String> = names(&lowered["key"]);
-        assert_eq!(key, planned.key, "{what}: {} key", planned.path);
+            .find(|n| n["path"] == path)
+            .unwrap_or_else(|| panic!("{what}: {path} not lowered"));
+        assert_eq!(lowered["read"], planned["read"], "{what}: {path} read");
+        assert_eq!(lowered["page"], planned["page"], "{what}: {path} page");
+        assert_eq!(lowered["more"], planned["more"], "{what}: {path} more");
+        let key = if planned["key"].is_null() {
+            vec![]
+        } else {
+            names(&planned["key"])
+        };
+        assert_eq!(names(&lowered["key"]), key, "{what}: {path} key");
         let returned: BTreeSet<String> = names(&lowered["returned"]).into_iter().collect();
-        let declared: BTreeSet<String> = planned.fields.iter().map(|f| f.name.clone()).collect();
-        assert_eq!(
-            returned, declared,
-            "{what}: {} returned Fields",
-            planned.path
-        );
+        let declared: BTreeSet<String> = names(&planned["fields"]).into_iter().collect();
+        assert_eq!(returned, declared, "{what}: {path} returned Fields");
     }
 }
 
@@ -245,7 +334,9 @@ fn umf_host_cases_lower_to_one_statement_with_the_expected_vectors() {
     let mut cases = vec![];
     let mut host_only = vec![];
     for (name, fixture) in load("tests/read-sets/umf") {
-        let model = &fixture["model"];
+        let umf_model = &fixture["model"];
+        let normalized = with_complete_key_order(umf_model);
+        let model = &normalized;
         let module = &model["modules"][0];
         let binding = binding(model, module);
         let corpus = name.trim_end_matches(".cases.json");
@@ -272,7 +363,7 @@ fn umf_host_cases_lower_to_one_statement_with_the_expected_vectors() {
                     .unwrap();
             let expected = if program["status"] == "compiled" {
                 let nodes = program["nodes"].as_array().unwrap();
-                agrees_with_umf_admission(model, case, nodes, &what);
+                agrees_with_umf_admission(umf_model, case, nodes, &what);
                 assert_eq!(program["statements"], 1, "{what}");
                 if let Some(oracle) = case.get("oracle") {
                     if let Some(c) = case.get("continue") {
@@ -338,4 +429,57 @@ fn umf_host_cases_lower_to_one_statement_with_the_expected_vectors() {
         "statement vectors differ from {CASES}"
     );
     assert_eq!(host_only, ["migration-during-call/migration-before-call"]);
+}
+
+#[test]
+fn child_continuation_asks_only_for_the_parent_fields_its_own_binds_name() {
+    let (_, fixture) = load("tests/read-sets/umf")
+        .into_iter()
+        .find(|(name, _)| name == "studio-page.cases.json")
+        .unwrap();
+    let mut model = with_complete_key_order(&fixture["model"]);
+    let field = |element: &str| json!({"module":"studio","element":element});
+    let module = &mut model["modules"][0];
+    module["extensions"]["umf.tables"]["commands"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "version":"umf.table-operation/0.1","id":"apps_of_owner",
+            "parameters":[{"id":"app_owner","field":field("app_owner")}],
+            "consistency":"statement","replay":"none",
+            "body":{"kind":"read","table":"apps","fields":[field("app_id"),field("app_owner")],
+                "where":{"op":"eq","field":field("app_owner"),"value":{"kind":"parameter","parameter":"app_owner"}},
+                "orderBy":[{"field":field("app_id"),"direction":"asc"}],
+                "result":"page","maxRows":100,"cursorKey":"primary"}
+        }));
+    module["extensions"]["umf.read-sets"]["readSets"] = json!([{
+        "id":"two_children","version":1,"parameters":[],"audience":"person",
+        "nodes":[{"name":"teams","read":"list_teams","bind":{},"page":5,
+            "fields":[field("team_id"),field("team_owner")],
+            "children":[
+                {"name":"members","read":"list_members","bind":{"tm_team":{"parent":field("team_id")}},"page":5,"fields":[field("tm_principal")]},
+                {"name":"apps","read":"apps_of_owner","bind":{"app_owner":{"parent":field("team_owner")}},"page":5,"fields":[field("app_id")]}
+            ]}],
+        "limits":{"rows":1000,"bytes":4194304}
+    }]);
+    let binding = binding(&model, &model["modules"][0]);
+    let program: Value = serde_json::from_str(&weft_postgresql::read_set::lower_json(
+        &json!({"version":"weft.read-set/0.1","target":"postgresql18","module":"studio",
+            "binding":binding,"readSet":{"id":"two_children","version":1},
+            "continue":{"path":"teams/apps"}})
+        .to_string(),
+    ))
+    .unwrap();
+    assert_eq!(program["status"], "compiled", "{program}");
+    let parents: Vec<&str> = program["parameterSources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["source"]["kind"] == "parent")
+        .map(|s| s["source"]["field"]["element"].as_str().unwrap())
+        .collect();
+    assert!(
+        !parents.is_empty() && parents.iter().all(|f| *f == "team_owner"),
+        "{parents:?}"
+    );
 }

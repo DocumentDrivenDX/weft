@@ -9,7 +9,7 @@
       "assertions": [
         "statements 1",
         "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id,app_name,app_team,app_owner]",
-        "sql sha256 435b3daa7e40ff2b5cf3cd21ba8636edbc48873d628845faca29f3b90414b0bc"
+        "sql sha256 4abae6ca3404aed70cda58457dc11ca834a9ba9d6b73bb3dc546370564d892af"
       ],
       "status": "compiled"
     },
@@ -69,7 +69,7 @@
         "statements 1",
         "node teams read list_teams limit 51 more cursor key [team_id] returns [team_id,team_name]",
         "node teams/members read list_members limit 51 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_role,tm_team]",
-        "sql sha256 dece6d46414510e76dc08fbbc9b252cbaa43087241d6c3b09121910628d53ee7"
+        "sql sha256 b4efdbd01b3c97379edeefe611a502cca7bdd7958d5b9cf73f83ff36add77d0f"
       ],
       "status": "compiled"
     },
@@ -102,7 +102,7 @@
         "node versions read list_versions limit 3 more cursor key [ver_app,ver_number] returns [ver_number,ver_app]",
         "parameter slot0 string literal {\"string\":\"t-1\"}",
         "parameter slot1 string literal {\"string\":\"a-1\"}",
-        "sql sha256 2c8643f6a0c68bcee0c5079ac8fd77e8bf6b769e52851e12e00acd85e5113fff"
+        "sql sha256 40f122eef3b7cb5ddc3a6c2f00b3736047d1467acabfb1fa559e1c096929350a"
       ],
       "status": "compiled"
     },
@@ -135,8 +135,9 @@
         "node teams/members read list_members limit 3 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_team]",
         "parameter slot0 string parent teams/members team_id",
         "parameter slot1 string parent teams/members team_id",
-        "parameter slot2 string after teams/members tm_principal",
-        "sql sha256 35e23fa93100a6c1f217ebd896cf57c3fcb68d92da94d2529f50233f9b1c580c"
+        "parameter slot2 string after teams/members tm_team",
+        "parameter slot3 string after teams/members tm_principal",
+        "sql sha256 7ecdcb299b7913b29da4a459c34f31ce6cb368289edeaf98dde690babb4dc3f2"
       ],
       "status": "compiled"
     },
@@ -172,8 +173,9 @@
         "node teams/members read list_members limit 3 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_team]",
         "parameter slot0 string parent teams/members team_id",
         "parameter slot1 string parent teams/members team_id",
-        "parameter slot2 string after teams/members tm_principal",
-        "sql sha256 35e23fa93100a6c1f217ebd896cf57c3fcb68d92da94d2529f50233f9b1c580c"
+        "parameter slot2 string after teams/members tm_team",
+        "parameter slot3 string after teams/members tm_principal",
+        "sql sha256 7ecdcb299b7913b29da4a459c34f31ce6cb368289edeaf98dde690babb4dc3f2"
       ],
       "status": "compiled"
     },
@@ -207,7 +209,7 @@
         "statements 1",
         "node teams read list_teams limit 11 more cursor key [team_id] returns [team_id]",
         "node secrets read list_secrets limit 11 more cursor key [secret_id] returns [secret_id]",
-        "sql sha256 166891dea18a312375f6694556257e6e68595af0304308d5aa04a833f22aab56"
+        "sql sha256 d2ad08cd8e933ab1909fff42e1cbe83f4429aa9eaa5854c424581d98db06f5db"
       ],
       "status": "compiled"
     },
@@ -237,7 +239,7 @@
       "assertions": [
         "statements 1",
         "node teams read list_teams limit 11 more cursor key [team_id] returns [team_id]",
-        "sql sha256 58a7007001744e055d85901705c3af08bc56a6b41f0ea99ace1b4850f22bf012"
+        "sql sha256 d2bc7b6e4852602d0c3307b6a62c735a5afda2220eea9d0f6599bc7510e09bc5"
       ],
       "status": "compiled"
     },
@@ -268,7 +270,7 @@
         "statements 1",
         "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id,app_name]",
         "node apps/latest read list_versions limit 2 more omit key [ver_app,ver_number] returns [ver_number,ver_app]",
-        "sql sha256 9afc43b03bbce06df4c900f825272b4d21f5c6efbfb73033e31216d3b4248e4f"
+        "sql sha256 c9ce540748674f49f36c56d9d9c30cab4e6d989f4fbb70754d2ac37571b440fc"
       ],
       "status": "compiled"
     },
@@ -299,7 +301,7 @@
         "statements 1",
         "node versions read list_versions limit 21 more cursor key [ver_app,ver_number] returns [ver_number,ver_app]",
         "parameter slot0 string input app",
-        "sql sha256 0bc35d6fad2ef175ff92935b740afa32cda31e20b549ec607fc3c0abc4dfa555"
+        "sql sha256 0c53e9ebbd7c5dce6b17d0f4757b1f3559f2e33ec43fb9b1c2c07b0f6cdb3e7f"
       ],
       "status": "compiled"
     },
@@ -333,7 +335,7 @@
       "assertions": [
         "statements 1",
         "node teams read list_teams limit 51 more cursor key [team_id] returns [team_id,team_name]",
-        "sql sha256 f73b13b89e0f67c296036dac9f1a217696f0889f2fdbef3bfca6d75a12be8520"
+        "sql sha256 76792973789604ebaeccb4d144ab77ead9e238472377508064d21ca24d51bb8f"
       ],
       "status": "compiled"
     },
@@ -364,7 +366,7 @@
         "statements 1",
         "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id]",
         "node apps/latest read list_versions limit 2 more omit key [ver_app,ver_number] returns [ver_number,ver_app]",
-        "sql sha256 aa926066a4367767daf5c8db393442348680b22077b0889b9d6bac47b0eec8d5"
+        "sql sha256 52ef8fd9b74c84ca152098ce40668b398d2b97d7c060353c28d204402507bf67"
       ],
       "status": "compiled"
     },
@@ -393,12 +395,12 @@
     "expected": {
       "assertions": [
         "statements 1",
-        "node app read get_app limit 1 more omit key [] returns [app_id,app_name]",
+        "node app read get_app limit 2 more omit key [] returns [app_id,app_name]",
         "node app/versions read all_versions limit 6 more omit key [] returns [ver_number]",
-        "node team read find_team limit 1 more omit key [] returns [team_name]",
+        "node team read find_team limit 2 more omit key [] returns [team_name]",
         "parameter slot0 string input app",
         "parameter slot1 string input team",
-        "sql sha256 b6dfcb8e3bc9421d2af7b40ff878f735bf398af3d0c46a9be8cb3e13354657da"
+        "sql sha256 d4a499163df3affec8ff2d239e10a65356a3655f341368dd44f5dc7fce18ad9a"
       ],
       "status": "compiled"
     },
@@ -435,7 +437,7 @@
       "assertions": [
         "statements 1",
         "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id,app_name]",
-        "sql sha256 6ceb2b1228bc73b178b2bd535369cf82241911e2acce920e38f6b76910c1491b"
+        "sql sha256 9c2065fc73639df575d9ac1130d3e3181bda7eded96141274089abb057e1570a"
       ],
       "status": "compiled"
     },
@@ -467,7 +469,7 @@
         "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id,app_name]",
         "parameter slot0 string after apps app_name",
         "parameter slot1 string after apps app_id",
-        "sql sha256 7fa3aeed44922803e3dbcab251b10c14ae4addad0950579eb7b925bd62d08d72"
+        "sql sha256 f8a7e894f105c2bce312930308e41acc51581e220025749d27b259ff8e757c31"
       ],
       "status": "compiled"
     },
@@ -502,7 +504,7 @@
         "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id,app_name]",
         "parameter slot0 string after apps app_name",
         "parameter slot1 string after apps app_id",
-        "sql sha256 7fa3aeed44922803e3dbcab251b10c14ae4addad0950579eb7b925bd62d08d72"
+        "sql sha256 f8a7e894f105c2bce312930308e41acc51581e220025749d27b259ff8e757c31"
       ],
       "status": "compiled"
     },
@@ -536,7 +538,7 @@
         "statements 1",
         "node teams read list_teams limit 3 more cursor key [team_id] returns [team_id]",
         "node teams/members read list_members limit 3 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_team]",
-        "sql sha256 bfcfcd8164d8ffa83f3c1987d274725666b4f958151c91df1ee8f0710c7ae388"
+        "sql sha256 b476f9df59d7ffd1ee541e983f6b65984c04351f606eede0c114334d722376ac"
       ],
       "status": "compiled"
     },
@@ -569,8 +571,9 @@
         "node teams/members read list_members limit 3 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_team]",
         "parameter slot0 string parent teams/members team_id",
         "parameter slot1 string parent teams/members team_id",
-        "parameter slot2 string after teams/members tm_principal",
-        "sql sha256 35e23fa93100a6c1f217ebd896cf57c3fcb68d92da94d2529f50233f9b1c580c"
+        "parameter slot2 string after teams/members tm_team",
+        "parameter slot3 string after teams/members tm_principal",
+        "sql sha256 7ecdcb299b7913b29da4a459c34f31ce6cb368289edeaf98dde690babb4dc3f2"
       ],
       "status": "compiled"
     },
@@ -606,7 +609,7 @@
         "node teams/members read list_members limit 51 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_role,tm_team]",
         "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id,app_name,app_team,app_owner]",
         "node apps/latest read list_versions limit 2 more omit key [ver_app,ver_number] returns [ver_number,ver_app]",
-        "sql sha256 a1222d13dfe1022755f9a5baa4c9e76a97f115fdc85de1033058e9cb83bd279f"
+        "sql sha256 5c3dd6efc6b4cd51e7cd41dfa58403d98a6d03c48d45fa66db8f522392584d84"
       ],
       "status": "compiled"
     },
@@ -639,7 +642,7 @@
         "node teams/members read list_members limit 51 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_role,tm_team]",
         "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id,app_name,app_team,app_owner]",
         "node apps/latest read list_versions limit 2 more omit key [ver_app,ver_number] returns [ver_number,ver_app]",
-        "sql sha256 a1222d13dfe1022755f9a5baa4c9e76a97f115fdc85de1033058e9cb83bd279f"
+        "sql sha256 5c3dd6efc6b4cd51e7cd41dfa58403d98a6d03c48d45fa66db8f522392584d84"
       ],
       "status": "compiled"
     },
@@ -669,7 +672,7 @@
       "assertions": [
         "statements 1",
         "node apps read list_apps limit 3 more cursor key [app_id] returns [app_id,app_name]",
-        "sql sha256 779e198947048de08495cd3a86c6e22652045ca8e888f53e0235d77ec7a321ee"
+        "sql sha256 f40dfeb0bc5d0eb62cd70f57502c1cf23ced088e072110a96f4c267788041daa"
       ],
       "status": "compiled"
     },
@@ -701,7 +704,7 @@
         "node apps read list_apps limit 3 more cursor key [app_id] returns [app_id,app_name]",
         "parameter slot0 string after apps app_name",
         "parameter slot1 string after apps app_id",
-        "sql sha256 ad460ff919caa45ec5d40212a9fca40231a69e6a87ed69dcd5ddd26e9441aba6"
+        "sql sha256 920b5c889452aa05914ee3a39eec3fb29939309107de6bdcc5266c943bfb2cdc"
       ],
       "status": "compiled"
     },

@@ -7,9 +7,7 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 - Experimental: `weft_postgresql::read_set::lower_json` lowers one UMF read set
   (CONTRACT-021) to one PostgreSQL statement. It needs a UMF release that includes
   the read-set contract and is not exposed through the wheel or WebAssembly.
-- Page reads whose `orderBy` omits Key components fixed by a top-level equality in
-  `where` are admitted. The table lifecycle module shape carries the `umf.read-sets`
-  extension.
+- The table lifecycle module shape carries the `umf.read-sets` extension.
 - Table-query SQL admits only named `:parameter` placeholders. A placeholder
   written in the native `$n` form is refused when the query is prepared.
 - The READMEs now state that the Linux wheels are install-tested before publish

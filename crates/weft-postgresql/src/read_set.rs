@@ -91,6 +91,17 @@ impl<'a> Builder<'a> {
         seen.into_values().collect()
     }
 
+    fn child_tuple(&self, index: usize) -> Vec<Value> {
+        let mut seen = BTreeMap::new();
+        for bind in self.plan[index].node.bind.values() {
+            if let Bind::Parent(reference) = bind {
+                seen.entry(canonical(reference))
+                    .or_insert_with(|| reference.clone());
+            }
+        }
+        seen.into_values().collect()
+    }
+
     fn set_binds(
         &mut self,
         index: usize,
@@ -127,10 +138,12 @@ impl<'a> Builder<'a> {
                         .parent
                         .ok_or("parent bind on a root node")?;
                     let carrier = &self.ops[parent].field(reference)?.carrier;
-                    ParameterBind::Sql(Lower::collated_native(
-                        format!("{alias}.umf_b{position}"),
-                        carrier,
-                    ))
+                    let raw = format!("{alias}.umf_b{position}");
+                    ParameterBind::Parent {
+                        collated: Lower::collated_native(raw.clone(), carrier),
+                        raw,
+                        nullable: self.ops[parent].field(reference)?.nullable,
+                    }
                 }
             };
             self.lower.binds.insert(id.clone(), resolved);
@@ -253,8 +266,8 @@ impl<'a> Builder<'a> {
         let mut members = vec![];
         for (i, reference) in returned.iter().enumerate() {
             members.push(format!(
-                "'{}', {alias}_t.umf_f{i}",
-                field_name(op, reference)?.replace('\'', "''")
+                "{alias}_t.umf_f{i} AS {}",
+                q(&field_name(op, reference)?)?
             ));
         }
         let mut laterals = String::new();
@@ -263,13 +276,13 @@ impl<'a> Builder<'a> {
             let inner = self.node_sql(child, Some((&format!("{alias}_t"), &carried)), false)?;
             laterals.push_str(&format!(" CROSS JOIN LATERAL ({inner}) AS n{child}_c"));
             members.push(format!(
-                "'{}', n{child}_c.umf_node",
-                self.plan[child].node.name.replace('\'', "''")
+                "n{child}_c.umf_node AS {}",
+                q(&self.plan[child].node.name)?
             ));
         }
         Ok(format!(
-            "SELECT pg_catalog.jsonb_build_object('rows', COALESCE(pg_catalog.jsonb_agg({alias}_o.umf_obj ORDER BY {alias}_o.umf_rn), '[]'::pg_catalog.jsonb)) AS umf_node FROM (SELECT {alias}_t.umf_rn, pg_catalog.jsonb_build_object({}) AS umf_obj FROM ({derived}) AS {alias}_t{laterals}) AS {alias}_o",
-            if members.is_empty() { String::new() } else { members.join(", ") }
+            "SELECT pg_catalog.jsonb_build_object('rows', COALESCE(pg_catalog.jsonb_agg({alias}_o.umf_obj ORDER BY {alias}_o.umf_rn), '[]'::pg_catalog.jsonb)) AS umf_node FROM (SELECT {alias}_t.umf_rn, pg_catalog.to_jsonb(m) AS umf_obj FROM ({derived}) AS {alias}_t{laterals} CROSS JOIN LATERAL (SELECT {}) AS m) AS {alias}_o",
+            members.join(", ")
         ))
     }
 
@@ -285,7 +298,7 @@ impl<'a> Builder<'a> {
         {
             return Err("continuation below a derived parent is not lowered");
         }
-        let tuple = self.parent_columns(parent);
+        let tuple = self.child_tuple(index);
         self.set_binds(parent, None, false)?;
         let op: &'a AdmittedOperation = &self.ops[parent];
         let relation = self.relation(op)?;
@@ -370,8 +383,7 @@ fn lower(raw: &str) -> Result<Value> {
         let result = body["result"].as_str().unwrap_or_default();
         planned.result = result.to_owned();
         planned.limit = match result {
-            "page" | "many" => planned.node.page + 1,
-            "one" | "optional" => 1,
+            "page" | "many" | "one" | "optional" => planned.node.page + 1,
             _ => return Err("read set node result unsupported"),
         };
         if result == "page" {
@@ -433,13 +445,13 @@ fn lower(raw: &str) -> Result<Value> {
             let mut members = vec![];
             for root in &roots {
                 members.push(format!(
-                    "'{}', ({})",
-                    builder.plan[*root].node.name.replace('\'', "''"),
-                    builder.node_sql(*root, None, false)?
+                    "({}) AS {}",
+                    builder.node_sql(*root, None, false)?,
+                    q(&builder.plan[*root].node.name)?
                 ));
             }
             format!(
-                "SELECT pg_catalog.jsonb_build_object({}) AS umf_result",
+                "SELECT pg_catalog.to_jsonb(m) AS umf_result FROM (SELECT {}) AS m",
                 members.join(", ")
             )
         }
