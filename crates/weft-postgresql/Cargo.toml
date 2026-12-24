@@ -20,6 +20,9 @@ path = "../../tests/truss-postgresql/binding.rs"
 name = "candidate-compiler"
 path = "../../tests/truss-postgresql/compiler.rs"
 
+[dev-dependencies]
+umf-read-sets = { package = "umf-core", git = "https://github.com/DocumentDrivenDX/umf.git", branch = "easel/umf-read-sets-impl", default-features = false, features = ["full-core"] }
+
 [features]
 engine-temporal=["weft-core/engine-temporal"]
 current-presence-candidate=["weft-core/current-presence-context-candidate"]

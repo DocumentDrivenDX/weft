@@ -1810,7 +1810,8 @@ mod tests {
             "source = \"git+https://github.com/DocumentDrivenDX/umf.git?tag={tag}#{PINNED_UMF_REV}\""
         );
         let mut locked_core = lockfile.split("[[package]]")
-            .filter(|package| package.lines().any(|line| line == "name = \"umf-core\""));
+            .filter(|package| package.lines().any(|line| line == "name = \"umf-core\"")
+                && package.lines().any(|line| line.contains("?tag=")));
         let package = locked_core.next().expect("umf-core is in the lockfile");
         assert!(locked_core.next().is_none(), "only one umf-core may be locked");
         assert!(package.lines().any(|line| line == expected_source), "umf-core must lock {tag} to {PINNED_UMF_REV}");

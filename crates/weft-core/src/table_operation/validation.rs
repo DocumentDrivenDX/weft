@@ -240,11 +240,13 @@ pub(super) fn validate_static(
                 .ok_or("original page Key absent")?;
             let key = key["fields"].as_array().unwrap();
             let order = body["orderBy"].as_array().unwrap();
+            let fixed = equality_fixed(&body["where"]);
+            let key: Vec<&Value> = key.iter().filter(|f| !fixed.contains(f)).collect();
             if order.len() < key.len()
                 || key
                     .iter()
                     .zip(&order[order.len().saturating_sub(key.len())..])
-                    .any(|(f, o)| f != &o["field"])
+                    .any(|(f, o)| *f != &o["field"])
                 || order
                     .iter()
                     .any(|o| !body["fields"].as_array().unwrap().contains(&o["field"]))
@@ -461,4 +463,24 @@ pub(super) fn validate_call(admitted: &AdmittedOperation) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn equality_fixed(predicate: &Value) -> Vec<Value> {
+    match predicate["op"].as_str() {
+        Some("eq")
+            if matches!(
+                predicate["value"]["kind"].as_str(),
+                Some("parameter" | "literal")
+            ) =>
+        {
+            vec![predicate["field"].clone()]
+        }
+        Some("and") => predicate["args"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(equality_fixed)
+            .collect(),
+        _ => vec![],
+    }
 }

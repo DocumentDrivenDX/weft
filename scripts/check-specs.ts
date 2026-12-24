@@ -67,6 +67,22 @@ for (const version of ['0.1.0','0.2.0','0.3.0']) {
   }
 }
 
+const readSetCases = await json('docs/helix/03-test/fixtures/read-sets/cases.json');
+const readSetIds = new Set<string>();
+for (const c of readSetCases) {
+  assert(validateCase(c), `${c.id}: case schema ${JSON.stringify(validateCase.errors)}`);
+  assert(!readSetIds.has(c.id) && !ids.has(c.id), `Duplicate case ${c.id}`); readSetIds.add(c.id);
+}
+const readSetAjv = new Ajv2020({ allErrors: true, strict: false });
+const validateReadSetFixture = readSetAjv.compile(await json('spec/upstream/read-sets/fixture-read-set.schema.json'));
+let readSetHostCases = 0;
+for (const file of (await walk('tests/read-sets/umf')).filter(f => f.endsWith('.cases.json'))) {
+  const fixture = await json(file);
+  assert(validateReadSetFixture(fixture), `${file}: ${JSON.stringify(validateReadSetFixture.errors)}`);
+  readSetHostCases += fixture.hostCases.length;
+}
+assert(readSetCases.length + 1 === readSetHostCases, 'Read-set cases differ from the vendored host cases');
+
 console.log(`Checked ${schemas.length} schemas and ${cases.length} fixture scenarios (${structuralNegatives} deliberate schema negatives).`);
 console.log('No compiler, database or embedding tests were executed.');
 

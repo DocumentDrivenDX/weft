@@ -5,20 +5,36 @@ use weft_core::raw_read::Carrier;
 use weft_core::table_operation::{self, AdmittedOperation, OperationCall, OperationField};
 mod insert_batch;
 type Result<T> = std::result::Result<T, &'static str>;
-fn q(value: &str) -> Result<String> {
+pub(crate) fn q(value: &str) -> Result<String> {
     crate::Identifier::new(value)
         .map(|v| v.sql())
         .map_err(|_| "operation identifier outside PG18 profile")
 }
-struct Lower<'a> {
-    operation: &'a AdmittedOperation,
-    slots: Vec<Value>,
+pub(crate) enum ParameterBind {
+    Sql(String),
+    Source(Value),
+}
+pub(crate) struct Lower<'a> {
+    pub(crate) operation: &'a AdmittedOperation,
+    pub(crate) slots: Vec<Value>,
     identities: BTreeMap<String, usize>,
     source_scope: bool,
     related_scope: Option<(String, String)>,
     next_alias: usize,
+    pub(crate) binds: BTreeMap<String, ParameterBind>,
 }
 impl<'a> Lower<'a> {
+    pub(crate) fn new(operation: &'a AdmittedOperation) -> Self {
+        Lower {
+            operation,
+            slots: vec![],
+            identities: BTreeMap::new(),
+            source_scope: false,
+            related_scope: None,
+            next_alias: 0,
+            binds: BTreeMap::new(),
+        }
+    }
     fn field(&self, reference: &Value) -> Result<&'a OperationField> {
         if let Some((id, _)) = &self.related_scope {
             self.operation.related_field(id, reference)
@@ -43,7 +59,7 @@ impl<'a> Lower<'a> {
             q(&self.field(reference)?.native)?
         ))
     }
-    fn compared_column(&self, reference: &Value, alias: bool) -> Result<String> {
+    pub(crate) fn compared_column(&self, reference: &Value, alias: bool) -> Result<String> {
         let column = self.column(reference, alias)?;
         Ok(if self.field(reference)?.carrier == Carrier::String {
             format!("({column} COLLATE pg_catalog.\"C\")")
@@ -51,14 +67,14 @@ impl<'a> Lower<'a> {
             column
         })
     }
-    fn collated_native(column: String, carrier: &Carrier) -> String {
+    pub(crate) fn collated_native(column: String, carrier: &Carrier) -> String {
         if *carrier == Carrier::String {
             format!("({column} COLLATE pg_catalog.\"C\")")
         } else {
             column
         }
     }
-    fn slot(&mut self, source: Value, field: &OperationField) -> String {
+    pub(crate) fn slot(&mut self, source: Value, field: &OperationField) -> String {
         let identity = weft_core::mutation::canonical(&json!([source, field.reference]));
         let index = if let Some(index) = self.identities.get(&identity) {
             *index
@@ -94,6 +110,16 @@ impl<'a> Lower<'a> {
         if value["kind"] == "currentTimestamp" {
             return Ok("CURRENT_TIMESTAMP".into());
         }
+        if value["kind"] == "parameter" {
+            match value["parameter"].as_str().and_then(|id| self.binds.get(id)) {
+                Some(ParameterBind::Sql(sql)) => return Ok(sql.clone()),
+                Some(ParameterBind::Source(source)) => {
+                    let source = source.clone();
+                    return Ok(self.slot(source, field));
+                }
+                None => {}
+            }
+        }
         Ok(self.slot(
             if value["kind"] == "parameter" {
                 json!({"kind":"input","parameter":value["parameter"]})
@@ -103,7 +129,7 @@ impl<'a> Lower<'a> {
             field,
         ))
     }
-    fn predicate(&mut self, node: &Value) -> Result<String> {
+    pub(crate) fn predicate(&mut self, node: &Value) -> Result<String> {
         let op = node["op"].as_str().unwrap();
         Ok(match op {
             "all" => "TRUE".into(),
@@ -338,17 +364,24 @@ impl<'a> Lower<'a> {
             _ => return Err("row expression condition operator unsupported"),
         })
     }
-    fn projection(&self, reference: &Value, index: usize) -> Result<(String, Value)> {
+    pub(crate) fn rendered(&self, reference: &Value) -> Result<String> {
         let field = self.operation.field(reference)?;
         let column = self.column(reference, true)?;
-        let expression = match field.carrier {
+        Ok(match field.carrier {
             Carrier::Date => format!("pg_catalog.to_char({column}::pg_catalog.timestamp, 'YYYY-MM-DD')"),
             Carrier::Timestamp => format!("pg_catalog.to_char({column} AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')"),
             Carrier::LocalTimestamp => format!("pg_catalog.to_char({column}, 'YYYY-MM-DD\"T\"HH24:MI:SS.US')"),
             Carrier::Boolean => column,
             Carrier::Bits128 => format!("pg_catalog.encode({column},'hex')"),
             _ => format!("({column})::pg_catalog.text"),
-        };
+        })
+    }
+    pub(crate) fn raw_column(&self, reference: &Value) -> Result<String> {
+        self.column(reference, true)
+    }
+    fn projection(&self, reference: &Value, index: usize) -> Result<(String, Value)> {
+        let field = self.operation.field(reference)?;
+        let expression = self.rendered(reference)?;
         let label = format!("umf_result_{index}");
         Ok((
             format!("{expression} AS {}", q(&label)?),
@@ -385,14 +418,7 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
             .ok_or("operation private schema absent")?)?,
         q(&operation.table().native)?
     );
-    let mut lower = Lower {
-        operation,
-        slots: vec![],
-        identities: BTreeMap::new(),
-        source_scope: false,
-        related_scope: None,
-        next_alias: 0,
-    };
+    let mut lower = Lower::new(operation);
     let mut outputs = vec![];
     let mut projections = vec![];
     let references = body[if read { "fields" } else { "returning" }]
@@ -764,6 +790,9 @@ impl PreparedOperationModule {
         self.inner
             .prepare_operation(operation)
             .map(|inner| PreparedOperation { inner })
+    }
+    pub(crate) fn template(&self, operation: &str) -> Result<AdmittedOperation> {
+        Ok(self.inner.prepare_operation(operation)?.bind_template())
     }
     pub fn prepare_query(&self, operation: &str) -> Result<super::table_query::PreparedQuery> {
         let module = self.query_module.get_or_init(|| {
