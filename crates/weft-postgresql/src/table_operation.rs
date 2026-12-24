@@ -90,7 +90,8 @@ impl<'a> Lower<'a> {
         };
         let slot = format!("${}", index + 1);
         match field.carrier {
-            Carrier::Bits128 => format!("pg_catalog.decode({slot}::pg_catalog.text,'hex')"),
+            Carrier::Bits128 | Carrier::Binary => format!("pg_catalog.decode({slot}::pg_catalog.text,'hex')"),
+            Carrier::Float => format!("{slot}::pg_catalog.float8"),
             Carrier::Date => format!("{slot}::pg_catalog.date"),
             Carrier::Timestamp => format!("{slot}::pg_catalog.timestamptz"),
             Carrier::LocalTimestamp => format!("{slot}::pg_catalog.timestamp"),
@@ -386,7 +387,8 @@ impl<'a> Lower<'a> {
             Carrier::Timestamp => format!("pg_catalog.to_char({column} AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')"),
             Carrier::LocalTimestamp => format!("pg_catalog.to_char({column}, 'YYYY-MM-DD\"T\"HH24:MI:SS.US')"),
             Carrier::Boolean => column,
-            Carrier::Bits128 => format!("pg_catalog.encode({column},'hex')"),
+            Carrier::Bits128 | Carrier::Binary => format!("pg_catalog.encode({column},'hex')"),
+            Carrier::Float => format!("pg_catalog.encode(pg_catalog.float8send({column}),'hex')"),
             _ => format!("({column})::pg_catalog.text"),
         })
     }

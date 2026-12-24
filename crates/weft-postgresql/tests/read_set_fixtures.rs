@@ -15,6 +15,8 @@ fn carrier(scalar: &str) -> Option<&'static str> {
         "boolean" => "boolean",
         "uuid" => "uuid",
         "bits128" => "bits128",
+        "float" => "float",
+        "binary" => "binary",
         "date" => "date",
         "timestamp" => "timestamp",
         _ => return None,
@@ -64,71 +66,30 @@ fn binding(model: &Value, module: &Value) -> Value {
     })
 }
 
-fn fixed_by_equality(predicate: &Value, out: &mut Vec<Value>) {
-    match predicate["op"].as_str() {
-        Some("eq") if predicate["value"]["kind"] != "currentPrincipal" => {
-            out.push(predicate["field"].clone())
-        }
-        Some("and") => {
-            for arg in predicate["args"].as_array().unwrap() {
-                fixed_by_equality(arg, out);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn with_complete_key_order(model: &Value) -> Value {
+fn with_decimal_facets(model: &Value) -> Value {
     let mut model = model.clone();
     let module = &mut model["modules"][0];
-    let elements = module["elements"].as_array().unwrap().clone();
-    let tables = module["extensions"]["umf.tables"]["tables"].clone();
-    for command in module["extensions"]["umf.tables"]["commands"]
-        .as_array_mut()
+    let mut native = vec![];
+    for table in module["extensions"]["umf.tables"]["tables"]
+        .as_array()
         .unwrap()
     {
-        let body = &mut command["body"];
-        if body["result"] != "page" {
+        for column in table["columns"].as_array().unwrap() {
+            if column["nativeType"]["kind"] == "numeric" {
+                native.push((
+                    column["field"]["element"].clone(),
+                    column["nativeType"].clone(),
+                ));
+            }
+        }
+    }
+    for element in module["elements"].as_array_mut().unwrap() {
+        if element["scalarType"] != "decimal" || element.get("facets").is_some() {
             continue;
         }
-        let table = tables
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|t| t["id"] == body["table"])
-            .unwrap();
-        let record = elements
-            .iter()
-            .find(|e| e["id"] == table["record"]["element"])
-            .unwrap();
-        let key = record["keys"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|k| k["id"] == body["cursorKey"])
-            .unwrap();
-        let mut fixed = vec![];
-        fixed_by_equality(&body["where"], &mut fixed);
-        let missing: Vec<Value> = key["fields"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|f| fixed.contains(f))
-            .cloned()
-            .collect();
-        let mut order: Vec<Value> = missing
-            .iter()
-            .map(|f| json!({"field":f,"direction":"asc"}))
-            .collect();
-        order.extend(
-            body["orderBy"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|o| !missing.contains(&o["field"]))
-                .cloned(),
-        );
-        body["orderBy"] = Value::Array(order);
+        if let Some((_, kind)) = native.iter().find(|(id, _)| *id == element["id"]) {
+            element["facets"] = json!({"precision":kind["precision"],"scale":kind["scale"]});
+        }
     }
     model
 }
@@ -290,7 +251,7 @@ fn agrees_with_umf_admission(model: &Value, case: &Value, nodes: &[Value], what:
         .as_array()
         .unwrap()
         .iter()
-        .find(|p| p["id"] == case["readSet"]["id"] && p["version"] == case["readSet"]["version"])
+        .find(|p| p["id"] == case["readSet"]["id"])
         .unwrap_or_else(|| {
             panic!(
                 "{what}: UMF did not admit the read set: {}",
@@ -298,7 +259,7 @@ fn agrees_with_umf_admission(model: &Value, case: &Value, nodes: &[Value], what:
             )
         });
     let planned_nodes = summary["nodes"].as_array().unwrap();
-    if case.get("continue").is_none() {
+    if case["continue"].is_null() {
         assert_eq!(
             nodes.iter().map(|n| n["path"].clone()).collect::<Vec<_>>(),
             planned_nodes
@@ -317,41 +278,84 @@ fn agrees_with_umf_admission(model: &Value, case: &Value, nodes: &[Value], what:
         assert_eq!(lowered["read"], planned["read"], "{what}: {path} read");
         assert_eq!(lowered["page"], planned["page"], "{what}: {path} page");
         assert_eq!(lowered["more"], planned["more"], "{what}: {path} more");
-        let key = if planned["key"].is_null() {
-            vec![]
-        } else {
-            names(&planned["key"])
-        };
-        assert_eq!(names(&lowered["key"]), key, "{what}: {path} key");
+        assert_eq!(
+            names(&lowered["after"]),
+            if planned["after"].is_null() {
+                vec![]
+            } else {
+                names(&planned["after"])
+            },
+            "{what}: {path} ordering tuple"
+        );
         let returned: BTreeSet<String> = names(&lowered["returned"]).into_iter().collect();
         let declared: BTreeSet<String> = names(&planned["fields"]).into_iter().collect();
         assert_eq!(returned, declared, "{what}: {path} returned Fields");
     }
 }
 
+fn database_cases(fixture: &Value) -> Vec<Value> {
+    let mut out = vec![];
+    for case in fixture["cases"].as_array().unwrap() {
+        if case["kind"] != "database" {
+            continue;
+        }
+        let statements = case["statements"].as_array().unwrap();
+        let lowered: Vec<&Value> = statements
+            .iter()
+            .flat_map(|s| match s.get("concurrent") {
+                Some(group) => group.as_array().unwrap().iter().collect(),
+                None => vec![s],
+            })
+            .filter(|s| s.get("lowered").is_some())
+            .collect();
+        let host_only = case["expect"]["failure"]["code"].is_string();
+        let statement = lowered[0];
+        out.push(json!({
+            "id":case["id"],"person":statement["role"],
+            "readSet":{"id":statement["lowered"]["readSet"]},
+            "inputs":statement["lowered"]["inputs"],
+            "continue":statement["lowered"].get("continue").cloned().unwrap_or(Value::Null),
+            "oracle":case["expect"].get("result").cloned().unwrap_or(Value::Null),
+            "failure":case["expect"].get("failure").cloned().unwrap_or(Value::Null),
+            "hostOnly":host_only
+        }));
+    }
+    out
+}
+
+fn strings(value: &Value, out: &mut BTreeSet<String>) {
+    match value {
+        Value::String(text) => {
+            out.insert(text.clone());
+        }
+        Value::Array(items) => items.iter().for_each(|v| strings(v, out)),
+        Value::Object(map) => map.values().for_each(|v| strings(v, out)),
+        _ => {}
+    }
+}
+
 #[test]
-fn umf_host_cases_lower_to_one_statement_with_the_expected_vectors() {
+fn umf_database_cases_lower_to_one_statement_with_the_expected_vectors() {
     let mut cases = vec![];
     let mut host_only = vec![];
     for (name, fixture) in load("tests/read-sets/umf") {
-        let umf_model = &fixture["model"];
-        let normalized = with_complete_key_order(umf_model);
-        let model = &normalized;
-        let module = &model["modules"][0];
-        let binding = binding(model, module);
+        let model = &fixture["model"];
+        let weft_model = with_decimal_facets(model);
+        let module = &weft_model["modules"][0];
+        let binding = binding(&weft_model, module);
         let corpus = name.trim_end_matches(".cases.json");
-        for case in fixture["hostCases"].as_array().unwrap() {
+        let mut row_values = BTreeSet::new();
+        strings(&fixture["rows"], &mut row_values);
+        for case in database_cases(&fixture) {
             let id = case["id"].as_str().unwrap();
             let what = format!("{corpus}/{id}");
-            if case["expectStatements"] == 0 {
+            if case["hostOnly"] == true {
                 host_only.push(what);
                 continue;
             }
-            let mut lowering = json!({
-                "readSet":{"id":case["readSet"]["id"],"version":case["readSet"]["version"]}
-            });
-            if let Some(c) = case.get("continue") {
-                lowering["continue"] = json!({"path":c["path"]});
+            let mut lowering = json!({"readSet":{"id":case["readSet"]["id"]}});
+            if !case["continue"].is_null() {
+                lowering["continue"] = json!({"path":case["continue"]["path"]});
             }
             let mut request = lowering.clone();
             request["version"] = json!("weft.read-set/0.1");
@@ -363,34 +367,41 @@ fn umf_host_cases_lower_to_one_statement_with_the_expected_vectors() {
                     .unwrap();
             let expected = if program["status"] == "compiled" {
                 let nodes = program["nodes"].as_array().unwrap();
-                agrees_with_umf_admission(umf_model, case, nodes, &what);
+                agrees_with_umf_admission(model, &case, nodes, &what);
                 assert_eq!(program["statements"], 1, "{what}");
-                if let Some(oracle) = case.get("oracle") {
-                    if let Some(c) = case.get("continue") {
-                        check_rows(nodes, c["path"].as_str().unwrap(), oracle, &what);
-                    } else {
+                let oracle = &case["oracle"];
+                if !oracle.is_null() {
+                    if case["continue"].is_null() {
                         for root in oracle.as_object().unwrap().keys() {
                             check_rows(nodes, root, &oracle[root], &what);
                         }
+                    } else {
+                        check_rows(
+                            nodes,
+                            case["continue"]["path"].as_str().unwrap(),
+                            oracle,
+                            &what,
+                        );
+                        let continued = case["continue"]["after"].as_object().unwrap();
+                        let after: Vec<String> = program["parameterSources"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .filter(|s| s["source"]["kind"] == "after")
+                            .map(|s| s["source"]["field"]["element"].as_str().unwrap().to_owned())
+                            .collect();
+                        assert_eq!(
+                            after.iter().cloned().collect::<BTreeSet<_>>(),
+                            continued.keys().cloned().collect::<BTreeSet<_>>(),
+                            "{what}: after members"
+                        );
                     }
                 }
-                if let Some(failure) = case.get("expectFailure") {
-                    assert!(
-                        nodes.iter().any(|n| n["path"] == failure["node"]),
-                        "{what}: failing node absent"
-                    );
-                }
                 let sql = program["sql"].as_str().unwrap();
-                for never in case["statementLog"]["neverBound"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                {
-                    let value = never["value"].as_str().unwrap();
-                    assert!(!sql.contains(value), "{what}: statement embeds {value}");
+                for value in &row_values {
                     assert!(
-                        !program["parameterSources"].to_string().contains(value),
-                        "{what}: a parameter source carries {value}"
+                        !sql.contains(&format!("'{value}'")),
+                        "{what}: statement embeds the data value {value}"
                     );
                 }
                 for (input, _) in case["inputs"].as_object().unwrap() {
@@ -411,7 +422,7 @@ fn umf_host_cases_lower_to_one_statement_with_the_expected_vectors() {
                 "id":format!("read-set.{corpus}.{id}"),
                 "category":"backend",
                 "covers":["US-012-AC1","US-012-AC2"],
-                "request":{"source":format!("tests/read-sets/umf/{name}"),"hostCase":id,"lowering":lowering},
+                "request":{"source":format!("tests/read-sets/umf/{name}"),"case":id,"lowering":lowering},
                 "setup":{"person":case["person"],"inputs":case["inputs"]},
                 "expected":expected
             }));
@@ -428,7 +439,13 @@ fn umf_host_cases_lower_to_one_statement_with_the_expected_vectors() {
         rendered,
         "statement vectors differ from {CASES}"
     );
-    assert_eq!(host_only, ["migration-during-call/migration-before-call"]);
+    assert_eq!(
+        host_only,
+        [
+            "migration-during-call/migration-before-call",
+            "migration-during-call/migration-during-call"
+        ]
+    );
 }
 
 #[test]
@@ -437,7 +454,7 @@ fn child_continuation_asks_only_for_the_parent_fields_its_own_binds_name() {
         .into_iter()
         .find(|(name, _)| name == "studio-page.cases.json")
         .unwrap();
-    let mut model = with_complete_key_order(&fixture["model"]);
+    let mut model = fixture["model"].clone();
     let field = |element: &str| json!({"module":"studio","element":element});
     let module = &mut model["modules"][0];
     module["extensions"]["umf.tables"]["commands"]
@@ -453,19 +470,18 @@ fn child_continuation_asks_only_for_the_parent_fields_its_own_binds_name() {
                 "result":"page","maxRows":100,"cursorKey":"primary"}
         }));
     module["extensions"]["umf.read-sets"]["readSets"] = json!([{
-        "id":"two_children","version":1,"parameters":[],"audience":"person",
+        "id":"two_children","parameters":[],
         "nodes":[{"name":"teams","read":"list_teams","bind":{},"page":5,
             "fields":[field("team_id"),field("team_owner")],
             "children":[
                 {"name":"members","read":"list_members","bind":{"tm_team":{"parent":field("team_id")}},"page":5,"fields":[field("tm_principal")]},
                 {"name":"apps","read":"apps_of_owner","bind":{"app_owner":{"parent":field("team_owner")}},"page":5,"fields":[field("app_id")]}
             ]}],
-        "limits":{"rows":1000,"bytes":4194304}
     }]);
     let binding = binding(&model, &model["modules"][0]);
     let program: Value = serde_json::from_str(&weft_postgresql::read_set::lower_json(
         &json!({"version":"weft.read-set/0.1","target":"postgresql18","module":"studio",
-            "binding":binding,"readSet":{"id":"two_children","version":1},
+            "binding":binding,"readSet":{"id":"two_children"},
             "continue":{"path":"teams/apps"}})
         .to_string(),
     ))

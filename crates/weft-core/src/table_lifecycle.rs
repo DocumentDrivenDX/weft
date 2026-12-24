@@ -364,6 +364,8 @@ fn admit_profile(binding:&Binding,doc:&Value,records:&BTreeMap<Vec<String>,crate
                 Carrier::Boolean => "boolean",
                 Carrier::Uuid => "uuid",
                 Carrier::Bits128 => "bits128",
+                Carrier::Float => "float",
+                Carrier::Binary => "binary",
                 Carrier::Date => "date",
                 Carrier::Timestamp => "timestamp",
                 Carrier::LocalTimestamp => "localTimestamp",
@@ -376,6 +378,8 @@ fn admit_profile(binding:&Binding,doc:&Value,records:&BTreeMap<Vec<String>,crate
                     | ("boolean", Some("boolean"))
                     | ("uuid", Some("uuid"))
                     | ("bits128", Some("bytea"))
+                    | ("float", Some("float8"))
+                    | ("binary", Some("bytea"))
                     | ("date", Some("date"))
                     | ("timestamp", Some("timestamptz"))
             );

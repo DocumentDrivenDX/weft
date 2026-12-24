@@ -2132,16 +2132,11 @@
             "field:page",
             "field:more",
             "field:children",
-            "struct:Limits",
-            "field:rows",
-            "field:bytes",
             "struct:ReadSet",
             "field:id",
-            "field:version",
             "field:parameters",
-            "field:audience",
             "field:nodes",
-            "field:limits",
+            "field:max_bytes",
             "fn:select"
           ],
           "pathReferences": []

@@ -211,6 +211,7 @@ fn compile(raw: &str) -> Result<Json> {
                 Carrier::Uuid => "uuid",
                 Carrier::Bits128 => "bits128",
                 Carrier::Date | Carrier::Timestamp | Carrier::LocalTimestamp => return Err("search temporal projection unsupported"),
+                Carrier::Float | Carrier::Binary => return Err("search float and binary projection unsupported"),
             }
             .into(),
             c.nullable,

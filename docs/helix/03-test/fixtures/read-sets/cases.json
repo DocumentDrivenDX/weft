@@ -15,11 +15,10 @@
     },
     "id": "read-set.byte-limit.crosses",
     "request": {
-      "hostCase": "crosses",
+      "case": "crosses",
       "lowering": {
         "readSet": {
-          "id": "bytes",
-          "version": 1
+          "id": "bytes"
         }
       },
       "source": "tests/read-sets/umf/byte-limit.cases.json"
@@ -37,18 +36,18 @@
     ],
     "expected": {
       "assertions": [
-        "the statement is refused before any native call"
+        "statements 1",
+        "node samples read list_samples limit 11 more cursor key [c_id] returns [c_id,c_int,c_dec,c_float,c_bool,c_date,c_ts,c_uuid,c_bits,c_bin,c_text,c_note]",
+        "sql sha256 50cd1a34f6f51f992efe0fb7088012e8b852b38f39a67b45427e845761b4e666"
       ],
-      "code": "operation module request shape differs",
-      "status": "blocked"
+      "status": "compiled"
     },
     "id": "read-set.carriers.all-domains",
     "request": {
-      "hostCase": "all-domains",
+      "case": "all-domains",
       "lowering": {
         "readSet": {
-          "id": "carriers",
-          "version": 1
+          "id": "carriers"
         }
       },
       "source": "tests/read-sets/umf/carriers.cases.json"
@@ -75,11 +74,10 @@
     },
     "id": "read-set.child-row-rules.p1-sees-own-member",
     "request": {
-      "hostCase": "p1-sees-own-member",
+      "case": "p1-sees-own-member",
       "lowering": {
         "readSet": {
-          "id": "team_members",
-          "version": 1
+          "id": "team_members"
         }
       },
       "source": "tests/read-sets/umf/child-row-rules.cases.json"
@@ -106,13 +104,12 @@
       ],
       "status": "compiled"
     },
-    "id": "read-set.cursor-keys.two-key-tuples",
+    "id": "read-set.cursor-keys.tuples-are-complete",
     "request": {
-      "hostCase": "two-key-tuples",
+      "case": "tuples-are-complete",
       "lowering": {
         "readSet": {
-          "id": "keys",
-          "version": 1
+          "id": "keys"
         }
       },
       "source": "tests/read-sets/umf/cursor-keys.cases.json"
@@ -131,26 +128,25 @@
     "expected": {
       "assertions": [
         "statements 1",
-        "node teams read list_teams limit 3 more cursor key [team_id] returns [team_id]",
+        "node teams read list_teams limit 3 more cursor key [team_id] returns [team_id,team_name]",
         "node teams/members read list_members limit 3 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_team]",
         "parameter slot0 string parent teams/members team_id",
         "parameter slot1 string parent teams/members team_id",
         "parameter slot2 string after teams/members tm_team",
         "parameter slot3 string after teams/members tm_principal",
-        "sql sha256 7ecdcb299b7913b29da4a459c34f31ce6cb368289edeaf98dde690babb4dc3f2"
+        "sql sha256 7748241a82e1a86567e7060d6c103b504e14cf544487dff8fa60873d2c6e121e"
       ],
       "status": "compiled"
     },
     "id": "read-set.cursor-parent-gone.parent-visible",
     "request": {
-      "hostCase": "parent-visible",
+      "case": "parent-visible",
       "lowering": {
         "continue": {
           "path": "teams/members"
         },
         "readSet": {
-          "id": "teams_members",
-          "version": 1
+          "id": "teams_members"
         }
       },
       "source": "tests/read-sets/umf/cursor-parent-gone.cases.json"
@@ -169,26 +165,25 @@
     "expected": {
       "assertions": [
         "statements 1",
-        "node teams read list_teams limit 3 more cursor key [team_id] returns [team_id]",
+        "node teams read list_teams limit 3 more cursor key [team_id] returns [team_id,team_name]",
         "node teams/members read list_members limit 3 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_team]",
         "parameter slot0 string parent teams/members team_id",
         "parameter slot1 string parent teams/members team_id",
         "parameter slot2 string after teams/members tm_team",
         "parameter slot3 string after teams/members tm_principal",
-        "sql sha256 7ecdcb299b7913b29da4a459c34f31ce6cb368289edeaf98dde690babb4dc3f2"
+        "sql sha256 7748241a82e1a86567e7060d6c103b504e14cf544487dff8fa60873d2c6e121e"
       ],
       "status": "compiled"
     },
-    "id": "read-set.cursor-parent-gone.parent-gone-after-delete",
+    "id": "read-set.cursor-parent-gone.parent-gone",
     "request": {
-      "hostCase": "parent-gone-after-delete",
+      "case": "parent-gone",
       "lowering": {
         "continue": {
           "path": "teams/members"
         },
         "readSet": {
-          "id": "teams_members",
-          "version": 1
+          "id": "teams_members"
         }
       },
       "source": "tests/read-sets/umf/cursor-parent-gone.cases.json"
@@ -207,19 +202,18 @@
     "expected": {
       "assertions": [
         "statements 1",
-        "node teams read list_teams limit 11 more cursor key [team_id] returns [team_id]",
+        "node teams read list_teams limit 11 more cursor key [team_id] returns [team_id,team_name]",
         "node secrets read list_secrets limit 11 more cursor key [secret_id] returns [secret_id]",
-        "sql sha256 d2ad08cd8e933ab1909fff42e1cbe83f4429aa9eaa5854c424581d98db06f5db"
+        "sql sha256 2a718eedd657ac8db71d94de45e7f0ec679f8e2459a97561778fe7ab7672a96b"
       ],
       "status": "compiled"
     },
     "id": "read-set.denied.select-without-privilege",
     "request": {
-      "hostCase": "select-without-privilege",
+      "case": "select-without-privilege",
       "lowering": {
         "readSet": {
-          "id": "secrets_page",
-          "version": 1
+          "id": "secrets_page"
         }
       },
       "source": "tests/read-sets/umf/denied.cases.json"
@@ -238,18 +232,17 @@
     "expected": {
       "assertions": [
         "statements 1",
-        "node teams read list_teams limit 11 more cursor key [team_id] returns [team_id]",
-        "sql sha256 d2bc7b6e4852602d0c3307b6a62c735a5afda2220eea9d0f6599bc7510e09bc5"
+        "node teams read list_teams limit 11 more cursor key [team_id] returns [team_id,team_name]",
+        "sql sha256 60888ea06f655d4d25d2b3715064bc021865e1363f5d200081cbce4acc56dbc9"
       ],
       "status": "compiled"
     },
     "id": "read-set.denied.hidden-rows-are-not-a-denial",
     "request": {
-      "hostCase": "hidden-rows-are-not-a-denial",
+      "case": "hidden-rows-are-not-a-denial",
       "lowering": {
         "readSet": {
-          "id": "teams_only",
-          "version": 1
+          "id": "teams_only"
         }
       },
       "source": "tests/read-sets/umf/denied.cases.json"
@@ -276,11 +269,10 @@
     },
     "id": "read-set.hidden-parent.p1-no-a9",
     "request": {
-      "hostCase": "p1-no-a9",
+      "case": "p1-no-a9",
       "lowering": {
         "readSet": {
-          "id": "app_versions_page",
-          "version": 1
+          "id": "app_versions_page"
         }
       },
       "source": "tests/read-sets/umf/hidden-parent.cases.json"
@@ -300,18 +292,19 @@
       "assertions": [
         "statements 1",
         "node versions read list_versions limit 21 more cursor key [ver_app,ver_number] returns [ver_number,ver_app]",
+        "node numbered read versions_numbered limit 6 more omit key [] returns [ver_app]",
         "parameter slot0 string input app",
-        "sql sha256 0c53e9ebbd7c5dce6b17d0f4757b1f3559f2e33ec43fb9b1c2c07b0f6cdb3e7f"
+        "parameter slot1 integer input num",
+        "sql sha256 c85f2f8d16be07fa13dd57dc69593b5e07f92c442c366365e2de7a192ea5f392"
       ],
       "status": "compiled"
     },
     "id": "read-set.inputs.versions-of-a1",
     "request": {
-      "hostCase": "versions-of-a1",
+      "case": "versions-of-a1",
       "lowering": {
         "readSet": {
-          "id": "app_versions",
-          "version": 1
+          "id": "app_versions"
         }
       },
       "source": "tests/read-sets/umf/inputs.cases.json"
@@ -320,6 +313,9 @@
       "inputs": {
         "app": {
           "string": "a-1"
+        },
+        "num": {
+          "integerToken": "2"
         }
       },
       "person": "p1"
@@ -334,49 +330,18 @@
     "expected": {
       "assertions": [
         "statements 1",
-        "node teams read list_teams limit 51 more cursor key [team_id] returns [team_id,team_name]",
-        "sql sha256 76792973789604ebaeccb4d144ab77ead9e238472377508064d21ca24d51bb8f"
-      ],
-      "status": "compiled"
-    },
-    "id": "read-set.migration-during-call.migration-during-call",
-    "request": {
-      "hostCase": "migration-during-call",
-      "lowering": {
-        "readSet": {
-          "id": "studio_teams",
-          "version": 1
-        }
-      },
-      "source": "tests/read-sets/umf/migration-during-call.cases.json"
-    },
-    "setup": {
-      "inputs": {},
-      "person": "p1"
-    }
-  },
-  {
-    "category": "backend",
-    "covers": [
-      "US-012-AC1",
-      "US-012-AC2"
-    ],
-    "expected": {
-      "assertions": [
-        "statements 1",
-        "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id]",
+        "node apps read list_apps limit 51 more cursor key [app_id] returns [app_id,app_name]",
         "node apps/latest read list_versions limit 2 more omit key [ver_app,ver_number] returns [ver_number,ver_app]",
-        "sql sha256 52ef8fd9b74c84ca152098ce40668b398d2b97d7c060353c28d204402507bf67"
+        "sql sha256 c9ce540748674f49f36c56d9d9c30cab4e6d989f4fbb70754d2ac37571b440fc"
       ],
       "status": "compiled"
     },
     "id": "read-set.more-omitted.omitted-is-visible",
     "request": {
-      "hostCase": "omitted-is-visible",
+      "case": "omitted-is-visible",
       "lowering": {
         "readSet": {
-          "id": "omit",
-          "version": 1
+          "id": "omit"
         }
       },
       "source": "tests/read-sets/umf/more-omitted.cases.json"
@@ -406,11 +371,10 @@
     },
     "id": "read-set.one-optional.row-and-null",
     "request": {
-      "hostCase": "row-and-null",
+      "case": "row-and-null",
       "lowering": {
         "readSet": {
-          "id": "singles",
-          "version": 1
+          "id": "singles"
         }
       },
       "source": "tests/read-sets/umf/one-optional.cases.json"
@@ -443,11 +407,10 @@
     },
     "id": "read-set.paging-and-cursors.first-page",
     "request": {
-      "hostCase": "first-page",
+      "case": "first-page",
       "lowering": {
         "readSet": {
-          "id": "apps_page",
-          "version": 1
+          "id": "apps_page"
         }
       },
       "source": "tests/read-sets/umf/paging-and-cursors.cases.json"
@@ -475,14 +438,13 @@
     },
     "id": "read-set.paging-and-cursors.second-page",
     "request": {
-      "hostCase": "second-page",
+      "case": "second-page",
       "lowering": {
         "continue": {
           "path": "apps"
         },
         "readSet": {
-          "id": "apps_page",
-          "version": 1
+          "id": "apps_page"
         }
       },
       "source": "tests/read-sets/umf/paging-and-cursors.cases.json"
@@ -510,14 +472,13 @@
     },
     "id": "read-set.paging-and-cursors.third-page",
     "request": {
-      "hostCase": "third-page",
+      "case": "third-page",
       "lowering": {
         "continue": {
           "path": "apps"
         },
         "readSet": {
-          "id": "apps_page",
-          "version": 1
+          "id": "apps_page"
         }
       },
       "source": "tests/read-sets/umf/paging-and-cursors.cases.json"
@@ -536,19 +497,18 @@
     "expected": {
       "assertions": [
         "statements 1",
-        "node teams read list_teams limit 3 more cursor key [team_id] returns [team_id]",
+        "node teams read list_teams limit 3 more cursor key [team_id] returns [team_id,team_name]",
         "node teams/members read list_members limit 3 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_team]",
-        "sql sha256 b476f9df59d7ffd1ee541e983f6b65984c04351f606eede0c114334d722376ac"
+        "sql sha256 60627ecd972b9501f7baaa93dc456a44bc10a1e0dde6197913caf74c27339623"
       ],
       "status": "compiled"
     },
     "id": "read-set.paging-and-cursors.child-collections-get-their-own-cursors",
     "request": {
-      "hostCase": "child-collections-get-their-own-cursors",
+      "case": "child-collections-get-their-own-cursors",
       "lowering": {
         "readSet": {
-          "id": "teams_members",
-          "version": 1
+          "id": "teams_members"
         }
       },
       "source": "tests/read-sets/umf/paging-and-cursors.cases.json"
@@ -567,26 +527,25 @@
     "expected": {
       "assertions": [
         "statements 1",
-        "node teams read list_teams limit 3 more cursor key [team_id] returns [team_id]",
+        "node teams read list_teams limit 3 more cursor key [team_id] returns [team_id,team_name]",
         "node teams/members read list_members limit 3 more cursor key [tm_team,tm_principal] returns [tm_principal,tm_team]",
         "parameter slot0 string parent teams/members team_id",
         "parameter slot1 string parent teams/members team_id",
         "parameter slot2 string after teams/members tm_team",
         "parameter slot3 string after teams/members tm_principal",
-        "sql sha256 7ecdcb299b7913b29da4a459c34f31ce6cb368289edeaf98dde690babb4dc3f2"
+        "sql sha256 7748241a82e1a86567e7060d6c103b504e14cf544487dff8fa60873d2c6e121e"
       ],
       "status": "compiled"
     },
     "id": "read-set.paging-and-cursors.child-continuation",
     "request": {
-      "hostCase": "child-continuation",
+      "case": "child-continuation",
       "lowering": {
         "continue": {
           "path": "teams/members"
         },
         "readSet": {
-          "id": "teams_members",
-          "version": 1
+          "id": "teams_members"
         }
       },
       "source": "tests/read-sets/umf/paging-and-cursors.cases.json"
@@ -615,11 +574,10 @@
     },
     "id": "read-set.studio-page.p1-call",
     "request": {
-      "hostCase": "p1-call",
+      "case": "p1-call",
       "lowering": {
         "readSet": {
-          "id": "studio_page",
-          "version": 1
+          "id": "studio_page"
         }
       },
       "source": "tests/read-sets/umf/studio-page.cases.json"
@@ -648,11 +606,10 @@
     },
     "id": "read-set.studio-page.p2-call",
     "request": {
-      "hostCase": "p2-call",
+      "case": "p2-call",
       "lowering": {
         "readSet": {
-          "id": "studio_page",
-          "version": 1
+          "id": "studio_page"
         }
       },
       "source": "tests/read-sets/umf/studio-page.cases.json"
@@ -678,46 +635,10 @@
     },
     "id": "read-set.ties.boundary-inside-tie",
     "request": {
-      "hostCase": "boundary-inside-tie",
+      "case": "boundary-inside-tie",
       "lowering": {
         "readSet": {
-          "id": "ties",
-          "version": 1
-        }
-      },
-      "source": "tests/read-sets/umf/ties.cases.json"
-    },
-    "setup": {
-      "inputs": {},
-      "person": "p1"
-    }
-  },
-  {
-    "category": "backend",
-    "covers": [
-      "US-012-AC1",
-      "US-012-AC2"
-    ],
-    "expected": {
-      "assertions": [
-        "statements 1",
-        "node apps read list_apps limit 3 more cursor key [app_id] returns [app_id,app_name]",
-        "parameter slot0 string after apps app_name",
-        "parameter slot1 string after apps app_id",
-        "sql sha256 920b5c889452aa05914ee3a39eec3fb29939309107de6bdcc5266c943bfb2cdc"
-      ],
-      "status": "compiled"
-    },
-    "id": "read-set.ties.rest-of-tie",
-    "request": {
-      "hostCase": "rest-of-tie",
-      "lowering": {
-        "continue": {
-          "path": "apps"
-        },
-        "readSet": {
-          "id": "ties",
-          "version": 1
+          "id": "ties"
         }
       },
       "source": "tests/read-sets/umf/ties.cases.json"

@@ -538,6 +538,7 @@ fn validate_logical_default020(
             }
         }
         Carrier::Date | Carrier::Timestamp | Carrier::LocalTimestamp => unreachable!(),
+        Carrier::Float | Carrier::Binary => return Err("float and binary defaults unsupported"),
     }
     Ok(())
 }
@@ -657,7 +658,12 @@ fn prepare_module_metadata(
             }
             let prepared_literal = if matches!(
                 bound.carrier,
-                Carrier::Uuid | Carrier::Bits128 | Carrier::Date | Carrier::Timestamp
+                Carrier::Uuid
+                    | Carrier::Bits128
+                    | Carrier::Date
+                    | Carrier::Timestamp
+                    | Carrier::Float
+                    | Carrier::Binary
             ) {
                 None
             } else {

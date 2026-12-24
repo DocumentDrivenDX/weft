@@ -19,6 +19,8 @@ impl PgCarrier for Carrier {
             Self::Boolean => "bool",
             Self::Uuid => "uuid",
             Self::Bits128 => "bytea",
+            Self::Float => "float8",
+            Self::Binary => "bytea",
             Self::Date => "date",
             Self::Timestamp => "timestamptz",
             Self::LocalTimestamp => "timestamp",

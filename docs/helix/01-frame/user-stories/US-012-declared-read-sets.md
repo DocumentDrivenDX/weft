@@ -36,7 +36,7 @@ publication. The statement returns one `jsonb` value, the raw result, which UMF'
   result is one statement whose nodes each fetch `page + 1` rows (`page` is 1 for `one` and
   `optional`, so two rows reach the decoder) in the read's declared order, with child nodes joined by lateral
   subqueries on the parent row.
-- **US-012-AC2:** Given each UMF `hostCases` entry, when it is lowered, then the
+- **US-012-AC2:** Given each UMF database case with a `lowered` statement, when it is lowered, then the
   statement vector matches the stored vector and every member of the entry's
   oracle is a returned Field, a cursor key Field or a child node of the lowered
   node, with no more rows than the node's limit.
@@ -44,7 +44,8 @@ publication. The statement returns one `jsonb` value, the raw result, which UMF'
   only the node at the path, after the cursor's order tuple and for the cursor's
   parent tuple, and reports `parentVisible`.
 - **US-012-AC4:** Given a model with a Field Weft cannot carry, when the read set is
-  lowered, then the lowering is refused and no statement is produced.
+  lowered, then the lowering is refused and no statement is produced; `float` and `binary`
+  Fields lower to lowercase hex.
 
 ## Edge Cases
 

@@ -18,7 +18,7 @@ ddx:
 # CONTRACT-021: Read-set lowering (`weft.read-set/0.1`)
 
 **Status:** experimental. It depends on UMF CONTRACT-090, which is a draft in UMF
-pull request 393 and is not in a UMF release.
+pull request 393 (head `1b19c92f9`) and is not in a UMF release.
 
 ## Purpose
 
@@ -36,7 +36,7 @@ as the person in one read-only transaction and publishes.
 | `version` | `weft.read-set/0.1` |
 | `target` | `postgresql18`, as for table operations |
 | `module`, `binding` | As a table-operation module request; the binding's `modelJson` holds the read set |
-| `readSet` | `{id, version}` |
+| `readSet` | `{id}` |
 | `continue` | Optional `{path}`: lower only the node at that slash-joined path |
 
 The statement does not depend on input or cursor values; they are bound by the host.
@@ -53,12 +53,13 @@ Each parameter source is one of:
 | --- | --- |
 | `{kind:"input", parameter}` | the call input |
 | `{kind:"literal", value, nativeValue}` | the declared literal |
-| `{kind:"after", path, field}` | the cursor's order-tuple member for `field` |
-| `{kind:"parent", path, field}` | the cursor's parent-tuple member for `field` |
+| `{kind:"after", path, field}` | the verified payload's `after` member for `field` (the full ordering tuple) |
+| `{kind:"parent", path, field}` | the verified payload's `parent` member for `field` |
 
 `nodes` lists, per node in pre-order: `path`, `read`, `result`, `page`, `limit`,
-`more`, `key` and `returned` (output names of the Fields the raw rows carry: the
-declared `fields` then any cursor key Field not listed).
+`more`, `key`, `after` (the cursor's ordering tuple: `orderBy` Fields, then Key Fields not
+already in it) and `returned` (output names of the Fields the raw rows carry: the declared
+`fields`, then every ordering and Key Field not listed).
 
 ## Statement shape
 
@@ -79,11 +80,14 @@ One `SELECT` returning one `jsonb` column `umf_result`:
 - Every table is read under its own row policy; the statement adds no predicate,
   Field or limit beyond `fields` narrowing, the per-parent `page` limit and the bind.
 - Values are rendered as the table-operation carriers render them (text for numbers,
-  UTF-8 `YYYY-MM-DD"T"HH24:MI:SS.US"Z"` for timestamps, hex for `bits128`).
+  UTF-8 `YYYY-MM-DD"T"HH24:MI:SS.US"Z"` for timestamps, lowercase hex for `bits128` and
+  `binary`, sixteen lowercase hex digits of the binary64 value (`float8send`) for `float`).
 - A continuation of a root node adds the keyset predicate on the read's order. A
-  continuation of a child returns `{"rows":...,"parentVisible":bool}` and no rows when
-  the parent is not visible to the person. Continuation below a derived parent is
-  refused.
+  continuation of a child returns `{"rows":[...]}`, and `{"rows":[]}` when the parent
+  row is not visible to the person (no flag). It binds `after` and `parent` from the
+  payload `readSets/decodeCursor` verified, never from the token. Continuation below a
+  derived parent is refused. String ordering and the cursor comparison both use
+  `COLLATE "C"`.
 
 ## Admission Weft adds
 
@@ -92,9 +96,11 @@ One `SELECT` returning one `jsonb` column `umf_result`:
   weaker rule.
 - The `umf.read-sets` extension is carried by the table lifecycle module shape; it
   is not interpreted there.
-- Weft's carriers have no `float` or `binary`; a read set over those Fields is refused.
-  `binary` is a Weft gap (lowercase hex, as `bits128`). `float` waits for UMF to fix one
-  canonical text form.
+- `float` and `binary` are read carriers (native `float8` and `bytea`). They have no
+  literal, default or write codec yet, so a literal bind, default or write on such a
+  Field is refused.
+- A `decimal` Field needs `precision` and `scale` facets. The UMF `carriers` fixture
+  declares none, so the adapter derives them from the native `numeric` column.
 
 ## Parameter sources and SD-037 section 2.3
 

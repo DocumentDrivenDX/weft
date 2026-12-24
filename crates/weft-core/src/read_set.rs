@@ -38,24 +38,16 @@ pub struct Node {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct Limits {
-    pub rows: u64,
-    pub bytes: u64,
-}
-
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ReadSet {
     pub id: String,
-    pub version: u64,
     pub parameters: Vec<Parameter>,
-    pub audience: String,
     pub nodes: Vec<Node>,
-    pub limits: Limits,
+    #[serde(default)]
+    pub max_bytes: Option<u64>,
 }
 
-pub fn select(model: &Value, module: &str, id: &str, version: u64) -> Result<ReadSet> {
+pub fn select(model: &Value, module: &str, id: &str) -> Result<ReadSet> {
     let module = model["modules"]
         .as_array()
         .and_then(|modules| modules.iter().find(|m| m["id"] == module))
@@ -69,12 +61,9 @@ pub fn select(model: &Value, module: &str, id: &str, version: u64) -> Result<Rea
         .ok_or("read set extension absent")?;
     let raw = sets
         .iter()
-        .find(|s| s["id"] == id && s["version"] == version)
+        .find(|s| s["id"] == id)
         .ok_or("read set absent")?;
     let set: ReadSet =
         serde_json::from_value(raw.clone()).map_err(|_| "read set shape unsupported")?;
-    if set.audience != "person" {
-        return Err("read set audience unsupported");
-    }
     Ok(set)
 }

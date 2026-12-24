@@ -16,6 +16,7 @@ struct Planned<'a> {
     children: Vec<usize>,
     returned: Vec<Value>,
     key: Vec<Value>,
+    after: Vec<Value>,
     limit: u64,
     result: String,
 }
@@ -42,6 +43,7 @@ fn flatten<'a>(
         children: vec![],
         returned: vec![],
         key: vec![],
+        after: vec![],
         limit: 0,
         result: String::new(),
     });
@@ -364,10 +366,7 @@ fn lower(raw: &str) -> Result<Value> {
     let id = request["readSet"]["id"]
         .as_str()
         .ok_or("read set id absent")?;
-    let version = request["readSet"]["version"]
-        .as_u64()
-        .ok_or("read set version absent")?;
-    let set: ReadSet = read_set::select(&model, module_name, id, version)?;
+    let set: ReadSet = read_set::select(&model, module_name, id)?;
 
     let mut plan = vec![];
     for node in &set.nodes {
@@ -396,7 +395,18 @@ fn lower(raw: &str) -> Result<Value> {
             .fields
             .clone()
             .unwrap_or_else(|| body["fields"].as_array().cloned().unwrap_or_default());
+        let ordering: Vec<Value> = body["orderBy"]
+            .as_array()
+            .filter(|_| result == "page")
+            .map(|order| order.iter().map(|o| o["field"].clone()).collect())
+            .unwrap_or_default();
+        planned.after = ordering.clone();
         for reference in &planned.key {
+            if !planned.after.contains(reference) {
+                planned.after.push(reference.clone());
+            }
+        }
+        for reference in ordering.iter().chain(&planned.key) {
             if !returned.contains(reference) {
                 returned.push(reference.clone());
             }
@@ -430,7 +440,7 @@ fn lower(raw: &str) -> Result<Value> {
                 "path":p.path,"read":p.node.read,"limit":p.limit,"page":p.node.page,
                 "result":p.result,
                 "more":if p.result == "page" && p.node.more.as_deref() != Some("omit"){"cursor"}else{"omit"},
-                "key":names(&p.key)?,"returned":names(&p.returned)?
+                "key":names(&p.key)?,"after":names(&p.after)?,"returned":names(&p.returned)?
             }))
         })
         .collect::<Result<_>>()?;
@@ -466,7 +476,7 @@ fn lower(raw: &str) -> Result<Value> {
                 let visible = builder.parent_visible(root)?;
                 let body = builder.node_sql(root, None, true)?;
                 format!(
-                    "SELECT CASE WHEN {visible} THEN ({body}) OPERATOR(pg_catalog.||) pg_catalog.jsonb_build_object('parentVisible', TRUE) ELSE pg_catalog.jsonb_build_object('rows', '[]'::pg_catalog.jsonb, 'parentVisible', FALSE) END AS umf_result"
+                    "SELECT CASE WHEN {visible} THEN ({body}) ELSE pg_catalog.jsonb_build_object('rows', '[]'::pg_catalog.jsonb) END AS umf_result"
                 )
             }
         }
@@ -474,15 +484,15 @@ fn lower(raw: &str) -> Result<Value> {
     let slots = builder.lower.slots.clone();
     let mut program = json!({
         "version":VERSION,"status":"compiled","target":request["target"],
-        "module":module_name,"readSet":{"id":set.id,"version":set.version},
+        "module":module_name,"readSet":{"id":set.id},
         "continue":continuation,
         "statements":1,
         "sql":sql,
         "transport":{"profile":"dbapi-percent/0.1","bindEmptyParameterTuple":true},
         "parameterOrder":slots.iter().map(|s|s["id"].clone()).collect::<Vec<_>>(),
         "parameterSources":slots,
-        "result":{"kind":"raw-read-set","column":"umf_result","type":"jsonb","rows":1},
         "nodes":nodes_info,
+        "result":{"kind":"raw-read-set","column":"umf_result","type":"jsonb","rows":1,"nativeReadGuard":{"profile":"pg18-read-frame/0.1","maxNativeBytes":8388608,"sqlstate":"22012","includesLookahead":true,"partialFrames":false}},
         "execution":{"readOnly":true,"runAs":"person","isolation":"repeatable read"},
         "obligations":{"nativeExecutionQualified":false,"rowPolicy":"native, per table, applied by the database to every node"}
     });
