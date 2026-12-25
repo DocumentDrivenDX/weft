@@ -77,6 +77,15 @@ fn matrix_size(
         .ok_or("batch payload capacity exceeded")
 }
 
+const MATRIX_BOUND: usize = 8_388_608;
+
+fn check_matrix_bound(size: usize) -> Result<()> {
+    if size > MATRIX_BOUND {
+        return Err("batch payload capacity exceeded");
+    }
+    Ok(())
+}
+
 pub(super) fn compile(
     operation: &AdmittedOperation,
     lower: &Lower<'_>,
@@ -121,9 +130,7 @@ pub(super) fn compile(
             _ => return Ok(None),
         }
     }
-    if matrix_size(native_inputs, &input_parameters, &literal_values)? > 8_388_608 {
-        return Ok(None);
-    }
+    check_matrix_bound(matrix_size(native_inputs, &input_parameters, &literal_values)?)?;
 
     let mut ctes = Vec::new();
     let mut source_columns =
@@ -271,12 +278,14 @@ pub(super) fn compile(
                 .to_owned(),
         ])
         .collect::<Vec<_>>();
-    let expected_items = match operation.call() {
-        OperationCall::Batch { items } => items.len(),
-        _ => return Ok(None),
-    };
+    if !matches!(operation.call(), OperationCall::Batch { .. }) {
+        return Ok(None);
+    }
+    let max_items = operation.declaration()["batch"]["maxItems"]
+        .as_u64()
+        .ok_or("batch maxItems absent")?;
     ctes.push(format!(
-        "umf_batch_counts AS MATERIALIZED (SELECT pg_catalog.count(*) AS effects, COALESCE(pg_catalog.sum({}),0) AS frame_bytes FROM umf_batch_results AS m), umf_batch_guard AS MATERIALIZED (SELECT CASE WHEN effects <= {expected_items} AND frame_bytes <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (effects - effects) END AS ok FROM umf_batch_counts)",
+        "umf_batch_counts AS MATERIALIZED (SELECT pg_catalog.count(*) AS effects, COALESCE(pg_catalog.sum({}),0) AS frame_bytes FROM umf_batch_results AS m), umf_batch_guard AS MATERIALIZED (SELECT CASE WHEN effects <= {max_items} AND frame_bytes <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (effects - effects) END AS ok FROM umf_batch_counts)",
         size_terms.join(" + ")
     ));
     let mut final_projection = vec!["m.umf_input_ordinal".to_owned()];
@@ -300,4 +309,14 @@ pub(super) fn compile(
     });
     crate::dbapi::attach(&mut artifact)?;
     Ok(Some(artifact))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn matrix_over_eight_mib_is_refused_not_a_second_program() {
+        assert!(check_matrix_bound(MATRIX_BOUND).is_ok());
+        assert_eq!(check_matrix_bound(MATRIX_BOUND + 1), Err("batch payload capacity exceeded"));
+    }
 }
