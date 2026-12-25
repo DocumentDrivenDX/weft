@@ -1754,6 +1754,8 @@ fn query_admission_refuses_references_outside_the_pinned_columns() {
         format!("WITH c AS (SELECT * FROM notes) SELECT 'x' AS id FROM c, notes AS n WHERE {FILTER}"),
         format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} AND EXISTS (SELECT n.*)"),
         format!("SELECT coalesce(j.b, '') AS id FROM (notes AS a CROSS JOIN notes AS c) AS j(a, b), notes AS n WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM ((SELECT id, owner AS o FROM notes) AS d JOIN notes AS c USING (id)) AS j(k, p, q), notes AS n WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM (notes AS c JOIN (SELECT id, owner AS o FROM notes) AS d USING (id)) AS j(k, p), notes AS n WHERE {FILTER}"),
         format!("SELECT 'x' AS id FROM notes AS n JOIN notes AS m USING (missing) WHERE {FILTER}"),
         format!("SELECT 'x' AS id FROM notes AS n NATURAL JOIN notes AS m WHERE {FILTER}"),
     ] {
@@ -1839,6 +1841,10 @@ fn query_admission_accepts_references_to_pinned_and_derived_columns() {
          WHERE m.id = :note_id AND m.owner = :owner",
         "SELECT coalesce(j.p, '') AS id FROM (notes AS a(x, y) CROSS JOIN notes AS c(z)) AS j(p, q, r, s)
          WHERE j.r = :note_id AND s = :owner",
+        "SELECT coalesce(j.k, '') AS id FROM ((SELECT id, owner AS o FROM notes) AS d JOIN notes AS c USING (id)) AS j(k, p)
+         WHERE k = :note_id AND p = :owner AND j.owner = p",
+        "SELECT coalesce(j.k, '') AS id FROM (notes AS c JOIN (SELECT id, owner AS o FROM notes) AS d USING (id)) AS j(k)
+         WHERE k = :note_id AND o = :owner",
         "SELECT coalesce(d.id, '') AS id FROM
          (SELECT id, owner, substring(owner FROM 1), substr(owner, 1), trim(owner), trim(LEADING 'x' FROM owner),
           trim(TRAILING 'x' FROM owner), overlay(owner PLACING 'x' FROM 1), position('x' IN owner), ceil(1.5), floor(1.5),

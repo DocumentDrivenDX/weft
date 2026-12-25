@@ -19,28 +19,31 @@ struct Entry {
     name: Option<String>,
     columns: Columns,
     covers_table: bool,
-    native_columns: bool,
 }
 
 #[derive(Default)]
 struct Relations {
     entries: Vec<Entry>,
     columns: Columns,
+    native_from: Option<usize>,
 }
 impl Relations {
-    fn one(entry: Entry) -> Self {
-        Self { columns: entry.columns.clone(), entries: vec![entry] }
+    fn one(entry: Entry, native_from: Option<usize>) -> Self {
+        Self { columns: entry.columns.clone(), entries: vec![entry], native_from }
     }
     fn covers_table(&self) -> bool {
         self.entries.iter().any(|entry| entry.covers_table)
-    }
-    fn native_columns(&self) -> bool {
-        self.entries.iter().any(|entry| entry.native_columns)
     }
     fn join(&mut self, right: Self, using: Columns) -> Result<()> {
         if self.columns.len() + right.columns.len() > MAX_JOIN_COLUMNS {
             return Err("query join columns exceed PostgreSQL capacity");
         }
+        let kept = |columns: &[Option<String>]| columns.iter().filter(|column| !using.contains(column)).count();
+        self.native_from = match (self.native_from, right.native_from) {
+            (Some(start), _) => Some(using.len() + kept(&self.columns[..start])),
+            (None, Some(start)) => Some(using.len() + kept(&self.columns) + kept(&right.columns[..start])),
+            (None, None) => None,
+        };
         if using.is_empty() {
             self.columns.extend(right.columns);
         } else {
@@ -188,40 +191,40 @@ impl Resolver<'_> {
     }
 
     fn factor(&mut self, factor: &TableFactor, left: &Scope, outer: Option<&Scope>) -> Result<Relations> {
-        let (name, mut columns, covers_table, native_columns, alias) = match factor {
+        let (name, mut columns, covers_table, native_from, alias) = match factor {
             TableFactor::Table { name, alias, .. } => {
                 let relation = name.0.last().and_then(ObjectNamePart::as_ident).map(canon).ok_or(UNRESOLVED)?;
                 let cte = self.ctes.get(&relation).and_then(|columns| columns.last()).filter(|_| name.0.len() == 1);
                 let covers_table = cte.is_none();
-                let (columns, native_columns) = match cte {
-                    Some(columns) => (columns.clone(), false),
+                let (columns, native_from) = match cte {
+                    Some(columns) => (columns.clone(), None),
                     None => {
                         let pinned = &self.positions.get(&relation).and_then(|index| self.binding.tables.get(*index))
                             .ok_or("query relation native mapping absent")?.columns;
                         (pinned.iter().map(|column| Some(column.logical.clone())).collect(),
-                         pinned.iter().all(|column| column.logical == column.native)
-                             && alias.as_ref().is_none_or(|alias| alias.columns.is_empty()))
+                         (pinned.iter().all(|column| column.logical == column.native)
+                             && alias.as_ref().is_none_or(|alias| alias.columns.is_empty())).then_some(0))
                     }
                 };
-                (Some(relation), columns, covers_table, native_columns, alias)
+                (Some(relation), columns, covers_table, native_from, alias)
             }
             TableFactor::Derived { lateral, subquery, alias, sample: None } => {
-                (None, self.query(subquery, if *lateral { Some(left) } else { outer })?, false, false, alias)
+                (None, self.query(subquery, if *lateral { Some(left) } else { outer })?, false, None, alias)
             }
             TableFactor::NestedJoin { table_with_joins, alias } => {
                 let from = self.joins(table_with_joins, left, outer)?;
-                let (covers_table, native_columns) = (from.covers_table(), from.native_columns());
+                let covers_table = from.covers_table();
                 match alias {
                     None => return Ok(from),
-                    Some(alias) if native_columns && !alias.columns.is_empty() => return Err(UNRESOLVED),
-                    Some(_) => (None, from.columns, covers_table, native_columns, alias),
+                    Some(alias) if from.native_from.is_some_and(|start| alias.columns.len() > start) => return Err(UNRESOLVED),
+                    Some(_) => (None, from.columns, covers_table, from.native_from, alias),
                 }
             }
             _ => return Err("query relation/query modifier outside read profile"),
         };
         if let Some(alias) = alias { rename(&mut columns, alias); }
         let name = alias.as_ref().map(|alias| canon(&alias.name)).or(name);
-        Ok(Relations::one(Entry { name, columns, covers_table, native_columns }))
+        Ok(Relations::one(Entry { name, columns, covers_table }, native_from))
     }
 
     fn select(&mut self, select: &Select, from: &Relations, scope: &Scope) -> Result<Columns> {
