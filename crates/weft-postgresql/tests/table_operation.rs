@@ -1688,12 +1688,21 @@ fn connection_binding_is_additive_bounded_and_issues_exact_previous_probe() {
 }
 
 fn prepare_query_sql(sql: &str, mapping: impl FnOnce(&mut Value, &mut Value)) -> Result<(), &'static str> {
+    prepare_query(sql, "id", mapping).map(drop)
+}
+fn prepare_query(
+    sql: &str,
+    output: &str,
+    mapping: impl FnOnce(&mut Value, &mut Value),
+) -> Result<weft_postgresql::table_query::PreparedQuery, &'static str> {
     let mut operation = query_request();
     let mut model: Value =
         serde_json::from_str(operation["binding"]["modelJson"].as_str().unwrap()).unwrap();
     let tables = &mut model["modules"][0]["extensions"]["umf.tables"];
-    tables["commands"].as_array_mut().unwrap().iter_mut()
-        .find(|command| command["id"] == "read_many").unwrap()["body"]["sql"] = json!(sql);
+    let command = tables["commands"].as_array_mut().unwrap().iter_mut()
+        .find(|command| command["id"] == "read_many").unwrap();
+    command["body"]["sql"] = json!(sql);
+    command["body"]["outputs"][0]["name"] = json!(output);
     mapping(&mut tables["tables"][0], &mut operation["binding"]["tables"][0]);
     repin(&mut operation, model);
     let request = json!({
@@ -1703,7 +1712,7 @@ fn prepare_query_sql(sql: &str, mapping: impl FnOnce(&mut Value, &mut Value)) ->
         "module": operation["module"],
         "operation": operation["operation"],
     });
-    weft_postgresql::table_query::PreparedQuery::prepare(&request.to_string()).map(drop)
+    weft_postgresql::table_query::PreparedQuery::prepare(&request.to_string())
 }
 fn rename_native_owner(table: &mut Value, bound: &mut Value) {
     table["columns"][1]["name"] = json!("owner_native");
@@ -1778,6 +1787,7 @@ fn query_admission_refuses_clauses_and_widths_outside_the_postgresql_profile() {
         (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} DISTRIBUTE BY missing"), MODIFIER),
         (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} SORT BY missing"), MODIFIER),
         (format!("SELECT TOP (missing) 'x' AS id FROM notes AS n WHERE {FILTER}"), MODIFIER),
+        (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} AND EXISTS (SELECT TOP (missing) 1 FROM notes)"), MODIFIER),
         (format!("SELECT 'x' AS id FROM notes AS n LATERAL VIEW lower(missing) v AS k WHERE {FILTER}"), MODIFIER),
         (format!("SELECT 'x' AS id FROM notes AS n, (SELECT 1 AS k) AS d TABLESAMPLE SYSTEM (missing) WHERE {FILTER}"), MODIFIER),
         (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} AND EXISTS (SELECT {wide}, 1)"),
@@ -1829,6 +1839,12 @@ fn query_admission_accepts_references_to_pinned_and_derived_columns() {
          WHERE m.id = :note_id AND m.owner = :owner",
         "SELECT coalesce(j.p, '') AS id FROM (notes AS a(x, y) CROSS JOIN notes AS c(z)) AS j(p, q, r, s)
          WHERE j.r = :note_id AND s = :owner",
+        "SELECT coalesce(d.id, '') AS id FROM
+         (SELECT id, owner, substring(owner FROM 1), substr(owner, 1), trim(owner), trim(LEADING 'x' FROM owner),
+          trim(TRAILING 'x' FROM owner), overlay(owner PLACING 'x' FROM 1), position('x' IN owner), ceil(1.5), floor(1.5),
+          extract(year FROM DATE '2025-01-01'), TIMESTAMP '2025-01-01' AT TIME ZONE 'UTC' FROM notes) AS d
+         WHERE d.id = :note_id AND d.owner = :owner AND d.substring = d.substr AND btrim = ltrim AND rtrim = d.overlay
+         AND d.position = d.ceil AND d.floor = d.extract AND timezone IS NOT NULL",
         "SELECT coalesce(owner, '') AS id FROM notes AS owner WHERE id = :note_id AND owner = :owner",
     ] {
         assert_eq!(prepare_query_sql(sql, |_, _| {}), Ok(()), "{sql}");
@@ -1842,4 +1858,19 @@ fn query_admission_accepts_references_to_pinned_and_derived_columns() {
         ),
         Ok(()),
     );
+}
+#[test]
+fn query_order_by_output_alias_or_ordinal_sorts_by_the_projected_expression() {
+    for (projected, key) in [
+        ("coalesce(owner, '')", "title"),
+        ("coalesce(owner, '')", "((Title))"),
+        ("coalesce(owner, '')", "(1)"),
+        ("(coalesce(owner, ''))", "(coalesce(owner, ''))"),
+    ] {
+        let sql = format!("SELECT DISTINCT {projected} AS title FROM notes WHERE id = :note_id AND owner = :owner ORDER BY {key}");
+        let prepared = prepare_query(&sql, "title", |_, _| {}).unwrap_or_else(|error| panic!("{sql}: {error}"));
+        let program: Value = serde_json::from_str(&prepared.program_json()).unwrap();
+        let lowered = program["dbapiSql"].as_str().unwrap();
+        assert!(lowered.contains(&format!("{projected} AS \"__weft_sort_0_0\"")), "{lowered}");
+    }
 }

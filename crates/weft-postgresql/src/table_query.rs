@@ -300,7 +300,9 @@ fn template(a: &AdmittedQuery) -> Result<serde_json::Value> {
                 if item.with_fill.is_some() || matches!(item.options.sort,Some(OrderBySort::Using(_))) {
                     return Err("query ORDER BY extension/operator outside profile");
                 }
-                let sort_expr=match &item.expr {
+                let mut sort_key=&item.expr;
+                while let Expr::Nested(inner)=sort_key { sort_key=inner; }
+                let sort_expr=match sort_key {
                     Expr::Identifier(alias) => aliases.get(&canon(alias)).map(|expr|(*expr).clone()).unwrap_or_else(||item.expr.clone()),
                     Expr::Value(v) => if let Value::Number(n,false)=&v.value {
                         if let Ok(position)=n.parse::<usize>() {

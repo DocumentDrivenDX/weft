@@ -4,7 +4,8 @@ use crate::raw_read::Binding;
 use sqlparser::ast::{
     AccessExpr, Distinct, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, GroupByExpr, Ident,
     JoinConstraint, JoinOperator, ObjectName, ObjectNamePart, OrderByKind, Query, Select, SelectItem,
-    SelectItemQualifiedWildcardKind, SetExpr, TableAlias, TableFactor, TableWithJoins, Visit, Visitor,
+    SelectItemQualifiedWildcardKind, SetExpr, TableAlias, TableFactor, TableWithJoins, TrimWhereField, Visit,
+    Visitor,
 };
 use std::{collections::BTreeMap, ops::ControlFlow};
 
@@ -105,6 +106,18 @@ fn implicit_name(expr: &Expr) -> Option<String> {
         Expr::CompoundIdentifier(parts) => parts.last().map(canon),
         Expr::Function(function) => function.name.0.last()?.as_ident().map(canon),
         Expr::Nested(inner) | Expr::Cast { expr: inner, .. } | Expr::Collate { expr: inner, .. } => implicit_name(inner),
+        Expr::AtTimeZone { .. } => Some("timezone".into()),
+        Expr::Ceil { .. } => Some("ceil".into()),
+        Expr::Extract { .. } => Some("extract".into()),
+        Expr::Floor { .. } => Some("floor".into()),
+        Expr::Overlay { .. } => Some("overlay".into()),
+        Expr::Position { .. } => Some("position".into()),
+        Expr::Substring { shorthand, .. } => Some(if *shorthand { "substr" } else { "substring" }.into()),
+        Expr::Trim { trim_where, .. } => Some(match trim_where {
+            Some(TrimWhereField::Leading) => "ltrim",
+            Some(TrimWhereField::Trailing) => "rtrim",
+            Some(TrimWhereField::Both) | None => "btrim",
+        }.into()),
         _ => None,
     }
 }
