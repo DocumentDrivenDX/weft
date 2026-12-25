@@ -57,6 +57,26 @@ envelope; the host must close an instance after any trap. Hosts also own the
 linear-memory limit and must create one instance per goroutine rather than
 sharing an instance concurrently.
 
+WASM text transport: the `weft-wasm` package exports `truss_host_protocol()`,
+which returns the current protocol identifier (`truss-host/0.3`), and
+`call_truss_host_json(name, input)`, which dispatches as `call_json` does. The
+host export set is `call_truss_host_json` and every export whose name starts
+with `compile_truss_` or `check_truss_`, except `compile_truss_runtime_json`.
+Limitation: `compile_truss_runtime_json` takes a Rust `&str`, so wasm-bindgen
+replaces an unpaired surrogate with U+FFFD before Weft sees the request, and
+that export does not refuse it. Every string
+argument of an export in the host export set must be a JavaScript string whose
+UTF-16 content has no unpaired surrogate. The export refuses a violating
+argument by throwing exactly
+`WFT-CURRENT-QUERY-TEXT: Original Unicode text refused` before the core runs,
+so no outcome envelope is returned and U+FFFD is never substituted. A
+well-formed unknown operation name is not a transport refusal:
+`call_truss_host_json` returns `outcome` `refused` with `code`
+`unknown_operation`. `tests/truss-host/lone-surrogate-export-check.mjs`
+enumerates the host export set from the built module, passes an unpaired
+surrogate in each string argument of each export and asserts the exact message,
+and asserts the `unknown_operation` outcome.
+
 ### Program
 
 A program has `protocol`, `operation`, `round`, `max_rounds`, `statements`
