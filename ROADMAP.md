@@ -8,4 +8,3 @@ Direction, not commitments. Nothing here is claimed as supported until CI tests 
 - Security policy lowering for Truss reads (row and column authorization expressed in the plan).
 - Ashlar/Databricks: execution-backed tests against a Databricks warehouse; today the
   backend is compile-only.
-- Smaller and faster `cargo test --workspace`; move the slowest tests to nightly.
