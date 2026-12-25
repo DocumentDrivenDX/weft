@@ -4,6 +4,7 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+- Weft now builds against UMF 0.10.24.
 - Table-query SQL admits only named `:parameter` placeholders. A placeholder
   written in the native `$n` form is refused when the query is prepared.
 - The READMEs now state that the Linux wheels are install-tested before publish
