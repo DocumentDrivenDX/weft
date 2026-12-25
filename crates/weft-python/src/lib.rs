@@ -403,6 +403,7 @@ struct PreparedTableOperation { inner: weft_runtime::PreparedTableOperation }
 impl PreparedTableOperation {
     fn bind_json(&self, call: &str) -> String { self.inner.bind_json(call) }
     fn bind_connection_json(&self, call: &str) -> String { self.inner.bind_connection_json(call) }
+    fn export_json(&self) -> String { self.inner.export_json() }
 }
 #[cfg(feature = "raw-postgresql-reads")]
 #[pyfunction]

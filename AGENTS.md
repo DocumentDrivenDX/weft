@@ -14,6 +14,7 @@ Databricks). Rust core in `crates/`, Python bindings in `crates/weft-python`, WA
 
 - Test: `cargo test --workspace --locked`, `bun install --frozen-lockfile && bun run specs:check && bun run modules:check`.
 - Wheel: `maturin develop --manifest-path crates/weft-python/Cargo.toml`, then `python examples/quickstart.py`.
+- The Python extension builds only with maturin; a plain `cargo build --workspace` fails at linking on undefined Python symbols.
 - Run output belongs in CI artifacts or a temp directory, never in git.
 - Ownership: UMF owns metamodel meaning; backends own physical mapping and target SQL;
   hosts own connections, credentials, execution, authorization and publication.
