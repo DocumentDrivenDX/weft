@@ -369,7 +369,9 @@ impl Visitor for ScanInventory {
     }
     fn post_visit_query(&mut self, _query: &Query) -> ControlFlow<Self::Break> { self.cte_scopes.leave(); ControlFlow::Continue(()) }
     fn pre_visit_select(&mut self, select:&Select)->ControlFlow<Self::Break> {
-        if select.into.is_some() { self.unsupported=true; }
+        if select.into.is_some() || select.top.is_some() || select.qualify.is_some() || !select.lateral_views.is_empty()
+            || !select.connect_by.is_empty() || !select.cluster_by.is_empty() || !select.distribute_by.is_empty() || !select.sort_by.is_empty()
+        { self.unsupported=true; }
         ControlFlow::Continue(())
     }
     fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<Self::Break> {

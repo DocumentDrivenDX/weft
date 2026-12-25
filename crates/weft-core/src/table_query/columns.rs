@@ -95,6 +95,10 @@ fn rename(columns: &mut Columns, alias: &TableAlias) {
         *column = Some(canon(&renamed.name));
     }
 }
+fn unparenthesized(mut expr: &Expr) -> &Expr {
+    while let Expr::Nested(inner) = expr { expr = inner; }
+    expr
+}
 fn implicit_name(expr: &Expr) -> Option<String> {
     match expr {
         Expr::Identifier(ident) => Some(canon(ident)),
@@ -175,14 +179,18 @@ impl Resolver<'_> {
             TableFactor::Table { name, alias, .. } => {
                 let relation = name.0.last().and_then(ObjectNamePart::as_ident).map(canon).ok_or(UNRESOLVED)?;
                 let cte = self.ctes.get(&relation).and_then(|columns| columns.last()).filter(|_| name.0.len() == 1);
-                let columns = match cte {
-                    Some(columns) => columns.clone(),
-                    None => self.positions.get(&relation).and_then(|index| self.binding.tables.get(*index))
-                        .ok_or("query relation native mapping absent")?
-                        .columns.iter().map(|column| Some(column.logical.clone())).collect(),
+                let covers_table = cte.is_none();
+                let (columns, native_columns) = match cte {
+                    Some(columns) => (columns.clone(), false),
+                    None => {
+                        let pinned = &self.positions.get(&relation).and_then(|index| self.binding.tables.get(*index))
+                            .ok_or("query relation native mapping absent")?.columns;
+                        (pinned.iter().map(|column| Some(column.logical.clone())).collect(),
+                         pinned.iter().all(|column| column.logical == column.native)
+                             && alias.as_ref().is_none_or(|alias| alias.columns.is_empty()))
+                    }
                 };
-                let native_columns = cte.is_none() && alias.as_ref().is_none_or(|alias| alias.columns.is_empty());
-                (Some(relation), columns, cte.is_none(), native_columns, alias)
+                (Some(relation), columns, covers_table, native_columns, alias)
             }
             TableFactor::Derived { lateral, subquery, alias, sample: None } => {
                 (None, self.query(subquery, if *lateral { Some(left) } else { outer })?, false, false, alias)
@@ -204,10 +212,6 @@ impl Resolver<'_> {
     }
 
     fn select(&mut self, select: &Select, from: &Relations, scope: &Scope) -> Result<Columns> {
-        if !select.lateral_views.is_empty() || !select.connect_by.is_empty() || !select.cluster_by.is_empty()
-            || !select.distribute_by.is_empty() || !select.sort_by.is_empty() || select.qualify.is_some() {
-            return Err("query relation/query modifier outside read profile");
-        }
         let mut outputs = vec![];
         for item in &select.projection {
             match item {
@@ -229,12 +233,11 @@ impl Resolver<'_> {
         match &select.group_by {
             GroupByExpr::Expressions(items, modifiers) => {
                 for item in items {
-                    match item {
+                    match unparenthesized(item) {
                         Expr::GroupingSets(sets) | Expr::Cube(sets) | Expr::Rollup(sets) => {
                             self.items(sets.iter().flatten(), scope, &outputs)?;
                         }
                         Expr::Tuple(items) => self.items(items, scope, &outputs)?,
-                        Expr::Nested(item) => self.items([item.as_ref()], scope, &outputs)?,
                         item => self.items([item], scope, &outputs)?,
                     }
                 }
@@ -249,7 +252,7 @@ impl Resolver<'_> {
 
     fn items<'e>(&mut self, items: impl IntoIterator<Item = &'e Expr>, scope: &Scope, outputs: &Columns) -> Result<()> {
         for item in items {
-            if !matches!(item, Expr::Identifier(name) if has(outputs, &canon(name))) { self.expressions(item, scope)?; }
+            if !matches!(unparenthesized(item), Expr::Identifier(name) if has(outputs, &canon(name))) { self.expressions(item, scope)?; }
         }
         Ok(())
     }

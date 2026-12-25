@@ -1777,6 +1777,7 @@ fn query_admission_refuses_clauses_and_widths_outside_the_postgresql_profile() {
         (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} CLUSTER BY missing"), MODIFIER),
         (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} DISTRIBUTE BY missing"), MODIFIER),
         (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} SORT BY missing"), MODIFIER),
+        (format!("SELECT TOP (missing) 'x' AS id FROM notes AS n WHERE {FILTER}"), MODIFIER),
         (format!("SELECT 'x' AS id FROM notes AS n LATERAL VIEW lower(missing) v AS k WHERE {FILTER}"), MODIFIER),
         (format!("SELECT 'x' AS id FROM notes AS n, (SELECT 1 AS k) AS d TABLESAMPLE SYSTEM (missing) WHERE {FILTER}"), MODIFIER),
         (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} AND EXISTS (SELECT {wide}, 1)"),
@@ -1819,6 +1820,10 @@ fn query_admission_accepts_references_to_pinned_and_derived_columns() {
         "SELECT coalesce(d.id, '') AS id FROM
          (SELECT lower(id) AS id, lower(owner) AS label, 'x' AS tag FROM notes GROUP BY (id, label), (tag)) AS d
          WHERE d.id = :note_id AND label = :owner",
+        "SELECT coalesce(d.id, '') AS id FROM
+         (SELECT DISTINCT ON ((label)) lower(id) AS id, lower(owner) AS label FROM notes
+          GROUP BY ((id)), ((id, label)) ORDER BY ((label))) AS d
+         WHERE d.id = :note_id AND label = :owner",
         "WITH notes AS (SELECT id AS k FROM notes)
          SELECT coalesce(m.id, '') AS id FROM demo.notes AS m JOIN notes ON k = m.id
          WHERE m.id = :note_id AND m.owner = :owner",
@@ -1829,4 +1834,12 @@ fn query_admission_accepts_references_to_pinned_and_derived_columns() {
         assert_eq!(prepare_query_sql(sql, |_, _| {}), Ok(()), "{sql}");
         assert_eq!(prepare_query_sql(sql, rename_native_owner), Ok(()), "renamed: {sql}");
     }
+    assert_eq!(
+        prepare_query_sql(
+            "SELECT coalesce(j.p, '') AS id FROM (notes AS a CROSS JOIN notes AS c) AS j(p, q, r, s)
+             WHERE j.r = :note_id AND s = :owner",
+            rename_native_owner,
+        ),
+        Ok(()),
+    );
 }
