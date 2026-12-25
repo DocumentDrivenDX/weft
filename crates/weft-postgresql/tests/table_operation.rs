@@ -1738,8 +1738,8 @@ fn query_admission_refuses_references_outside_the_pinned_columns() {
         format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} HAVING count(n.*) > 0"),
         format!("WITH c AS (SELECT id AS k FROM notes) SELECT coalesce(c::text, '') AS id FROM c, notes AS n WHERE {FILTER}"),
         format!("SELECT coalesce(d::text, '') AS id FROM (SELECT id AS k FROM notes) AS d, notes AS n WHERE {FILTER}"),
-        format!("SELECT 'x' AS id FROM notes AS n JOIN (SELECT 'x' AS extra) AS e ON true
-                 JOIN (WITH c AS (SELECT extra AS k FROM notes) SELECT k FROM c) AS d ON true WHERE {FILTER}"),
+        format!("WITH c AS (SELECT extra AS k FROM notes)
+                 SELECT 'x' AS id FROM c, notes AS n, (SELECT 'x' AS extra) AS e WHERE {FILTER}"),
         format!("SELECT 'x' AS id FROM (SELECT 'x' AS extra) AS e, (SELECT extra AS k FROM notes) AS d, notes AS n WHERE {FILTER}"),
         format!("SELECT 'x' AS id FROM (SELECT 'x' AS extra) AS e, notes AS n JOIN notes AS m ON extra = m.id WHERE {FILTER}"),
         format!("WITH c AS (SELECT * FROM notes) SELECT 'x' AS id FROM c, notes AS n WHERE {FILTER}"),
@@ -1766,6 +1766,28 @@ fn query_admission_refuses_references_outside_the_pinned_columns() {
     }
 }
 #[test]
+fn query_admission_refuses_clauses_and_widths_outside_the_postgresql_profile() {
+    const MODIFIER: &str = "query relation/query modifier outside read profile";
+    const FILTER: &str = "n.id = :note_id AND n.owner = :owner";
+    let wide = vec!["1"; 1664].join(", ");
+    let joined = (0..20).map(|index| format!("c AS c{index}")).collect::<Vec<_>>().join(", ");
+    for (sql, reason) in [
+        (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} QUALIFY missing = 'x'"), MODIFIER),
+        (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} CONNECT BY missing = 'x'"), MODIFIER),
+        (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} CLUSTER BY missing"), MODIFIER),
+        (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} DISTRIBUTE BY missing"), MODIFIER),
+        (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} SORT BY missing"), MODIFIER),
+        (format!("SELECT 'x' AS id FROM notes AS n LATERAL VIEW lower(missing) v AS k WHERE {FILTER}"), MODIFIER),
+        (format!("SELECT 'x' AS id FROM notes AS n, (SELECT 1 AS k) AS d TABLESAMPLE SYSTEM (missing) WHERE {FILTER}"), MODIFIER),
+        (format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} AND EXISTS (SELECT {wide}, 1)"),
+         "query SELECT columns exceed PostgreSQL capacity"),
+        (format!("WITH c AS (SELECT {wide}) SELECT 'x' AS id FROM notes AS n, {joined} WHERE {FILTER}"),
+         "query join columns exceed PostgreSQL capacity"),
+    ] {
+        assert_eq!(prepare_query_sql(&sql, |_, _| {}), Err(reason), "{sql}");
+    }
+}
+#[test]
 fn query_admission_accepts_references_to_pinned_and_derived_columns() {
     for sql in [
         "SELECT coalesce(id, '') AS id FROM notes WHERE notes.id = :note_id AND owner = :owner",
@@ -1788,6 +1810,20 @@ fn query_admission_accepts_references_to_pinned_and_derived_columns() {
          WHERE d.id = :note_id AND label = :owner ORDER BY id",
         "SELECT coalesce(n.id, '') AS id FROM notes AS n WHERE n.id = :note_id AND n.owner = :owner
          GROUP BY n.id HAVING count(*) > 0",
+        "WITH c AS (SELECT id, owner FROM notes)
+         SELECT coalesce(d.id, '') AS id FROM (SELECT DISTINCT ON (label) lower(c.owner) AS label, c.* FROM c) AS d
+         WHERE d.id = :note_id AND d.owner = :owner",
+        "SELECT coalesce(d.id, '') AS id FROM
+         (SELECT id, lower(owner) AS label FROM notes GROUP BY ROLLUP(id, label)) AS d
+         WHERE d.id = :note_id AND label = :owner",
+        "SELECT coalesce(d.id, '') AS id FROM
+         (SELECT lower(id) AS id, lower(owner) AS label, 'x' AS tag FROM notes GROUP BY (id, label), (tag)) AS d
+         WHERE d.id = :note_id AND label = :owner",
+        "WITH notes AS (SELECT id AS k FROM notes)
+         SELECT coalesce(m.id, '') AS id FROM demo.notes AS m JOIN notes ON k = m.id
+         WHERE m.id = :note_id AND m.owner = :owner",
+        "SELECT coalesce(j.p, '') AS id FROM (notes AS a(x, y) CROSS JOIN notes AS c(z)) AS j(p, q, r, s)
+         WHERE j.r = :note_id AND s = :owner",
         "SELECT coalesce(owner, '') AS id FROM notes AS owner WHERE id = :note_id AND owner = :owner",
     ] {
         assert_eq!(prepare_query_sql(sql, |_, _| {}), Ok(()), "{sql}");

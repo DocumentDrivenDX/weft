@@ -8,7 +8,8 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
   written in the native `$n` form is refused when the query is prepared.
 - Table-query SQL is refused when a column is not pinned, when a table or alias
   name is used as a value, when a nested wildcard covers a declared table, and
-  when it uses `NATURAL JOIN`. These checks can refuse SQL that prepared before.
+  when it uses `NATURAL JOIN` or a clause PostgreSQL does not have, such as
+  `QUALIFY`. These checks can refuse SQL that prepared before.
 - The READMEs now state that the Linux wheels are install-tested before publish
   while the macOS arm64 wheel is built but not install-tested.
 - The stored-record audit report keeps `verifiedFully` false unless the last

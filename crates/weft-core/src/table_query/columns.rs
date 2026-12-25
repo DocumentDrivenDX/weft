@@ -18,6 +18,7 @@ struct Entry {
     name: Option<String>,
     columns: Columns,
     covers_table: bool,
+    native_columns: bool,
 }
 
 #[derive(Default)]
@@ -31,6 +32,9 @@ impl Relations {
     }
     fn covers_table(&self) -> bool {
         self.entries.iter().any(|entry| entry.covers_table)
+    }
+    fn native_columns(&self) -> bool {
+        self.entries.iter().any(|entry| entry.native_columns)
     }
     fn join(&mut self, right: Self, using: Columns) -> Result<()> {
         if self.columns.len() + right.columns.len() > MAX_JOIN_COLUMNS {
@@ -167,7 +171,7 @@ impl Resolver<'_> {
     }
 
     fn factor(&mut self, factor: &TableFactor, left: &Scope, outer: Option<&Scope>) -> Result<Relations> {
-        let (name, mut columns, covers_table, alias) = match factor {
+        let (name, mut columns, covers_table, native_columns, alias) = match factor {
             TableFactor::Table { name, alias, .. } => {
                 let relation = name.0.last().and_then(ObjectNamePart::as_ident).map(canon).ok_or(UNRESOLVED)?;
                 let cte = self.ctes.get(&relation).and_then(|columns| columns.last()).filter(|_| name.0.len() == 1);
@@ -177,28 +181,33 @@ impl Resolver<'_> {
                         .ok_or("query relation native mapping absent")?
                         .columns.iter().map(|column| Some(column.logical.clone())).collect(),
                 };
-                (Some(relation), columns, cte.is_none(), alias)
+                let native_columns = cte.is_none() && alias.as_ref().is_none_or(|alias| alias.columns.is_empty());
+                (Some(relation), columns, cte.is_none(), native_columns, alias)
             }
-            TableFactor::Derived { lateral, subquery, alias, .. } => {
-                (None, self.query(subquery, if *lateral { Some(left) } else { outer })?, false, alias)
+            TableFactor::Derived { lateral, subquery, alias, sample: None } => {
+                (None, self.query(subquery, if *lateral { Some(left) } else { outer })?, false, false, alias)
             }
             TableFactor::NestedJoin { table_with_joins, alias } => {
                 let from = self.joins(table_with_joins, left, outer)?;
-                let covers_table = from.covers_table();
+                let (covers_table, native_columns) = (from.covers_table(), from.native_columns());
                 match alias {
                     None => return Ok(from),
-                    Some(alias) if covers_table && !alias.columns.is_empty() => return Err(UNRESOLVED),
-                    Some(_) => (None, from.columns, covers_table, alias),
+                    Some(alias) if native_columns && !alias.columns.is_empty() => return Err(UNRESOLVED),
+                    Some(_) => (None, from.columns, covers_table, native_columns, alias),
                 }
             }
             _ => return Err("query relation/query modifier outside read profile"),
         };
         if let Some(alias) = alias { rename(&mut columns, alias); }
         let name = alias.as_ref().map(|alias| canon(&alias.name)).or(name);
-        Ok(Relations::one(Entry { name, columns, covers_table }))
+        Ok(Relations::one(Entry { name, columns, covers_table, native_columns }))
     }
 
     fn select(&mut self, select: &Select, from: &Relations, scope: &Scope) -> Result<Columns> {
+        if !select.lateral_views.is_empty() || !select.connect_by.is_empty() || !select.cluster_by.is_empty()
+            || !select.distribute_by.is_empty() || !select.sort_by.is_empty() || select.qualify.is_some() {
+            return Err("query relation/query modifier outside read profile");
+        }
         let mut outputs = vec![];
         for item in &select.projection {
             match item {
@@ -224,6 +233,8 @@ impl Resolver<'_> {
                         Expr::GroupingSets(sets) | Expr::Cube(sets) | Expr::Rollup(sets) => {
                             self.items(sets.iter().flatten(), scope, &outputs)?;
                         }
+                        Expr::Tuple(items) => self.items(items, scope, &outputs)?,
+                        Expr::Nested(item) => self.items([item.as_ref()], scope, &outputs)?,
                         item => self.items([item], scope, &outputs)?,
                     }
                 }
