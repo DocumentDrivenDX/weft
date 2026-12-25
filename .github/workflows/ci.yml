@@ -29,8 +29,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: python3 scripts/check-tree-size.py
       - run: python3 scripts/check-release-version.py --shared-crates
+      - if: github.event_name == 'pull_request'
+        uses: astral-sh/setup-uv@v5
+      - if: github.event_name == 'pull_request'
+        run: uv run --script skills/helix/scripts/check-comments.py --base origin/${{ github.base_ref }}
 
   crates:
     # Package and build the shared crates exactly as crates.io would, without
