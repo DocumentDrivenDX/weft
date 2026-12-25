@@ -366,7 +366,7 @@ jobs:
           done
       - name: Native table operations
         run: |
-          pip install maturin==1.9.6 'umf-access>=0.10.11,<0.11' 'umf-codegen>=0.10.11,<0.11' 'psycopg[binary]==3.2.13' 'pydantic==2.13.5'
+          pip install maturin==1.9.6 'umf-access>=0.10.24,<0.11' 'umf-codegen>=0.10.24,<0.11' 'psycopg[binary]==3.2.13' 'pydantic==2.13.5'
           maturin build --locked --profile dev --manifest-path crates/weft-python/Cargo.toml --out dist
           pip install dist/*.whl
           cargo build --locked -p weft-postgresql --example compile_table_operation
