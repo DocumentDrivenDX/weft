@@ -107,6 +107,10 @@ fn implicit_name(expr: &Expr) -> Option<String> {
     match expr {
         Expr::Identifier(ident) => Some(canon(ident)),
         Expr::CompoundIdentifier(parts) => parts.last().map(canon),
+        Expr::CompoundFieldAccess { access_chain, .. } => access_chain.iter().rev().find_map(|access| match access {
+            AccessExpr::Dot(Expr::Identifier(label)) => Some(canon(label)),
+            _ => None,
+        }),
         Expr::Function(function) => function.name.0.last()?.as_ident().map(canon),
         Expr::Nested(inner) | Expr::Cast { expr: inner, .. } | Expr::Collate { expr: inner, .. } => implicit_name(inner),
         Expr::AtTimeZone { .. } => Some("timezone".into()),
@@ -274,7 +278,7 @@ impl Resolver<'_> {
     }
 
     fn expressions(&mut self, node: &impl Visit, scope: &Scope) -> Result<()> {
-        match node.visit(&mut Expressions { resolver: self, scope, query_depth: 0, resolved: 0 }) {
+        match node.visit(&mut Expressions { resolver: self, scope, query_depth: 0, resolved: vec![] }) {
             ControlFlow::Break(reason) => Err(reason),
             ControlFlow::Continue(()) => Ok(()),
         }
@@ -285,12 +289,12 @@ struct Expressions<'a, 'r> {
     resolver: &'a mut Resolver<'r>,
     scope: &'a Scope<'a>,
     query_depth: usize,
-    resolved: usize,
+    resolved: Vec<*const Expr>,
 }
 impl Expressions<'_, '_> {
     fn expression(&mut self, expr: &Expr) -> Result<()> {
-        if self.resolved > 0 {
-            self.resolved -= 1;
+        if self.resolved.last().is_some_and(|resolved| std::ptr::eq(*resolved, expr)) {
+            self.resolved.pop();
             return Ok(());
         }
         match expr {
@@ -298,9 +302,15 @@ impl Expressions<'_, '_> {
             Expr::CompoundIdentifier(path) => self.scope.resolve(path),
             Expr::CompoundFieldAccess { root, access_chain } => {
                 let subscripts = match (root.as_ref(), access_chain.as_slice()) {
-                    (Expr::Identifier(relation), [AccessExpr::Dot(Expr::Identifier(column)), rest @ ..]) => {
+                    (Expr::Identifier(relation), [AccessExpr::Dot(label @ Expr::Identifier(column)), rest @ ..]) => {
                         self.scope.resolve(&[relation.clone(), column.clone()])?;
-                        self.resolved = 2;
+                        self.resolved.extend([std::ptr::from_ref(label), std::ptr::from_ref(root.as_ref())]);
+                        rest
+                    }
+                    (Expr::Nested(row), [AccessExpr::Dot(label @ Expr::Identifier(field)), rest @ ..])
+                        if matches!(unparenthesized(row), Expr::Tuple(fields)
+                            if (1..=fields.len()).any(|index| canon(field) == format!("f{index}"))) => {
+                        self.resolved.push(label);
                         rest
                     }
                     (_, chain) => chain,

@@ -1736,6 +1736,8 @@ fn query_admission_refuses_references_outside_the_pinned_columns() {
         format!("SELECT coalesce(n.missing, '') AS id FROM notes AS n WHERE {FILTER}"),
         format!("SELECT coalesce(demo.n.id, '') AS id FROM notes AS n WHERE {FILTER}"),
         format!("SELECT coalesce((n.owner).missing, '') AS id FROM notes AS n WHERE {FILTER}"),
+        format!("SELECT coalesce(((n.id, n.missing)).f1, '') AS id FROM notes AS n WHERE {FILTER}"),
+        format!("SELECT coalesce(((n.id, n.owner)).f3, '') AS id FROM notes AS n WHERE {FILTER}"),
         format!("SELECT coalesce(n.missing[1], '') AS id FROM notes AS n WHERE {FILTER}"),
         format!("SELECT coalesce(\"ID\", '') AS id FROM notes AS n WHERE {FILTER}"),
         format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} AND missing = 'x'"),
@@ -1851,6 +1853,10 @@ fn query_admission_accepts_references_to_pinned_and_derived_columns() {
           extract(year FROM DATE '2025-01-01'), TIMESTAMP '2025-01-01' AT TIME ZONE 'UTC' FROM notes) AS d
          WHERE d.id = :note_id AND d.owner = :owner AND d.substring = d.substr AND btrim = ltrim AND rtrim = d.overlay
          AND d.position = d.ceil AND d.floor = d.extract AND timezone IS NOT NULL",
+        "SELECT coalesce(d.f1, '') AS id FROM (SELECT ((n.id, n.owner)).f1, n.owner AS o FROM notes AS n) AS d
+         WHERE d.f1 = :note_id AND d.o = :owner",
+        "SELECT coalesce(((((n.id, n.owner)).F2, n.id)).f2, '') AS id FROM notes AS n
+         WHERE ((id, owner)).f1 = :note_id AND n.owner = :owner",
         "SELECT coalesce(owner, '') AS id FROM notes AS owner WHERE id = :note_id AND owner = :owner",
     ] {
         assert_eq!(prepare_query_sql(sql, |_, _| {}), Ok(()), "{sql}");
