@@ -15,7 +15,7 @@ use umf_core::{
     Context, Utf16, Value,
 };
 
-pub const PINNED_UMF_REV: &str = "554679eb508367c4449ff989718ee335322b27f4";
+pub const PINNED_UMF_REV: &str = "8d71759f3148075f436ba7f70ac97e2c019ea4f1";
 
 pub const ENGINE_RESOURCES: [&str; 5] = [
     "spec/core/schema.json",
@@ -26,11 +26,11 @@ pub const ENGINE_RESOURCES: [&str; 5] = [
 ];
 
 const PINNED_RESOURCE_DIGESTS: [&str; 5] = [
-    "1bf29368c989485a1f36e723755c4c4114d8212344ca398f6d4acfb69df3d0b2",
-    "6ca58a1eedef6d178cd7927d386821ace5db14b297373f9a9af02173cae14d1f",
-    "27d354f712afe51238e99b004b25bef53d34b310a7dc9e05271031c82528a3c7",
-    "e8d4b4e9a4c053d36cfaec365c3daceff70a7539fb04c13014dd643a5e297d64",
-    "21cb8724b6e051a0ba0277486332a4bf03b7af7a07db08845b5dd066b26cda99",
+    "f0915a0642790f16be3832b7ed2eb07221512ece2f00ba69c2b248c94fe9c803",
+    "5aca626d4b0e5e8e246d2df808160806a2da54b9a9e967b23eebac2c9c9663b9",
+    "9d67d1489826c664e9a8d33ce54fa5d9a1297aa30a498f60f5f368ed2e95b96b",
+    "c41da92ac37b54ba523790a321b64e790443efa7720a4179a1aa41b5275a07ed",
+    "baf1485a74d294ef260561eebbcdceaa6fc1fc3ee0639dbdf9b0c8ad3faa9d89",
 ];
 
 pub const MAX_PAGE_RECORDS: usize = 1_024;
@@ -1799,7 +1799,7 @@ mod tests {
 
     #[test]
     fn record_check_pin_matches_manifest_and_lockfile() {
-        let tag = "umf-v0.10.22";
+        let tag = "umf-v0.10.24";
         let manifest = include_str!("../../Cargo.toml");
         let dependency = manifest.lines().find(|line| line.starts_with("umf-core="))
             .expect("the umf-core dependency is declared");
