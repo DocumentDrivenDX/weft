@@ -5474,6 +5474,7 @@
             "struct:PreparedTableOperation",
             "fn:bind_json",
             "fn:bind_connection_json",
+            "fn:export_json",
             "fn:prepare_table_query_json",
             "fn:bind_table_query_json",
             "struct:PreparedTableQuery",
