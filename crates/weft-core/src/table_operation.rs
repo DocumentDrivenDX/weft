@@ -221,14 +221,52 @@ impl PreparedOperation {
         Ok(bound)
     }
     #[doc(hidden)]
-    pub fn bind_shape_for_export_only_json(&self, raw: &str) -> Result<ShapeOperation> {
-        let request: OperationBindRequest = serde_json::from_value(
-            crate::json::checked_json(raw)
-                .map_err(|_| "operation invocation JSON invalid or duplicate")?,
-        )
-        .map_err(|_| "operation invocation shape differs")?;
-        self.bind_with(request.call, request.idempotency_key, false)
-            .map(ShapeOperation)
+    pub fn export_shape_names(&self) -> Vec<&'static str> {
+        let body = &self.static_operation.declaration["body"];
+        let mut names = vec!["single"];
+        if body["kind"] == "read" && body["result"] == "page" {
+            names.push("single+after");
+        }
+        if !self.static_operation.declaration["batch"].is_null() {
+            names.push("batch");
+        }
+        names
+    }
+    #[doc(hidden)]
+    pub fn bind_witness_shape(&self, shape: &str) -> Result<ShapeOperation> {
+        fn witness(carrier: &Carrier) -> Value {
+            match carrier {
+                Carrier::String => json!({"string":"a"}),
+                Carrier::Integer => json!({"integerToken":"0"}),
+                Carrier::Decimal => json!({"decimalToken":"0"}),
+                Carrier::Date => json!({"date":"2000-01-01"}),
+                Carrier::Boolean => json!({"boolean":true}),
+                Carrier::Uuid => json!({"uuid":"00000000-0000-0000-0000-000000000000"}),
+                Carrier::Bits128 => json!({"bits128Hex":"00000000000000000000000000000000"}),
+                Carrier::Timestamp => json!({"timestamp":"2000-01-01T00:00:00Z"}),
+                Carrier::LocalTimestamp => Value::Null,
+            }
+        }
+        if !self.export_shape_names().contains(&shape) {
+            return Err("operation shape not declared");
+        }
+        let inputs: BTreeMap<String, Value> = self
+            .parameter_carriers()?
+            .iter()
+            .map(|(id, carrier)| (id.clone(), witness(carrier)))
+            .collect();
+        let call = match shape {
+            "single" => OperationCall::Single { inputs, size: None, after: None },
+            "single+after" => OperationCall::Single {
+                inputs,
+                size: None,
+                after: Some(self.cursor_carriers().iter().map(witness).collect()),
+            },
+            _ => OperationCall::Batch { items: vec![inputs] },
+        };
+        let key = (self.static_operation.declaration["body"]["kind"] != "read")
+            .then(|| "export-witness".to_owned());
+        self.bind_with(call, key, false).map(ShapeOperation)
     }
     pub fn bind_json(&self, raw: &str) -> Result<AdmittedOperation> {
         if raw.len() > 4_194_304 {
