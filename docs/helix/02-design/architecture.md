@@ -115,7 +115,7 @@ never establishes semantic conformance.
 | `crates/weft-runtime` | Explicit feature-selected compiler composition and portable entrypoint | `compile_json`; explicit `implicit_arithmetic::compile_json` | `weft-core`, Databricks/PostgreSQL adapters, backend probe | Python/WASM wrappers, storage/host implementations |
 | `crates/weft-python` | Thin native Python translation | Python `compile_json`; explicitly built `compile_paths_keys_json` and `compile_implicit_arithmetic_json` | `weft-runtime`; locked PyO3 | Direct core/adapters, browser wrapper, storage |
 | `crates/weft-wasm` | Thin browser/WASM translation | WASM `compile_json`; explicitly built `compile_paths_keys_json` and `compile_implicit_arithmetic_json` | `weft-runtime`; locked wasm-bindgen | Direct core/adapters, Python wrapper, storage |
-| `crates/weft-ffi` | C ABI translation over `weft-runtime`; header at `crates/weft-ffi/include/weft.h` | C `call_json` entrypoint | `weft-runtime` | Direct core/adapters, storage |
+| `crates/weft-ffi` | C ABI translation over `weft-runtime`; header at `crates/weft-ffi/include/weft.h` | C exports `weft_call`, `weft_free`, `weft_alloc`, `weft_dealloc`, `weft_truss_host_protocol` | `weft-runtime` | Direct core/adapters, storage |
 | `bindings/go` | Experimental Go binding that loads the `weft-ffi` module built for wasm32 under wazero (`scripts/build-go-weft-wasm.sh`; tested in CI) | Go package `weft` | `weft-ffi` wasm module | Direct core/adapters, storage |
 
 For the separately selected CONTRACT-005 paths-keys profile, core Plan04 and
