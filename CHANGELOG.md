@@ -20,6 +20,8 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
   keeping case variants in separate groups. Uniqueness checks stay uncollated.
 - The browser and Node WebAssembly modules export the named `records.read`
   compile and check functions.
+- The nightly PostgreSQL 18 job compares Truss installation, catalog acceptance
+  and module grants with the Truss 0.3.0 Python package for both key reuse modes.
 
 ## 0.4.63 - 2026-12-20
 
