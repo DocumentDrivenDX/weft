@@ -98,6 +98,7 @@ jobs:
           "$py" -I tests/truss-entity-selection/check.py --reports "$RUNNER_TEMP/entity-selection.json"
           "$py" -I tests/truss-host/python-transcript.py
           "$py" -I tests/mutation/python-check.py
+          "$py" -I tests/prepared-operation-export/check.py
           "$py" -I examples/quickstart.py
           # More installed-wheel checks. They import helpers from their own directory, so no -I.
           # (tests/current-query-presence/python-*bridge.py are run by tests/engine-catalog/wheel-smoke.py.)
