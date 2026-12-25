@@ -165,11 +165,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install z3-solver==5.5.0.0
-      - run: python -I docs/helix/02-design/spikes/security-obligations/model.py > /dev/null
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --no-project --python 3.12 --with z3-solver==5.5.0.0 python -I docs/helix/02-design/spikes/security-obligations/check.py
 
   # ---- nightly (schedule / manual dispatch) ----
 
