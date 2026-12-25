@@ -28,6 +28,10 @@ contracts in `docs/helix/02-design/contracts/`.
   Linux wheel is installed into a fresh virtualenv and runs the quickstart before
   anything is published; the macOS arm64 wheel is built but not install-tested.
 
+A draft pull request gets quick checks only (`size`, `crates` and `js`). Mark it
+ready for review to get the full run. A new push cancels the older run of the same
+pull request.
+
 The Truss/PostgreSQL and Ashlar/Databricks backends are compile-only in this
 repository. Nothing here is tested against a running Databricks warehouse.
 
@@ -62,7 +66,7 @@ query to compile. The output is one PostgreSQL statement, which begins:
 SELECT (("s0".props->'1'->>'text') COLLATE pg_catalog."C")::pg_catalog.text AS "A-label" FROM "truss"."query_objects"($1::pg_catalog.jsonb,1::pg_catalog.int4) AS "s0" LIMIT 101
 ```
 
-CI runs this script against a freshly built wheel on every pull request.
+CI runs this script against a freshly built wheel on every pull request that is not a draft.
 
 ## Build from source
 
