@@ -3,7 +3,6 @@
   "additionalProperties": false,
   "required": [
     "dbapiSql",
-    "nativeDescriptionSql",
     "dbapiParameterOrder",
     "parameterSources",
     "outputs",
@@ -15,9 +14,6 @@
   ],
   "properties": {
     "dbapiSql": {
-      "type": "string"
-    },
-    "nativeDescriptionSql": {
       "type": "string"
     },
     "dbapiParameterOrder": {
