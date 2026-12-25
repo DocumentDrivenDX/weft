@@ -2046,3 +2046,29 @@ fn export_does_not_refuse_parameters_whose_domain_excludes_the_witness() {
     let green = operation.bind_json(&json!({"call":{"kind":"single","inputs":{"owner":{"string":"green"}}}}).to_string());
     assert!(green.contains("blocked"), "{green}");
 }
+
+#[test]
+fn no_public_path_compiles_a_caller_value_that_skips_the_domain_check() {
+    let r = request("read_many");
+    let mut model: Value = serde_json::from_str(r["binding"]["modelJson"].as_str().unwrap()).unwrap();
+    let owner = model["modules"][0]["elements"]
+        .as_array_mut().unwrap().iter_mut().find(|e| e["id"] == "owner").unwrap();
+    owner["allowedValues"] = json!([{"string":"red"},{"string":"blue"}]);
+    let text = model.to_string();
+    let mut binding = r["binding"].clone();
+    binding["modelJson"] = json!(text);
+    binding["modelSha256"] = json!(weft_core::json::sha256(text.as_bytes()));
+    let module = weft_core::table_operation::prepare_module_json(
+        &json!({"version":"weft.table-operation-module/0.1","target":r["target"],"binding":binding,"module":r["module"]}).to_string()).unwrap();
+    let operation = module.prepare_operation("read_many").unwrap();
+    assert!(operation.bind_witness_shape("bogus").is_err());
+    assert!(operation.bind_witness_shape("single+after").is_err());
+    assert!(operation.bind_witness_shape("batch").is_err());
+    let shape = operation.bind_witness_shape("single").unwrap();
+    let program = shape
+        .lower_shape_with(|admitted| weft_postgresql::table_operation::compile_admitted(admitted, true))
+        .unwrap();
+    assert_eq!(program["nativeInputs"], json!([{"owner":"a"}]));
+    let refused = operation.bind_json(&json!({"call":{"kind":"single","inputs":{"owner":{"string":"green"}}}}).to_string());
+    assert!(refused.is_err());
+}

@@ -875,48 +875,12 @@ impl PreparedOperation {
         }
     }
     fn export(&self) -> Result<Value> {
-        fn witness(carrier: &Carrier) -> Value {
-            match carrier {
-                Carrier::String => json!({"string":"a"}),
-                Carrier::Integer => json!({"integerToken":"0"}),
-                Carrier::Decimal => json!({"decimalToken":"0"}),
-                Carrier::Date => json!({"date":"2000-01-01"}),
-                Carrier::Boolean => json!({"boolean":true}),
-                Carrier::Uuid => json!({"uuid":"00000000-0000-0000-0000-000000000000"}),
-                Carrier::Bits128 => json!({"bits128Hex":"00000000000000000000000000000000"}),
-                Carrier::Timestamp => json!({"timestamp":"2000-01-01T00:00:00Z"}),
-                Carrier::LocalTimestamp => Value::Null,
-            }
-        }
         let declaration = self.inner.declaration();
         let body = &declaration["body"];
         let read = body["kind"] == "read";
-        let inputs: serde_json::Map<String, Value> = self
-            .inner
-            .parameter_carriers()?
-            .iter()
-            .map(|(id, carrier)| (id.clone(), witness(carrier)))
-            .collect();
-        let page = read && body["result"] == "page";
-        let batch = !declaration["batch"].is_null();
-        let mut calls = vec![("single", json!({"kind":"single","inputs":inputs}))];
-        if page {
-            let after: Vec<Value> = self.inner.cursor_carriers().iter().map(witness).collect();
-            calls.push((
-                "single+after",
-                json!({"kind":"single","inputs":inputs,"after":after}),
-            ));
-        }
-        if batch {
-            calls.push(("batch", json!({"kind":"batch","items":[inputs]})));
-        }
         let mut shapes = serde_json::Map::new();
-        for (name, call) in calls {
-            let mut invocation = json!({"call":call});
-            if !read {
-                invocation["idempotencyKey"] = json!("export-witness");
-            }
-            let operation = self.inner.bind_shape_for_export_only_json(&invocation.to_string())?;
+        for name in self.inner.export_shape_names() {
+            let operation = self.inner.bind_witness_shape(name)?;
             let program = operation.lower_shape_with(|admitted| compile_admitted(admitted, true))?;
             if name == "batch" {
                 shapes.insert("item".to_owned(), contract_program(&program, false)?);
