@@ -15,7 +15,7 @@ ddx:
 
 # ADR-003: Weft ships no Go interface
 
-**Status:** Draft. The project owner accepts it; until then it binds nothing. **Decider:** Project owner.
+**Status:** Proposed. Awaiting the project owner's acceptance; until accepted it binds nothing. **Decider:** Project owner.
 
 Slices R1 to R4 of [TD-012](../technical-designs/TD-012-retire-go-package.md) start only when this ADR has status accepted. Accepting it is the owner's decision, and merging this draft does not satisfy it.
 
@@ -23,7 +23,7 @@ Slices R1 to R4 of [TD-012](../technical-designs/TD-012-retire-go-package.md) st
 
 The stack decisions are:
 - One Rust core and no parallel code paths ([ADR-001](ADR-001-rust-and-embedding.md)).
-- Go calls Rust through cgo over a C interface, linked as one static library.
+- Go calls the native Rust core through cgo over a C ABI (the owner's decision). UMF ADR-010 and SD-039 make that one static library per platform.
 - WebAssembly serves only the TypeScript interface.
 
 UMF SD-039 ships one archive per platform, `libumf_core_c.a`. It contains Weft's four published crates (`weft-model`, `weft-expr`, `weft-backend`, `weft-postgresql-emit`) through the Truss storage crate. It never links `weft-ffi`, and CI fails on any exported symbol not starting with `umf_`.
