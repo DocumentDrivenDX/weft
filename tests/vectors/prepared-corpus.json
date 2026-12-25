@@ -1,0 +1,3599 @@
+{
+  "operations": [
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": 101,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            }
+          },
+          "shape": "single"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "fields": [
+              {
+                "element": "id",
+                "module": "demo"
+              },
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "kind": "read",
+            "maxRows": 100,
+            "orderBy": [
+              {
+                "direction": "asc",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                }
+              }
+            ],
+            "result": "many",
+            "table": "notes",
+            "where": {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "op": "eq",
+              "value": {
+                "kind": "parameter",
+                "parameter": "owner"
+              }
+            }
+          },
+          "consistency": "statement",
+          "id": "read_many",
+          "parameters": [
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "none",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "read",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "obligations": {
+              "consistency": "statement",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": false,
+                "mode": "none",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": null,
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 100,
+              "kind": "many",
+              "limitParameter": {
+                "sizeZero": "connection-only-bound-as-one",
+                "slot": "slot1",
+                "source": "limit",
+                "value": "size-plus-one"
+              },
+              "lookahead": true,
+              "nativeBoundGuard": null,
+              "nativeReadGuard": {
+                "includesLookahead": true,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-read-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "nativeWriteFrameGuard": null,
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "read_many"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": 2,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            }
+          },
+          "shape": "single"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "fields": [
+              {
+                "element": "id",
+                "module": "demo"
+              },
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "kind": "read",
+            "maxRows": 1,
+            "orderBy": [
+              {
+                "direction": "asc",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                }
+              }
+            ],
+            "result": "one",
+            "table": "notes",
+            "where": {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "op": "eq",
+              "value": {
+                "kind": "parameter",
+                "parameter": "owner"
+              }
+            }
+          },
+          "consistency": "statement",
+          "id": "read_one",
+          "parameters": [
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "none",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "read",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "obligations": {
+              "consistency": "statement",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": false,
+                "mode": "none",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": null,
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "one",
+              "limitParameter": {
+                "sizeZero": "connection-only-bound-as-one",
+                "slot": "slot1",
+                "source": "limit",
+                "value": "size-plus-one"
+              },
+              "lookahead": true,
+              "nativeBoundGuard": null,
+              "nativeReadGuard": {
+                "includesLookahead": true,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-read-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "nativeWriteFrameGuard": null,
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "read_one"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": 2,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            }
+          },
+          "shape": "single"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "fields": [
+              {
+                "element": "id",
+                "module": "demo"
+              },
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "kind": "read",
+            "maxRows": 1,
+            "orderBy": [
+              {
+                "direction": "asc",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                }
+              }
+            ],
+            "result": "optional",
+            "table": "notes",
+            "where": {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "op": "eq",
+              "value": {
+                "kind": "parameter",
+                "parameter": "owner"
+              }
+            }
+          },
+          "consistency": "statement",
+          "id": "read_optional",
+          "parameters": [
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "none",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "read",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "obligations": {
+              "consistency": "statement",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": false,
+                "mode": "none",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": null,
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "optional",
+              "limitParameter": {
+                "sizeZero": "connection-only-bound-as-one",
+                "slot": "slot1",
+                "source": "limit",
+                "value": "size-plus-one"
+              },
+              "lookahead": true,
+              "nativeBoundGuard": null,
+              "nativeReadGuard": {
+                "includesLookahead": true,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-read-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "nativeWriteFrameGuard": null,
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "read_optional"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": 101,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            }
+          },
+          "shape": "single"
+        },
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1",
+              "slot2"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE (((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\"))) AND ((t.\"id\" COLLATE pg_catalog.\"C\") > (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "nativeAfter": [
+              "n1"
+            ],
+            "nativeInputs": [
+              {
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": 101,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "index": 0,
+                  "kind": "after"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot2",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "after": [
+                {
+                  "string": "n1"
+                }
+              ],
+              "inputs": {
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            }
+          },
+          "shape": "single+after"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "cursorKey": "primary",
+            "fields": [
+              {
+                "element": "id",
+                "module": "demo"
+              },
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "kind": "read",
+            "maxRows": 100,
+            "orderBy": [
+              {
+                "direction": "asc",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                }
+              }
+            ],
+            "result": "page",
+            "table": "notes",
+            "where": {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "op": "eq",
+              "value": {
+                "kind": "parameter",
+                "parameter": "owner"
+              }
+            }
+          },
+          "consistency": "statement",
+          "id": "read_page",
+          "parameters": [
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "none",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "read",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "obligations": {
+              "consistency": "statement",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": false,
+                "mode": "none",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": null,
+              "countScope": "direct-target-rows",
+              "cursor": {
+                "directions": [
+                  "asc"
+                ],
+                "fields": [
+                  {
+                    "element": "id",
+                    "module": "demo"
+                  }
+                ],
+                "key": "primary",
+                "ordering": "declared-lexicographic-order",
+                "requiresSourceAndPrincipalBinding": true
+              },
+              "declaredMaxRows": 100,
+              "kind": "page",
+              "limitParameter": {
+                "sizeZero": "connection-only-bound-as-one",
+                "slot": "slot1",
+                "source": "limit",
+                "value": "size-plus-one"
+              },
+              "lookahead": true,
+              "nativeBoundGuard": null,
+              "nativeReadGuard": {
+                "includesLookahead": true,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-read-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "nativeWriteFrameGuard": null,
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          },
+          "single+after": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1",
+              "slot2"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", (t.\"id\" COLLATE pg_catalog.\"C\") AS \"umf_sort_0\" FROM \"plugin_demo\".\"notes\" AS t WHERE (((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\"))) AND ((t.\"id\" COLLATE pg_catalog.\"C\") > (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ORDER BY (t.\"id\" COLLATE pg_catalog.\"C\") ASC LIMIT (%s::pg_catalog.int8)), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(r.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_result_0\", r.\"umf_result_1\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1 ORDER BY r.\"umf_sort_0\" ASC",
+            "obligations": {
+              "consistency": "statement",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": false,
+                "mode": "none",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "index": 0,
+                  "kind": "after"
+                }
+              },
+              {
+                "carrier": "integer",
+                "field": null,
+                "id": "slot2",
+                "nullable": false,
+                "source": {
+                  "kind": "limit"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": null,
+              "countScope": "direct-target-rows",
+              "cursor": {
+                "directions": [
+                  "asc"
+                ],
+                "fields": [
+                  {
+                    "element": "id",
+                    "module": "demo"
+                  }
+                ],
+                "key": "primary",
+                "ordering": "declared-lexicographic-order",
+                "requiresSourceAndPrincipalBinding": true
+              },
+              "declaredMaxRows": 100,
+              "kind": "page",
+              "limitParameter": {
+                "sizeZero": "connection-only-bound-as-one",
+                "slot": "slot2",
+                "source": "limit",
+                "value": "size-plus-one"
+              },
+              "lookahead": true,
+              "nativeBoundGuard": null,
+              "nativeReadGuard": {
+                "includesLookahead": true,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-read-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "nativeWriteFrameGuard": null,
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "read_page"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (COUNT(*))::pg_catalog.text AS umf_count FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\"))), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_count\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_count\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": null,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            }
+          },
+          "shape": "single"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "fields": [],
+            "kind": "read",
+            "maxRows": 1,
+            "orderBy": [],
+            "result": "count",
+            "table": "notes",
+            "where": {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "op": "eq",
+              "value": {
+                "kind": "parameter",
+                "parameter": "owner"
+              }
+            }
+          },
+          "consistency": "statement",
+          "id": "read_count",
+          "parameters": [
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "none",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "read",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0"
+            ],
+            "dbapiSql": "WITH umf_read AS MATERIALIZED (SELECT (COUNT(*))::pg_catalog.text AS umf_count FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"owner\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\"))), umf_frame AS MATERIALIZED (SELECT CASE WHEN COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(r.\"umf_count\"::pg_catalog.text)::pg_catalog.int8,0)),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_read AS r) SELECT r.\"umf_count\" FROM umf_frame AS b CROSS JOIN umf_read AS r WHERE b.ok=1",
+            "obligations": {
+              "consistency": "statement",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": false,
+                "mode": "none",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "integer",
+                "name": "umf_count",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": null,
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "count",
+              "lookahead": false,
+              "nativeBoundGuard": null,
+              "nativeReadGuard": {
+                "includesLookahead": true,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-read-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "nativeWriteFrameGuard": null,
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "read_count"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "id": "n1",
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": null,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "id": {
+                  "string": "n1"
+                },
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            },
+            "idempotencyKey": "k"
+          },
+          "shape": "single"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "kind": "insert",
+            "maxRows": 1,
+            "returning": [
+              {
+                "element": "id",
+                "module": "demo"
+              },
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "table": "notes",
+            "values": [
+              {
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "value": {
+                  "kind": "parameter",
+                  "parameter": "id"
+                }
+              },
+              {
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "value": {
+                  "kind": "parameter",
+                  "parameter": "owner"
+                }
+              }
+            ]
+          },
+          "consistency": "transaction",
+          "id": "create",
+          "parameters": [
+            {
+              "field": {
+                "element": "id",
+                "module": "demo"
+              },
+              "id": "id"
+            },
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "caller-key-required",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "write",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "obligations": {
+              "consistency": "transaction",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": true,
+                "mode": "caller-key-required",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "insert",
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": "umf_affected",
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "mutation",
+              "lookahead": false,
+              "nativeBoundGuard": {
+                "excessEffects": "statement-error-and-transaction-rollback",
+                "profile": "pg18-effect-count/0.1",
+                "sqlstate": "22012",
+                "writeLimitClipping": false
+              },
+              "nativeReadGuard": null,
+              "nativeWriteFrameGuard": {
+                "includesLookahead": false,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-write-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "create"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (UPDATE \"plugin_demo\".\"notes\" AS t SET \"owner\" = (%s::pg_catalog.text COLLATE pg_catalog.\"C\") WHERE ((t.\"id\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "id": "n1",
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": null,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "id": {
+                  "string": "n1"
+                },
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            },
+            "idempotencyKey": "k"
+          },
+          "shape": "single"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "kind": "update",
+            "maxRows": 1,
+            "returning": [
+              {
+                "element": "id",
+                "module": "demo"
+              },
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "table": "notes",
+            "values": [
+              {
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "value": {
+                  "kind": "parameter",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "where": {
+              "field": {
+                "element": "id",
+                "module": "demo"
+              },
+              "op": "eq",
+              "value": {
+                "kind": "parameter",
+                "parameter": "id"
+              }
+            }
+          },
+          "consistency": "transaction",
+          "id": "rename",
+          "parameters": [
+            {
+              "field": {
+                "element": "id",
+                "module": "demo"
+              },
+              "id": "id"
+            },
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "caller-key-required",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "write",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (UPDATE \"plugin_demo\".\"notes\" AS t SET \"owner\" = (%s::pg_catalog.text COLLATE pg_catalog.\"C\") WHERE ((t.\"id\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "obligations": {
+              "consistency": "transaction",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": true,
+                "mode": "caller-key-required",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "update",
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": "umf_affected",
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "mutation",
+              "lookahead": false,
+              "nativeBoundGuard": {
+                "excessEffects": "statement-error-and-transaction-rollback",
+                "profile": "pg18-effect-count/0.1",
+                "sqlstate": "22012",
+                "writeLimitClipping": false
+              },
+              "nativeReadGuard": null,
+              "nativeWriteFrameGuard": {
+                "includesLookahead": false,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-write-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "rename"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0"
+            ],
+            "dbapiSql": "WITH umf_effects AS (DELETE FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"id\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 10 AND COALESCE(pg_catalog.sum(pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "id": "n1"
+              }
+            ],
+            "nativeLimit": null,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "id": {
+                  "string": "n1"
+                }
+              },
+              "kind": "single"
+            },
+            "idempotencyKey": "k"
+          },
+          "shape": "single"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "kind": "delete",
+            "maxRows": 10,
+            "returning": [],
+            "table": "notes",
+            "where": {
+              "field": {
+                "element": "id",
+                "module": "demo"
+              },
+              "op": "eq",
+              "value": {
+                "kind": "parameter",
+                "parameter": "id"
+              }
+            }
+          },
+          "consistency": "transaction",
+          "id": "remove",
+          "parameters": [
+            {
+              "field": {
+                "element": "id",
+                "module": "demo"
+              },
+              "id": "id"
+            }
+          ],
+          "replay": "caller-key-required",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "write",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0"
+            ],
+            "dbapiSql": "WITH umf_effects AS (DELETE FROM \"plugin_demo\".\"notes\" AS t WHERE ((t.\"id\" COLLATE pg_catalog.\"C\") IS NOT DISTINCT FROM (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 10 AND COALESCE(pg_catalog.sum(pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "obligations": {
+              "consistency": "transaction",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": true,
+                "mode": "caller-key-required",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "delete",
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": "umf_affected",
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 10,
+              "kind": "mutation",
+              "lookahead": false,
+              "nativeBoundGuard": {
+                "excessEffects": "statement-error-and-transaction-rollback",
+                "profile": "pg18-effect-count/0.1",
+                "sqlstate": "22012",
+                "writeLimitClipping": false
+              },
+              "nativeReadGuard": null,
+              "nativeWriteFrameGuard": {
+                "includesLookahead": false,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-write-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "remove"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ON CONFLICT (\"id\") DO NOTHING RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "id": "n1",
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": null,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "id": {
+                  "string": "n1"
+                },
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            },
+            "idempotencyKey": "k"
+          },
+          "shape": "single"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "conflictKey": "primary",
+            "kind": "upsert",
+            "maxRows": 1,
+            "onConflict": "ignore",
+            "returning": [
+              {
+                "element": "id",
+                "module": "demo"
+              },
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "table": "notes",
+            "updateFields": [],
+            "values": [
+              {
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "value": {
+                  "kind": "parameter",
+                  "parameter": "id"
+                }
+              },
+              {
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "value": {
+                  "kind": "parameter",
+                  "parameter": "owner"
+                }
+              }
+            ]
+          },
+          "consistency": "transaction",
+          "id": "put_ignore",
+          "parameters": [
+            {
+              "field": {
+                "element": "id",
+                "module": "demo"
+              },
+              "id": "id"
+            },
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "caller-key-required",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "write",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ON CONFLICT (\"id\") DO NOTHING RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "obligations": {
+              "consistency": "transaction",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": true,
+                "mode": "caller-key-required",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "insert",
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": "umf_affected",
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "mutation",
+              "lookahead": false,
+              "nativeBoundGuard": {
+                "excessEffects": "statement-error-and-transaction-rollback",
+                "profile": "pg18-effect-count/0.1",
+                "sqlstate": "22012",
+                "writeLimitClipping": false
+              },
+              "nativeReadGuard": null,
+              "nativeWriteFrameGuard": {
+                "includesLookahead": false,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-write-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "put_ignore"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ON CONFLICT (\"id\") DO UPDATE SET \"owner\" = EXCLUDED.\"owner\" RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "id": "n1",
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": null,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "id": {
+                  "string": "n1"
+                },
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            },
+            "idempotencyKey": "k"
+          },
+          "shape": "single"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "body": {
+            "conflictKey": "primary",
+            "kind": "upsert",
+            "maxRows": 1,
+            "onConflict": "update",
+            "returning": [
+              {
+                "element": "id",
+                "module": "demo"
+              },
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "table": "notes",
+            "updateFields": [
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "values": [
+              {
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "value": {
+                  "kind": "parameter",
+                  "parameter": "id"
+                }
+              },
+              {
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "value": {
+                  "kind": "parameter",
+                  "parameter": "owner"
+                }
+              }
+            ]
+          },
+          "consistency": "transaction",
+          "id": "put_update",
+          "parameters": [
+            {
+              "field": {
+                "element": "id",
+                "module": "demo"
+              },
+              "id": "id"
+            },
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "caller-key-required",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "write",
+        "shapes": {
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) ON CONFLICT (\"id\") DO UPDATE SET \"owner\" = EXCLUDED.\"owner\" RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "obligations": {
+              "consistency": "transaction",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": true,
+                "mode": "caller-key-required",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "insert",
+                      "update",
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": "umf_affected",
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "mutation",
+              "lookahead": false,
+              "nativeBoundGuard": {
+                "excessEffects": "statement-error-and-transaction-rollback",
+                "profile": "pg18-effect-count/0.1",
+                "sqlstate": "22012",
+                "writeLimitClipping": false
+              },
+              "nativeReadGuard": null,
+              "nativeWriteFrameGuard": {
+                "includesLookahead": false,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-write-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "put_update"
+    },
+    {
+      "calls": [
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "nativeAfter": null,
+            "nativeInputs": [
+              {
+                "id": "n1",
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": null,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "inputs": {
+                "id": {
+                  "string": "n1"
+                },
+                "owner": {
+                  "string": "alice"
+                }
+              },
+              "kind": "single"
+            },
+            "idempotencyKey": "k"
+          },
+          "shape": "single"
+        },
+        {
+          "bind": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "nativeAfter": null,
+            "nativeBatch": {
+              "dbapiParameterOrder": [
+                "nativeRows"
+              ],
+              "dbapiSql": "WITH umf_batch_source AS NOT MATERIALIZED (SELECT (v.umf_ordinality - 1)::pg_catalog.int8 AS umf_input_ordinal, (v.umf_value ->> 0)::pg_catalog.text COLLATE pg_catalog.\"C\" AS \"slot0\", (v.umf_value ->> 1)::pg_catalog.text COLLATE pg_catalog.\"C\" AS \"slot1\" FROM pg_catalog.jsonb_array_elements(%s::pg_catalog.jsonb) WITH ORDINALITY AS v(umf_value, umf_ordinality)), umf_batch_rows AS NOT MATERIALIZED (SELECT i.umf_input_ordinal, i.\"slot0\" AS \"slot0\", i.\"slot1\" AS \"slot1\" FROM umf_batch_source AS i), umf_batch_results AS (MERGE INTO \"plugin_demo\".\"notes\" AS t USING (SELECT * FROM umf_batch_rows ORDER BY umf_input_ordinal) AS i ON FALSE WHEN NOT MATCHED THEN INSERT (\"id\", \"owner\") VALUES (i.\"slot0\", i.\"slot1\") RETURNING i.umf_input_ordinal AS umf_input_ordinal, (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1::pg_catalog.int8 AS umf_affected), umf_batch_counts AS MATERIALIZED (SELECT pg_catalog.count(*) AS effects, COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(m.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(m.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(m.umf_affected::pg_catalog.text)::pg_catalog.int8 + pg_catalog.octet_length(m.umf_input_ordinal::pg_catalog.text)::pg_catalog.int8),0) AS frame_bytes FROM umf_batch_results AS m), umf_batch_guard AS MATERIALIZED (SELECT CASE WHEN effects <= 100 AND frame_bytes <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (effects - effects) END AS ok FROM umf_batch_counts) SELECT m.umf_input_ordinal, m.\"umf_result_0\", m.\"umf_result_1\", m.umf_affected FROM umf_batch_guard AS g CROSS JOIN umf_batch_results AS m WHERE g.ok = 1 ORDER BY m.umf_input_ordinal"
+            },
+            "nativeInputs": [
+              {
+                "id": "n1",
+                "owner": "alice"
+              },
+              {
+                "id": "n1",
+                "owner": "alice"
+              }
+            ],
+            "nativeLimit": null,
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "status": "compiled"
+          },
+          "call": {
+            "call": {
+              "items": [
+                {
+                  "id": {
+                    "string": "n1"
+                  },
+                  "owner": {
+                    "string": "alice"
+                  }
+                },
+                {
+                  "id": {
+                    "string": "n1"
+                  },
+                  "owner": {
+                    "string": "alice"
+                  }
+                }
+              ],
+              "kind": "batch"
+            },
+            "idempotencyKey": "k"
+          },
+          "shape": "item"
+        }
+      ],
+      "entry": {
+        "declaration": {
+          "batch": {
+            "maxItems": 100
+          },
+          "body": {
+            "kind": "insert",
+            "maxRows": 1,
+            "returning": [
+              {
+                "element": "id",
+                "module": "demo"
+              },
+              {
+                "element": "owner",
+                "module": "demo"
+              }
+            ],
+            "table": "notes",
+            "values": [
+              {
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "value": {
+                  "kind": "parameter",
+                  "parameter": "id"
+                }
+              },
+              {
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "value": {
+                  "kind": "parameter",
+                  "parameter": "owner"
+                }
+              }
+            ]
+          },
+          "consistency": "transaction",
+          "id": "create_batch",
+          "parameters": [
+            {
+              "field": {
+                "element": "id",
+                "module": "demo"
+              },
+              "id": "id"
+            },
+            {
+              "field": {
+                "element": "owner",
+                "module": "demo"
+              },
+              "id": "owner"
+            }
+          ],
+          "replay": "caller-key-required",
+          "version": "umf.table-operation/0.1"
+        },
+        "kind": "write",
+        "shapes": {
+          "item": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "obligations": {
+              "consistency": "transaction",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": true,
+                "mode": "caller-key-required",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "insert",
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": true,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": "umf_affected",
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "mutation",
+              "lookahead": false,
+              "nativeBoundGuard": {
+                "excessEffects": "statement-error-and-transaction-rollback",
+                "profile": "pg18-effect-count/0.1",
+                "sqlstate": "22012",
+                "writeLimitClipping": false
+              },
+              "nativeReadGuard": null,
+              "nativeWriteFrameGuard": {
+                "includesLookahead": false,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-write-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          },
+          "matrix": {
+            "dbapiParameterOrder": [
+              "nativeRows"
+            ],
+            "dbapiSql": "WITH umf_batch_source AS NOT MATERIALIZED (SELECT (v.umf_ordinality - 1)::pg_catalog.int8 AS umf_input_ordinal, (v.umf_value ->> 0)::pg_catalog.text COLLATE pg_catalog.\"C\" AS \"slot0\", (v.umf_value ->> 1)::pg_catalog.text COLLATE pg_catalog.\"C\" AS \"slot1\" FROM pg_catalog.jsonb_array_elements(%s::pg_catalog.jsonb) WITH ORDINALITY AS v(umf_value, umf_ordinality)), umf_batch_rows AS NOT MATERIALIZED (SELECT i.umf_input_ordinal, i.\"slot0\" AS \"slot0\", i.\"slot1\" AS \"slot1\" FROM umf_batch_source AS i), umf_batch_results AS (MERGE INTO \"plugin_demo\".\"notes\" AS t USING (SELECT * FROM umf_batch_rows ORDER BY umf_input_ordinal) AS i ON FALSE WHEN NOT MATCHED THEN INSERT (\"id\", \"owner\") VALUES (i.\"slot0\", i.\"slot1\") RETURNING i.umf_input_ordinal AS umf_input_ordinal, (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1::pg_catalog.int8 AS umf_affected), umf_batch_counts AS MATERIALIZED (SELECT pg_catalog.count(*) AS effects, COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(m.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(m.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(m.umf_affected::pg_catalog.text)::pg_catalog.int8 + pg_catalog.octet_length(m.umf_input_ordinal::pg_catalog.text)::pg_catalog.int8),0) AS frame_bytes FROM umf_batch_results AS m), umf_batch_guard AS MATERIALIZED (SELECT CASE WHEN effects <= 100 AND frame_bytes <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (effects - effects) END AS ok FROM umf_batch_counts) SELECT m.umf_input_ordinal, m.\"umf_result_0\", m.\"umf_result_1\", m.umf_affected FROM umf_batch_guard AS g CROSS JOIN umf_batch_results AS m WHERE g.ok = 1 ORDER BY m.umf_input_ordinal",
+            "obligations": {
+              "consistency": "transaction",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": true,
+                "mode": "caller-key-required",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "insert",
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": true,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "id": "nativeRows",
+                "source": {
+                  "columns": [
+                    "id",
+                    "owner"
+                  ],
+                  "kind": "nativeRows",
+                  "layout": "one-array-per-item-columns-in-order"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": "umf_affected",
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "mutation",
+              "lookahead": false,
+              "nativeBoundGuard": {
+                "excessEffects": "statement-error-and-transaction-rollback",
+                "profile": "pg18-effect-count/0.1",
+                "sqlstate": "22012",
+                "writeLimitClipping": false
+              },
+              "nativeReadGuard": null,
+              "nativeWriteFrameGuard": {
+                "includesLookahead": false,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-write-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          },
+          "single": {
+            "dbapiParameterOrder": [
+              "slot0",
+              "slot1"
+            ],
+            "dbapiSql": "WITH umf_effects AS (INSERT INTO \"plugin_demo\".\"notes\" AS t (\"id\", \"owner\") VALUES ((%s::pg_catalog.text COLLATE pg_catalog.\"C\"), (%s::pg_catalog.text COLLATE pg_catalog.\"C\")) RETURNING (t.\"id\")::pg_catalog.text AS \"umf_result_0\", (t.\"owner\")::pg_catalog.text AS \"umf_result_1\", 1 AS umf_affected), umf_bound AS MATERIALIZED (SELECT CASE WHEN pg_catalog.count(*) <= 1 AND COALESCE(pg_catalog.sum(COALESCE(pg_catalog.octet_length(e.\"umf_result_0\"::pg_catalog.text)::pg_catalog.int8,0) + COALESCE(pg_catalog.octet_length(e.\"umf_result_1\"::pg_catalog.text)::pg_catalog.int8,0) + pg_catalog.octet_length(e.umf_affected::pg_catalog.text)::pg_catalog.int8),0) <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (pg_catalog.count(*) - pg_catalog.count(*)) END AS ok FROM umf_effects AS e) SELECT e.* FROM umf_bound AS b CROSS JOIN umf_effects AS e WHERE b.ok = 1",
+            "obligations": {
+              "consistency": "transaction",
+              "cursorScope": [
+                "operation",
+                "exact-inputs",
+                "source",
+                "deployment",
+                "ledger-head",
+                "principal",
+                "role-policy-scope"
+              ],
+              "nativeExecutionQualified": false,
+              "nativeFunctionAndOperatorClosure": "required-before-execution",
+              "replay": {
+                "automaticRetry": false,
+                "durableOutcomeRequired": true,
+                "mode": "caller-key-required",
+                "scope": [
+                  "module",
+                  "operation",
+                  "source",
+                  "deployment",
+                  "ledger-head",
+                  "verified-principal",
+                  "ordered-exact-inputs",
+                  "caller-key"
+                ]
+              },
+              "tableLifecycle": {
+                "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "cursorScope": [
+                  "module",
+                  "sourceDigest",
+                  "configurationDigest",
+                  "deploymentDigest",
+                  "ledgerHeadDigest",
+                  "principal",
+                  "roleScopeDigest"
+                ],
+                "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "generationLock": "shared-before-admission-through-transaction",
+                "installedAuthority": "approved-forward-ledger-and-source-derived-native-witness",
+                "module": "demo",
+                "nativeExecutionQualified": false,
+                "policy": "source-command-policy-and-native-forced-rls",
+                "principal": "verified-person-or-batch",
+                "privileges": "source-grants-and-native-effective-closure",
+                "roleScope": "native-transitive-current",
+                "sourceDigest": "8c515220a071fd5797d4e711ebb3a9b4c24a4804c86c31378b06bf4b293d0a2e",
+                "sourceInterpretation": "original-umf-deployment-compiler",
+                "tables": [
+                  {
+                    "commands": [
+                      "insert",
+                      "select"
+                    ],
+                    "id": "notes",
+                    "native": "notes",
+                    "policySourcePath": "/modules/0/extensions/umf.tables/tables/0/policy",
+                    "record": {
+                      "element": "Note",
+                      "module": "demo"
+                    }
+                  }
+                ],
+                "version": "umf.table-lifecycle/0.1"
+              },
+              "transaction": {
+                "atomic": "entire-invocation",
+                "batch": false,
+                "commitResponsibility": "host-caller-contract",
+                "onBoundExceeded": "rollback-entire-operation-or-batch",
+                "writeLimitClipping": false
+              }
+            },
+            "outputs": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "name": "umf_result_0",
+                "nullable": false
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "name": "umf_result_1",
+                "nullable": false
+              }
+            ],
+            "parameterSources": [
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "id",
+                  "module": "demo"
+                },
+                "id": "slot0",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "id"
+                }
+              },
+              {
+                "carrier": "string",
+                "field": {
+                  "element": "owner",
+                  "module": "demo"
+                },
+                "id": "slot1",
+                "nullable": false,
+                "source": {
+                  "kind": "input",
+                  "parameter": "owner"
+                }
+              }
+            ],
+            "result": {
+              "affectedMarker": "umf_affected",
+              "countScope": "direct-target-rows",
+              "cursor": null,
+              "declaredMaxRows": 1,
+              "kind": "mutation",
+              "lookahead": false,
+              "nativeBoundGuard": {
+                "excessEffects": "statement-error-and-transaction-rollback",
+                "profile": "pg18-effect-count/0.1",
+                "sqlstate": "22012",
+                "writeLimitClipping": false
+              },
+              "nativeReadGuard": null,
+              "nativeWriteFrameGuard": {
+                "includesLookahead": false,
+                "maxNativeBytes": 8388608,
+                "partialFrames": false,
+                "profile": "pg18-write-frame/0.1",
+                "sqlstate": "22012"
+              },
+              "referentialActions": "source-declared-native-FK-actions-not-counted-by-this-bound"
+            },
+            "transport": {
+              "bindEmptyParameterTuple": true,
+              "profile": "dbapi-percent/0.1"
+            },
+            "version": "weft.table-operation/0.1"
+          }
+        }
+      },
+      "operation": "create_batch"
+    }
+  ],
+  "version": "weft.prepared-corpus-vectors/0.1"
+}
