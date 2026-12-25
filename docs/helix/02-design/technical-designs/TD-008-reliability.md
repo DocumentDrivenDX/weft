@@ -25,7 +25,7 @@ ddx:
 
 ## Technical Approach
 
-Realize US-008-AC1–AC3, AC6 and AC7. The pure Rust compiler receives explicit
+Realize US-008-AC1–AC3. US-008-AC6 and AC7 stay open: their evidence cites scripts that no longer exist, and an owner question decides whether to drop them, narrow them to checks that run, or build the scripts. The pure Rust compiler receives explicit
 requests; only host tools perform IO and read environment or configuration.
 
 ## Component Changes and Boundaries

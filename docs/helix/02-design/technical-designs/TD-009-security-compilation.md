@@ -31,7 +31,7 @@ CONTRACT-007 and authored UMF policy/ontology meaning govern the foundation.
 US-009-AC1–AC4 remain open for full product acceptance. B-009 R5 provides precise
 reviewed specifications plus bounded executable SMT checks of selected foundation
 properties; it does not claim arbitrary compiler refinement or native enforcement.
-Use `z3-solver==4.15.4.0`. Z3 checks
+Use `z3-solver==4.15.4.0`, pinned in host-only reliability requirements. Z3 checks
 negated safety formulas for UNSAT and explicit success/failure witnesses for SAT;
 unknown, timeout, missing solver or mismatched version fails the assurance gate.
 [Official Z3 guide](https://microsoft.github.io/z3guide/programming/Z3%20Python/Introduction/)
@@ -102,6 +102,20 @@ No native schema migration. Bounded assurance gives inspectable counterexamples
 at low execution cost but cannot prove larger populations, native custody or
 arbitrary policy semantics. Withdraw a property claim when its mapping changes;
 keep public activation blocked until separately governed native acceptance passes.
+
+## R5 executable gate
+
+Open: the scripts this gate names no longer exist. An owner question decides
+whether to drop the gate, narrow it to checks that run, or build the scripts.
+
+`python scripts/reliability/gate.py` consumes CONTRACT-008 configuration. It runs
+the pinned solver and exact selected Rust correspondence tests; missing tools,
+unknown/timeout, mismatched solver versions, zero/ignored/failed selected tests
+or an altered oracle fail qualification. `formal.py` contains separate authored
+tables and implementation abstractions, negated UNSAT checks, SAT witnesses and
+deliberately broken permit/withheld counterexamples. Host-only dependencies
+remain outside the core. Retained evidence maps each stable property to its
+actual code, test and fixture fingerprints; no full FR19–22 acceptance is claimed.
 
 ## Remaining protected-read realization — 2026-10-10
 

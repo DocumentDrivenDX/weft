@@ -31,6 +31,8 @@ Select explicit source/toolchain inputs, execute the qualification pipeline, ins
 - **US-008-AC6:** Given governed requirements and security foundations, when allocation/formal assurance is checked, then omitted requirements/criteria fail and precise bounded properties, witnesses and correspondence remain distinct from deferred native acceptance.
 - **US-008-AC7:** Given the final pushed compiler revision, when CI qualifies the ordinary subset, then fresh Python and Chromium artifacts match the full reference artifact corpus and every required job completes successfully at that revision.
 
+US-008-AC6 and AC7 stay open: their evidence cites scripts that no longer exist, and an owner question decides whether to drop them, narrow them to checks that run, or build the scripts.
+
 ## Edge Cases and Test Scenarios
 
 - `current_qualification`: Given retained historical receipts and a changed revision, when a maintainer qualifies support, then complete input custody and fresh binary/artifact evidence distinguish historical observations from current qualification.
