@@ -15,11 +15,15 @@ ddx:
       kind: informed_by
 ---
 
-# CONTRACT-006: Security compilation admission foundation
+# CONTRACT-006: Security compilation over the dedicated security compile 0.1 and 0.2 transports
 
 FR-19–22 govern this slice. Owner direction is the shared UMF security implementation goal. UMF owns
 CONTRACT-062/063 (the security artifacts migrated from CONTRACT-052/053 on UMF main) policy/ontology/lifecycle meaning; Weft owns compiler lowering;
 hosts/backends own authenticated execution and publication.
+
+This contract governs the dedicated `weft-security-compile/0.1.0` and
+`weft-security-compile/0.2.0` transports. CONTRACT-007 governs the separate
+blocked-only `weft-compile/0.5.0` compatibility envelope.
 
 `weft-security-compile/0.1.0` retains `weft-sql/0.2.0` grammar. Its request schema requires
 UMF 0.8.0 source pins and a security source object with version
