@@ -2991,6 +2991,11 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-core/src/table_query/columns.rs",
+          "publicDeclarations": [],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-core/src/table_seed.rs",
           "publicDeclarations": [
             "struct:SeedRequest",

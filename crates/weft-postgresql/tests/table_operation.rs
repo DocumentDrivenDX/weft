@@ -1687,20 +1687,14 @@ fn connection_binding_is_additive_bounded_and_issues_exact_previous_probe() {
     assert_eq!(refused["status"], "blocked");
 }
 
-#[test]
-fn query_admission_refuses_unnamed_sql_placeholders() {
+fn prepare_query_sql(sql: &str, mapping: impl FnOnce(&mut Value, &mut Value)) -> Result<(), &'static str> {
     let mut operation = query_request();
     let mut model: Value =
         serde_json::from_str(operation["binding"]["modelJson"].as_str().unwrap()).unwrap();
-    let command = model["modules"][0]["extensions"]["umf.tables"]["commands"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|command| command["id"] == "read_many")
-        .unwrap();
-    command["body"]["sql"] = json!(
-        "SELECT 'fixed' AS id FROM notes WHERE id = :note_id AND owner = :owner AND id = $1"
-    );
+    let tables = &mut model["modules"][0]["extensions"]["umf.tables"];
+    tables["commands"].as_array_mut().unwrap().iter_mut()
+        .find(|command| command["id"] == "read_many").unwrap()["body"]["sql"] = json!(sql);
+    mapping(&mut tables["tables"][0], &mut operation["binding"]["tables"][0]);
     repin(&mut operation, model);
     let request = json!({
         "version": "weft.table-query/0.1",
@@ -1709,10 +1703,94 @@ fn query_admission_refuses_unnamed_sql_placeholders() {
         "module": operation["module"],
         "operation": operation["operation"],
     });
-    let Err(error) =
-        weft_postgresql::table_query::PreparedQuery::prepare(&request.to_string())
-    else {
-        panic!("query with unnamed placeholder was admitted");
-    };
-    assert_eq!(error, "query SQL placeholders must be named");
+    weft_postgresql::table_query::PreparedQuery::prepare(&request.to_string()).map(drop)
+}
+fn rename_native_owner(table: &mut Value, bound: &mut Value) {
+    table["columns"][1]["name"] = json!("owner_native");
+    bound["columns"][1]["native"] = json!("owner_native");
+}
+#[test]
+fn query_admission_refuses_unnamed_sql_placeholders() {
+    assert_eq!(
+        prepare_query_sql(
+            "SELECT 'fixed' AS id FROM notes WHERE id = :note_id AND owner = :owner AND id = $1",
+            |_, _| {},
+        ),
+        Err("query SQL placeholders must be named"),
+    );
+}
+#[test]
+fn query_admission_refuses_references_outside_the_pinned_columns() {
+    const FILTER: &str = "n.id = :note_id AND n.owner = :owner";
+    for sql in [
+        format!("SELECT coalesce(missing, '') AS id FROM notes AS n WHERE {FILTER}"),
+        format!("SELECT coalesce(n.missing, '') AS id FROM notes AS n WHERE {FILTER}"),
+        format!("SELECT coalesce(demo.n.id, '') AS id FROM notes AS n WHERE {FILTER}"),
+        format!("SELECT coalesce((n.owner).missing, '') AS id FROM notes AS n WHERE {FILTER}"),
+        format!("SELECT coalesce(n.missing[1], '') AS id FROM notes AS n WHERE {FILTER}"),
+        format!("SELECT coalesce(\"ID\", '') AS id FROM notes AS n WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} AND missing = 'x'"),
+        format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} ORDER BY missing"),
+        format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} LIMIT (SELECT length(missing) FROM notes)"),
+        format!("SELECT 'x' AS id FROM (SELECT id, owner AS label FROM notes GROUP BY id, lower(label)) AS d, notes AS n WHERE {FILTER}"),
+        "SELECT coalesce(notes::text, '') AS id FROM notes WHERE id = :note_id AND owner = :owner".into(),
+        format!("SELECT coalesce(n::text, '') AS id FROM notes AS n WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} HAVING count(n.*) > 0"),
+        format!("WITH c AS (SELECT id AS k FROM notes) SELECT coalesce(c::text, '') AS id FROM c, notes AS n WHERE {FILTER}"),
+        format!("SELECT coalesce(d::text, '') AS id FROM (SELECT id AS k FROM notes) AS d, notes AS n WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM notes AS n JOIN (SELECT 'x' AS extra) AS e ON true
+                 JOIN (WITH c AS (SELECT extra AS k FROM notes) SELECT k FROM c) AS d ON true WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM (SELECT 'x' AS extra) AS e, (SELECT extra AS k FROM notes) AS d, notes AS n WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM (SELECT 'x' AS extra) AS e, notes AS n JOIN notes AS m ON extra = m.id WHERE {FILTER}"),
+        format!("WITH c AS (SELECT * FROM notes) SELECT 'x' AS id FROM c, notes AS n WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM notes AS n WHERE {FILTER} AND EXISTS (SELECT n.*)"),
+        format!("SELECT coalesce(j.b, '') AS id FROM (notes AS a CROSS JOIN notes AS c) AS j(a, b), notes AS n WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM notes AS n JOIN notes AS m USING (missing) WHERE {FILTER}"),
+        format!("SELECT 'x' AS id FROM notes AS n NATURAL JOIN notes AS m WHERE {FILTER}"),
+    ] {
+        assert_eq!(
+            prepare_query_sql(&sql, |_, _| {}),
+            Err("query column is not a pinned column of a relation in scope"),
+            "{sql}",
+        );
+    }
+    for value in ["missing", "owner_native", "notes::text"] {
+        assert_eq!(
+            prepare_query_sql(
+                &format!("SELECT coalesce({value}, '') AS id FROM notes WHERE id = :note_id AND owner = :owner"),
+                rename_native_owner,
+            ),
+            Err("query column is not a pinned column of a relation in scope"),
+            "{value}",
+        );
+    }
+}
+#[test]
+fn query_admission_accepts_references_to_pinned_and_derived_columns() {
+    for sql in [
+        "SELECT coalesce(id, '') AS id FROM notes WHERE notes.id = :note_id AND owner = :owner",
+        "SELECT coalesce(N.ID, '') AS id FROM notes AS n WHERE n.\"id\" = :note_id AND Owner = :owner",
+        "SELECT coalesce(n.a, '') AS id FROM notes AS n(a) WHERE a = :note_id AND owner = :owner",
+        "WITH c(k) AS (SELECT id, owner FROM notes), d AS (SELECT * FROM c)
+         SELECT coalesce(d.k, '') AS id FROM d WHERE k = :note_id AND d.owner = :owner",
+        "WITH notes AS (SELECT id AS k, lower(owner) FROM notes)
+         SELECT coalesce(k, '') AS id FROM notes WHERE k = :note_id AND lower = :owner",
+        "SELECT coalesce(d.k, '') AS id FROM (SELECT (n.id)::text, n.owner AS o FROM notes AS n) AS d(k)
+         WHERE k = :note_id AND o = :owner",
+        "SELECT coalesce(n.id, '') AS id FROM notes AS n CROSS JOIN LATERAL (SELECT n.owner AS o) AS d
+         WHERE n.id = :note_id AND o = :owner",
+        "SELECT coalesce(n.id, '') AS id FROM notes AS n JOIN notes AS m USING (id)
+         WHERE id = :note_id AND m.owner = :owner",
+        "SELECT coalesce(n.id, '') AS id FROM notes AS n WHERE n.id = :note_id
+         AND EXISTS (SELECT 1 FROM notes AS m WHERE m.id = n.id AND m.owner = :owner)",
+        "SELECT coalesce(d.id, '') AS id FROM
+         (SELECT id, lower(owner) AS label FROM notes GROUP BY id, label ORDER BY label) AS d
+         WHERE d.id = :note_id AND label = :owner ORDER BY id",
+        "SELECT coalesce(n.id, '') AS id FROM notes AS n WHERE n.id = :note_id AND n.owner = :owner
+         GROUP BY n.id HAVING count(*) > 0",
+        "SELECT coalesce(owner, '') AS id FROM notes AS owner WHERE id = :note_id AND owner = :owner",
+    ] {
+        assert_eq!(prepare_query_sql(sql, |_, _| {}), Ok(()), "{sql}");
+        assert_eq!(prepare_query_sql(sql, rename_native_owner), Ok(()), "renamed: {sql}");
+    }
 }

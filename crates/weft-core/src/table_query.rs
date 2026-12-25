@@ -16,6 +16,8 @@ use std::{
     sync::Arc,
 };
 
+mod columns;
+
 type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -741,6 +743,7 @@ fn admit_request(request: QueryIdentity, binding: Arc<Binding>, model: Arc<crate
     if selected_paths.is_empty() {
         return Err("query must select at least one declared table");
     }
+    columns::check(&query, &binding, &bound_table_positions)?;
     let max_rows = crate::security_literals::unsigned(&declaration["body"]["maxRows"])
         .map_err(|_| "query result bound invalid")?;
     if !(1..=1000).contains(&max_rows) {
