@@ -3,9 +3,9 @@ use crate::{error::{Diagnostic,Result},json::{checked_json,sha256},model::Catalo
 use serde::{Deserialize,Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap,BTreeSet};
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/security-query-profile-v0.1.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/security-query-profile-v0.1.schema.json")]
 struct ProfileSchema;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/security-query-profile-v0.2-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/security-query-profile-v0.2-candidate.schema.json")]
 struct RelationshipProfileSchema;
 fn fail()->Diagnostic{Diagnostic::new("WFT-SECURITY-QUERY-PROFILE","model","Security query profile admission refused")}
 #[derive(Debug,Deserialize)]

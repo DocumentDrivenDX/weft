@@ -7,16 +7,16 @@ pub(crate) fn validate_response_schema(value: &Value) -> bool {
     if value["interfaceVersion"] == "weft-compile/0.4.2" {
         static VALIDATOR042: std::sync::OnceLock<Option<jsonschema::Validator>> = std::sync::OnceLock::new();
         VALIDATOR042.get_or_init(|| {
-            let plan:Value=serde_json::from_str(include_str!("../../../docs/helix/02-design/contracts/logical-plan-v0.4.2.schema.json")).ok()?;
-            let response:Value=serde_json::from_str(include_str!("../../../docs/helix/02-design/contracts/compile-response-v0.4.2.schema.json")).ok()?;
+            let plan:Value=serde_json::from_str(include_str!("../schemas/contracts/logical-plan-v0.4.2.schema.json")).ok()?;
+            let response:Value=serde_json::from_str(include_str!("../schemas/contracts/compile-response-v0.4.2.schema.json")).ok()?;
             let registry=jsonschema::Registry::new().add("https://github.com/DocumentDrivenDX/weft/raw/main/docs/helix/02-design/contracts/logical-plan-v0.4.2.schema.json",plan).ok()?.prepare().ok()?;
             jsonschema::options().with_registry(&registry).build(&response).ok()
         }).as_ref().is_some_and(|validator|validator.is_valid(value))
     } else if value["interfaceVersion"] == "weft-compile/0.4.1" {
         static VALIDATOR041: std::sync::OnceLock<Option<jsonschema::Validator>> = std::sync::OnceLock::new();
         VALIDATOR041.get_or_init(|| {
-            let plan:Value=serde_json::from_str(include_str!("../../../docs/helix/02-design/contracts/logical-plan-v0.4.1.schema.json")).ok()?;
-            let response:Value=serde_json::from_str(include_str!("../../../docs/helix/02-design/contracts/compile-response-v0.4.1.schema.json")).ok()?;
+            let plan:Value=serde_json::from_str(include_str!("../schemas/contracts/logical-plan-v0.4.1.schema.json")).ok()?;
+            let response:Value=serde_json::from_str(include_str!("../schemas/contracts/compile-response-v0.4.1.schema.json")).ok()?;
             let registry=jsonschema::Registry::new().add("https://github.com/DocumentDrivenDX/weft/raw/main/docs/helix/02-design/contracts/logical-plan-v0.4.1.schema.json",plan).ok()?.prepare().ok()?;
             jsonschema::options().with_registry(&registry).build(&response).ok()
         }).as_ref().is_some_and(|validator|validator.is_valid(value))
@@ -24,11 +24,11 @@ pub(crate) fn validate_response_schema(value: &Value) -> bool {
         static VALIDATOR: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         VALIDATOR.get_or_init(|| {
     let plan: Value = serde_json::from_str(include_str!(
-        "../../../docs/helix/02-design/contracts/logical-plan-v0.4.schema.json"
+        "../schemas/contracts/logical-plan-v0.4.schema.json"
     ))
     .expect("committed plan04 schema");
     let response: Value = serde_json::from_str(include_str!(
-        "../../../docs/helix/02-design/contracts/compile-response-v0.4.schema.json"
+        "../schemas/contracts/compile-response-v0.4.schema.json"
     ))
     .expect("committed response04 schema");
     let registry=jsonschema::Registry::new().add("https://github.com/DocumentDrivenDX/weft/raw/main/docs/helix/02-design/contracts/logical-plan-v0.4.schema.json",plan).expect("fixed schema URI").prepare().expect("closed local schema resources");

@@ -13,15 +13,15 @@ pub struct Manifest {
     pub evidence: Vec<String>,
 }
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/backend-manifest-v0.3.schema.json"
+    path = "schemas/contracts/backend-manifest-v0.3.schema.json"
 )]
 struct Schema;
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/backend-manifest-v0.3.1.schema.json"
+    path = "schemas/contracts/backend-manifest-v0.3.1.schema.json"
 )]
 struct Schema041;
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/backend-manifest-v0.3.2.schema.json"
+    path = "schemas/contracts/backend-manifest-v0.3.2.schema.json"
 )]
 struct Schema042;
 pub fn validate_manifest_json(raw: &str) -> Result<Manifest> {

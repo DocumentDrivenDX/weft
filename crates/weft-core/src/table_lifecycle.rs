@@ -12,7 +12,7 @@ fn known_payload(value: &Value) -> bool {
     VALIDATOR
         .get_or_init(|| {
             let mut schema: Value = serde_json::from_str(include_str!(
-                "../../../spec/upstream/umf-tables-0.1.0.schema.json"
+                "../schemas/upstream/umf-tables-0.1.0.schema.json"
             ))
             .ok()?;
             close_declared_objects(&mut schema);
@@ -553,7 +553,7 @@ mod tests {
     #[test]
     fn related_association_source_is_closed_without_inventing_a_foreign_key() {
         let mut schema: Value = serde_json::from_str(include_str!(
-            "../../../spec/upstream/umf-tables-0.1.0.schema.json"
+            "../schemas/upstream/umf-tables-0.1.0.schema.json"
         )).unwrap();
         schema["$ref"] = json!("#/$defs/rowRule");
         for key in ["type", "properties", "required"] { schema.as_object_mut().unwrap().remove(key); }
@@ -572,7 +572,7 @@ mod tests {
     #[test]
     fn private_schema_closure_preserves_explicit_literal_map_keys() {
         let mut schema: Value = serde_json::from_str(include_str!(
-            "../../../spec/upstream/umf-tables-0.1.0.schema.json"
+            "../schemas/upstream/umf-tables-0.1.0.schema.json"
         ))
         .unwrap();
         schema["$ref"] = json!("#/$defs/literal");

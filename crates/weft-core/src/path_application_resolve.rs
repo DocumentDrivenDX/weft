@@ -254,7 +254,7 @@ mod tests {
     use serde_json::{json, Value};
 
     #[jsonschema::validator(
-        path = "../../docs/helix/02-design/contracts/logical-plan-v0.4.schema.json"
+        path = "schemas/contracts/logical-plan-v0.4.schema.json"
     )]
     struct Schema04;
 

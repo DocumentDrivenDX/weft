@@ -104,7 +104,7 @@ pub(crate) fn issue(context: &SecurityBackendContext<'_>) -> Result<SecuritySour
 mod tests {
     use super::*;
     #[jsonschema::validator(
-        path = "../../docs/helix/02-design/contracts/security-source-context-v0.1-candidate.schema.json"
+        path = "schemas/contracts/security-source-context-v0.1-candidate.schema.json"
     )]
     struct SourceContextSchema;
     #[test]

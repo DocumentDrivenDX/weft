@@ -49,10 +49,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.97.1 --profile minimal
-      - run: cargo +1.97.1 publish --dry-run --locked -p weft-model -p weft-expr -p weft-backend -p weft-postgresql-emit
-      - name: weft-core packages and has no umf-core
+      - run: cargo +1.97.1 publish --dry-run --locked -p weft-model -p weft-expr -p weft-backend -p weft-postgresql-emit -p weft-core
+      - name: weft-core has no umf-core
         run: |
-          cargo +1.97.1 package --locked --no-verify -p weft-core
           if cargo tree --locked -p weft-core | grep -E '^.*umf-(core|codegen)'; then
             echo "weft-core default features must not depend on umf-core" >&2
             exit 1

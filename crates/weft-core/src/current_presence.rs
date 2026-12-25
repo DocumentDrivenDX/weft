@@ -3,11 +3,11 @@ use crate::{application_lineage::ApplicationLineage,current_query_designation::{
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::collections::BTreeSet;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-presence-profile-v0.1-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-presence-profile-v0.1-candidate.schema.json")]
 struct ProfileSchema;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-presence-preparation-v0.1-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-presence-preparation-v0.1-candidate.schema.json")]
 struct ReportSchema;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-presence-native-input-v0.1-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-presence-native-input-v0.1-candidate.schema.json")]
 struct NativeSchema;
 const PROFILE:&str="weft.current-presence.designation-profile/0.1-candidate";
 const CAPABILITY:&str="tagged-current-projection";
