@@ -42,14 +42,19 @@ Weft ships no Go package. A cgo port of `bindings/go` over `libweft_ffi.a` would
 | Weft nightly `postgres` job | Builds the `weft-ffi` `cdylib` and loads `target/debug/libweft_ffi.so` through ctypes (`weft_call`, `weft_free`) | `tests/truss-host/pg18-admin.py`, `.github/workflows/ci.yml` |
 | `weft-ffi` unit tests | The shared host transcript through `weft_call` | `crates/weft-ffi/src/lib.rs` |
 | Release checks | `const Version` in `bindings/go/weft.go` | `scripts/check-release-version.py`, `AGENTS.md` |
-| Module map | `fn:weft_alloc`, `fn:weft_dealloc`, `scripts/build-go-weft-wasm.sh`, the `bindings/go` files | `docs/helix/02-design/module-boundaries.json` |
+| Module maps | `fn:weft_alloc`, `fn:weft_dealloc`, `scripts/build-go-weft-wasm.sh`, the `bindings/go` files; the `weft-ffi` dependency edge | `docs/helix/02-design/module-boundaries.json`; `scripts/checks/module-boundaries.json` (`"weft-ffi": ["weft-runtime"]`) |
+| Go test support | `crates/weft-ffi/examples/native_oracle.rs`, used only by `bindings/go/weft_test.go`; `/bindings/go/weft.wasm` in `.gitignore`; `crates/weft-ffi` as a workspace member in `Cargo.toml` | Weft repository |
+| Weft contracts | The `weft-ffi` C interface is a named exposure (`weft_call`, `weft_free`, `weft_truss_host_protocol`, `weft_alloc`, `weft_dealloc`, `weft.h`), and `weft_alloc`/`weft_dealloc` are described for Go hosts | CONTRACT-019, the "Exposure" paragraph and the paragraph before it; CONTRACT-020 slice table, row S9 |
+| Weft architecture | The crate list, the `crates/weft-ffi` row and the `bindings/go` row | `docs/helix/02-design/architecture.md` |
+| Truss Go programs, indirectly | `examples/go-batch-scale`, `examples/go-graph`, `scripts/measure-bulk-load/bulk-client` import the Weft module through `hosts/go` | Truss repository |
+| Truss contracts, by promise | Until a family moves, a host calls the Truss functions through Weft, which "exposes them in `weft-python`, `weft-wasm`, the Weft C ABI (`weft_call` and `weft_free`) and its crates"; the Go host is described as using the Weft C ABI (`weft-ffi`) through cgo. Truss does not call the C interface in code today | Truss CONTRACT-015, ADR-010 and `architecture.md` |
 
-No other consumer of the Go module is known. Its released tags are `bindings/go/v0.4.62` and `bindings/go/v0.4.63`. Both stay in the Go module proxy, so a consumer pinned to them keeps building after the source is removed.
+No other Go importer is known. The module's released tags are `bindings/go/v0.4.60`, `v0.4.61`, `v0.4.62` and `v0.4.63`. All stay in the Go module proxy, so a consumer pinned to one keeps building after the source is removed.
 
 ## End state
 
 - `bindings/go`, `scripts/build-go-weft-wasm.sh`, the `wasm32-unknown-unknown` build of `weft-ffi`, the Go step in the CI `rust` job, the Go version check in `scripts/check-release-version.py` and the Go line in `AGENTS.md` are gone.
-- No new `bindings/go/v*` tag is made.
+- No `bindings/go/v*` tag is made after R3. Until then each Weft release keeps tagging the module, so the Truss Go host keeps receiving Weft fixes and protocol additions while the replacement is built.
 - `weft_alloc` and `weft_dealloc` are gone: they exist only for WebAssembly hosts of `weft-ffi`, and none remains.
 - `weft-ffi` stays only while something in Weft needs it. Today that is the nightly `pg18-admin.py` probe, a Python test that could call the wheel's `call_truss_host_json` instead.
   - When that probe moves to the wheel, or when the Truss compile/check pairs move into the Truss storage crate (Truss ADR-015 D20), `weft-ffi` and `include/weft.h` retire too.
@@ -70,13 +75,13 @@ No other consumer of the Go module is known. Its released tags are `bindings/go/
 
 | Slice | Builds | Proof | Size | Depends on |
 |---|---|---|---|---|
-| R0 | ADR-003: Weft ships no Go interface; Go reaches Weft through UMF's C library per UMF SD-039; WebAssembly is for TypeScript only; `weft-ffi` is never linked into a Go binary. PRD FR-10, FEAT-003 and architecture rows updated to match | `specs:check` | S | Owner acceptance of this note |
-| R1 | Freeze: `bindings/go/README.md` says the package is deprecated, names UMF's Go package as the replacement, and says no further `bindings/go/v*` tags are made | `specs:check`, comment gate | S | R0 |
+| R0 | ADR-003: Weft ships no Go interface; Go reaches Weft through UMF's C library per UMF SD-039; WebAssembly is for TypeScript only; `weft-ffi` is never linked into a Go binary. PRD FR-10 and FEAT-003 say so, and the `bindings/go` row of `architecture.md` is marked deprecated | `specs:check` | S | The owner accepts ADR-003 |
+| R1 | Deprecate, without freezing: `bindings/go/README.md` says the package is deprecated, names UMF's Go package as the replacement, and says the module is still tagged with each Weft release until it is removed | `specs:check`, comment gate | S | R0 |
 | R2 | Move `tests/truss-host/pg18-admin.py` from ctypes over `libweft_ffi.so` to the installed wheel's `call_truss_host_json`, with the same cases and outputs | The nightly `postgres` job passes on a manual dispatch of the branch | S | R0 |
-| R3 | Remove the Go package and its build: `bindings/go`, `scripts/build-go-weft-wasm.sh`, the CI Go step, the Go version check and its `AGENTS.md` line, the `wasm32` `weft-ffi` build, `weft_alloc`, `weft_dealloc`, and the matching `module-boundaries.json` entries (regenerated with `bun run modules:check`) | `cargo test -p weft-ffi`, `modules:check`, `check-release-version.py` | S | Truss Go host no longer imports the Weft module (Truss G12, after UMF SD-039 slice 6) |
-| R4 | Retire `weft-ffi` and `include/weft.h` if nothing else in Weft needs them after R2 and R3; otherwise record what keeps it | `cargo test --workspace` for the affected crates, `modules:check` | S | R2, R3; Truss ADR-015 D20 |
+| R3 | Remove the Go package and its build: `bindings/go`, `scripts/build-go-weft-wasm.sh`, `crates/weft-ffi/examples/native_oracle.rs`, the `.gitignore` entry, the CI Go step, the Go version check and its `AGENTS.md` line, the `wasm32` `weft-ffi` build, `weft_alloc` and `weft_dealloc` with their CONTRACT-019 paragraph and exposure entries, the `bindings/go` row of `architecture.md`, and the matching `docs/helix/02-design/module-boundaries.json` entries (regenerated with `bun run modules:check`) | `cargo test -p weft-ffi`, `modules:check`, `check-release-version.py` | S | Truss Go host no longer imports the Weft module (Truss G12, after UMF SD-039 slice 6) |
+| R4 | Retire `weft-ffi` and `crates/weft-ffi/include/weft.h`: remove the crate and its workspace member, the `weft-ffi` edge in `scripts/checks/module-boundaries.json`, the C interface from the CONTRACT-019 exposure list and from CONTRACT-020 row S9, and the crate from the `architecture.md` crate list and rows. If something else in Weft still needs the crate, record what keeps it instead | `cargo test` for the affected crates, `modules:check`, `specs:check` | S | R2, R3; Truss ADR-015 D20; Truss CONTRACT-015 (and its ADR-010 and architecture text) no longer names the Weft C interface |
 
-R0 comes first. R1 and R2 can follow in either order. R3 waits for Truss to stop importing the module, so main never removes a package a released Truss host still builds from source. The Truss move itself, and the relocation of the Truss compile/check pairs, belong to Truss and UMF, and are named here only as dependencies.
+R1 to R4 do not start until ADR-003 has status accepted. Accepting it is the owner's decision, and merging a draft ADR-003 does not satisfy R0. R1 and R2 can follow in either order. R3 waits for Truss to stop importing the module, so main never removes a package a released Truss host still builds from source. The Truss move itself, and the relocation of the Truss compile/check pairs, belong to Truss and UMF, and are named here only as dependencies.
 
 ## Open for the owner
 
