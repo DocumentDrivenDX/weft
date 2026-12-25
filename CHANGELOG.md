@@ -4,6 +4,12 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+- Table-operation read programs bind the row limit as a parameter with source
+  kind `limit` and the value in `nativeLimit`, and the insert-batch guard is
+  bounded by the declared `batch.maxItems`, so one SQL text serves every read
+  size and batch item count. Do not release this until a UMF release binds the
+  `limit` source from `nativeLimit`: published `umf-access` 0.10.24 refuses it
+  (UMF pull request 430 binds it).
 - Table-query SQL admits only named `:parameter` placeholders. A placeholder
   written in the native `$n` form is refused when the query is prepared.
 - The READMEs now state that the Linux wheels are install-tested before publish

@@ -281,8 +281,11 @@ pub(super) fn compile(
     if !matches!(operation.call(), OperationCall::Batch { .. }) {
         return Ok(None);
     }
+    let max_items = operation.declaration()["batch"]["maxItems"]
+        .as_u64()
+        .ok_or("batch maxItems absent")?;
     ctes.push(format!(
-        "umf_batch_counts AS MATERIALIZED (SELECT pg_catalog.count(*) AS effects, COALESCE(pg_catalog.sum({}),0) AS frame_bytes FROM umf_batch_results AS m), umf_batch_guard AS MATERIALIZED (SELECT CASE WHEN effects <= (SELECT pg_catalog.count(*) FROM umf_batch_source) AND frame_bytes <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (effects - effects) END AS ok FROM umf_batch_counts)",
+        "umf_batch_counts AS MATERIALIZED (SELECT pg_catalog.count(*) AS effects, COALESCE(pg_catalog.sum({}),0) AS frame_bytes FROM umf_batch_results AS m), umf_batch_guard AS MATERIALIZED (SELECT CASE WHEN effects <= {max_items} AND frame_bytes <= 8388608 THEN 1::pg_catalog.int8 ELSE 1::pg_catalog.int8 / (effects - effects) END AS ok FROM umf_batch_counts)",
         size_terms.join(" + ")
     ));
     let mut final_projection = vec!["m.umf_input_ordinal".to_owned()];

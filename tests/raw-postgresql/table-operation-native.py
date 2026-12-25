@@ -26,6 +26,7 @@ from psycopg import sql
 import weft
 from umf_codegen import compile_table_deployment, compile_table_migration
 from umf_access.lifecycle import apply_table_migration, inspect_table_history
+from umf_access.unified.operation_values import native_batch_arguments
 from umf_access.unified import SyncSession, AsyncSession, SessionIdentity, SessionPolicy
 
 parser=argparse.ArgumentParser()
@@ -248,12 +249,13 @@ def arguments(artifact,row,call,index=0):
         source=sources[slot]
         if source['kind']=='input':value=artifact['nativeInputs'][index][source['parameter']]
         elif source['kind']=='after':value=artifact['nativeAfter'][source['index']]
+        elif source['kind']=='limit':value=artifact['nativeLimit']
         else:value=source['nativeValue']
         values.append(value)
     return tuple(values)
 
 
-def execute(connection,role,name,inputs=None,after=None,items=None,transaction_owner="adapter"):
+def execute(connection,role,name,inputs=None,after=None,items=None,transaction_owner="adapter",matrix=False):
     artifact,call=program(name,inputs,after,items)
     rows=[]
     identity=SessionIdentity("batch","scheduled") if role==cfg["batchRole"] else SessionIdentity("person","alice" if role==alice else "bob")
@@ -267,7 +269,11 @@ def execute(connection,role,name,inputs=None,after=None,items=None,transaction_o
     with session.open(identity,read_only=artifact['declaration']['body']['kind']=='read'):
         identity=connection.execute('SELECT current_user,rolsuper,rolbypassrls FROM pg_catalog.pg_roles WHERE rolname=current_user').fetchone()
         assert identity==(role,False,False)
-        for index,row in enumerate(call.get('items',[call.get('inputs',{})])):
+        if matrix:
+            assert artifact['nativeBatch']['dbapiSql']!=artifact['dbapiSql']
+            returned=connection.execute(artifact['nativeBatch']['dbapiSql'],native_batch_arguments(artifact)).fetchall()
+            rows.extend(row[1:] for row in returned)
+        for index,row in enumerate([] if matrix else call.get('items',[call.get('inputs',{})])):
             # Empty tuples still apply DBAPI percent escaping; no string formatting.
             returned=connection.execute(artifact['dbapiSql'],arguments(artifact,row,call,index)).fetchall()
             result=artifact['result']
@@ -288,8 +294,8 @@ def owner_input(role):return {'owner':{'string':role}}
 def create_input(key,role):return {'id':{'string':key},'owner':None if role is None else {'string':role}}
 
 
-def refuses(connection,role,name,inputs=None,items=None,error=psycopg.errors.InsufficientPrivilege):
-    try:execute(connection,role,name,inputs,items=items)
+def refuses(connection,role,name,inputs=None,items=None,error=psycopg.errors.InsufficientPrivilege,matrix=False):
+    try:execute(connection,role,name,inputs,items=items,matrix=matrix)
     except error:pass
     else:raise AssertionError('expected native refusal: '+name)
 
@@ -421,6 +427,16 @@ with psycopg.connect(admin_conninfo,autocommit=True) as admin:
         check('mixed-owner-person-bulk-rolls-back-earlier-items',execute(admin,alice,'read_count',owner_input(alice))==[('3',)])
         inserted=execute(admin,cfg['batchRole'],'create_batch',items=[create_input('c1',alice),create_input('c2',bob)])
         check('batch-preserves-ordered-item-results',inserted==[('c1',alice,1),('c2',bob,1)])
+        texts={program('create_batch',items=[create_input('t%d'%n,alice) for n in range(count)])[0]['nativeBatch']['dbapiSql'] for count in (1,2,3)}
+        check('matrix-text-is-one-for-every-item-count',len(texts)==1)
+        with admin.transaction(force_rollback=True):
+            batch=cfg['batchRole']
+            check('matrix-one-item-matches-item-program',execute(admin,batch,'create_batch',items=[create_input('m1',alice)],matrix=True,transaction_owner='caller')==[('m1',alice,1)])
+            check('matrix-preserves-ordered-item-results',execute(admin,batch,'create_batch',items=[create_input('m2',alice),create_input('m3',bob)],matrix=True,transaction_owner='caller')==[('m2',alice,1),('m3',bob,1)])
+            try:execute(admin,batch,'create_batch',items=[create_input('m4',alice),create_input('m4',alice)],matrix=True,transaction_owner='caller')
+            except psycopg.errors.UniqueViolation:pass
+            else:raise AssertionError('expected matrix duplicate refusal')
+            check('matrix-duplicate-rolls-back-earlier-items',execute(admin,batch,'create_batch',items=[create_input('m4',alice)],matrix=True,transaction_owner='caller')==[('m4',alice,1)])
         check('batch-created-person-row-obeys-rls',execute(admin,bob,'read_count',owner_input(alice))==[('0',)])
         check('person-delete-returning-empty-still-proves-count',execute(admin,alice,'remove',{'id':{'string':'c1'}})==[(1,)])
         with admin.transaction(force_rollback=True):

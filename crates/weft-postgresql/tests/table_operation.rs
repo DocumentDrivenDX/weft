@@ -634,7 +634,7 @@ fn plain_insert_batch_emits_ordered_insert_only_merge_with_source_ordinals() {
     assert_eq!(batch["dbapiParameterOrder"], json!(["nativeRows"]));
     let sql = batch["sql"].as_str().unwrap();
     assert!(sql.contains("jsonb_array_elements($1::pg_catalog.jsonb) WITH ORDINALITY"));
-    assert!(sql.contains("effects <= (SELECT pg_catalog.count(*) FROM umf_batch_source)"));
+    assert!(sql.contains("effects <= 100 AND frame_bytes"));
     assert!(sql.contains("MERGE INTO"));
     assert!(sql.contains("ON FALSE WHEN NOT MATCHED THEN INSERT"));
     assert!(sql.contains("ORDER BY umf_input_ordinal"));
