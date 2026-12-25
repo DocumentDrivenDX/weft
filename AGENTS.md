@@ -21,7 +21,7 @@ Databricks). Rust core in `crates/`, Python bindings in `crates/weft-python`, WA
 - Python bindings share the Rust core. No JavaScript sidecar for the Python API.
 - Release: bump the version in `pyproject.toml`, `crates/weft-python/pyproject.toml` and
   `Cargo.toml` (`[workspace.package]` and the four shared-crate pins in
-  `[workspace.dependencies]`), add a `CHANGELOG.md` section, then push tag `vX.Y.Z`
+  `[workspace.dependencies]`) and the `Version` const in `bindings/go/weft.go`, add a `CHANGELOG.md` section, then push tag `vX.Y.Z`
   from main. The tag publishes the wheel to PyPI and the shared crates to crates.io.
   `scripts/check-release-version.py` enforces agreement.
 - Only claim what CI tests; label the rest experimental.

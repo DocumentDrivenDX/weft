@@ -32,7 +32,8 @@ Truss/PostgreSQL. A third synthetic backend is required to prove extensibility.
 
 ## Containers and Components
 
-Proposed crates: `weft-core`, `weft-python`, `weft-wasm`, `weft-conformance`.
+Crates: `weft-model`, `weft-expr`, `weft-backend`, `weft-postgresql-emit`, `weft-core`,
+`weft-databricks`, `weft-postgresql`, `weft-runtime`, `weft-python`, `weft-wasm`, `weft-ffi`.
 Backend-author packages implement CONTRACT-002; Weft integration fixtures/test
 harnesses belong here, while storage ownership stays in the sibling repositories.
 Initial backend distribution location is an open packaging decision; compiler
@@ -114,9 +115,8 @@ never establishes semantic conformance.
 | `crates/weft-runtime` | Explicit feature-selected compiler composition and portable entrypoint | `compile_json`; explicit `implicit_arithmetic::compile_json` | `weft-core`, Databricks/PostgreSQL adapters, backend probe | Python/WASM wrappers, storage/host implementations |
 | `crates/weft-python` | Thin native Python translation | Python `compile_json`; explicitly built `compile_paths_keys_json` and `compile_implicit_arithmetic_json` | `weft-runtime`; locked PyO3 | Direct core/adapters, browser wrapper, storage |
 | `crates/weft-wasm` | Thin browser/WASM translation | WASM `compile_json`; explicitly built `compile_paths_keys_json` and `compile_implicit_arithmetic_json` | `weft-runtime`; locked wasm-bindgen | Direct core/adapters, Python wrapper, storage |
-| `spikes/b001/core` | Historical isolated foundation | Spike compiler exports | Locked external dependencies only | Active compiler/adapters/runtime |
-| `spikes/b001/python` | Historical native spike wrapper | Spike Python exports | `weft-spike-core`; locked PyO3 | Active compiler/runtime and other wrappers |
-| `spikes/b001/wasm` | Historical browser spike wrapper | Spike WASM exports | `weft-spike-core`; locked wasm-bindgen | Active compiler/runtime and other wrappers |
+| `crates/weft-ffi` | C ABI translation over `weft-runtime`; header at `crates/weft-ffi/include/weft.h` | C `call_json` entrypoint | `weft-runtime` | Direct core/adapters, storage |
+| `bindings/go` | Experimental Go binding that loads the `weft-ffi` module built for wasm32 under wazero (`scripts/build-go-weft-wasm.sh`; tested in CI) | Go package `weft` | `weft-ffi` wasm module | Direct core/adapters, storage |
 
 For the separately selected CONTRACT-005 paths-keys profile, core Plan04 and
 Backend03 own immutable logical views and exact descriptor/obligation admission;

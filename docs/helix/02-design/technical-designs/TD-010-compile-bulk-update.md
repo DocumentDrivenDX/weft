@@ -80,7 +80,7 @@ New profiles are opt-in; existing action/read/group behavior remains intact. Dis
 
 ## Implementation Sequence
 
-1. Create the planned red tests in `tests/mutation/compile.rs` with canonical citations.
+1. Create the planned red tests in `tests/mutation/compiler.rs` with canonical citations.
 2. Implement contract-owned pure/component behavior in the named source files.
 3. Integrate original dependency boundaries and run portable/native witnesses.
 4. Retain exact versions, failed attempts, residual gaps and verified source correspondence.

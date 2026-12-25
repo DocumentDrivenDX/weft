@@ -2,10 +2,7 @@
 
 Direction, not commitments. Nothing here is claimed as supported until CI tests it.
 
-- Keep the UMF tag current (0.4.59 consumes `umf-v0.10.11`).
-- Publish `umf-weft` to PyPI from the tag-driven release workflow; retire the `weft-sql` name.
-- Run the native PostgreSQL 18.6 table-operation test in nightly CI against released
-  `umf-access` and `umf-codegen` (the packages are not yet on PyPI at the required version).
+- Keep the UMF tag current; the nightly `umf-latest` job tests the newest release.
 - Broaden the generated read algebra beyond the current v6 to v8 shapes (more query
   forms, grouped and joined reads) with conformance cases for each.
 - Security policy lowering for Truss reads (row and column authorization expressed in the plan).
