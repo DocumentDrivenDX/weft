@@ -314,6 +314,24 @@ jobs:
           python -m venv "$RUNNER_TEMP/copy-venv"
           "$RUNNER_TEMP/copy-venv/bin/pip" install "$RUNNER_TEMP"/copy-wheel/*.whl 'psycopg[binary]==3.3.10'
           "$RUNNER_TEMP/copy-venv/bin/python" tests/truss-host/pg18-copy.py
+      - uses: actions/checkout@v4
+        with:
+          repository: DocumentDrivenDX/truss
+          ref: v0.3.0
+          path: .cache/truss
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - name: Truss install, acceptance and grant parity
+        env:
+          UV_FIND_LINKS: https://github.com/DocumentDrivenDX/pgserver/releases/expanded_assets/pg18.6-pgv0.8.6-r2
+        run: |
+          cargo build --locked -p weft-ffi
+          py="$RUNNER_TEMP/copy-venv/bin/python"
+          uv pip install --python "$py" './.cache/truss/packages/python[local,native]' pgserver-pg18==18.6.1
+          "$py" .cache/truss/scripts/build-go-runtime.py
+          for mode in allow forbid; do
+            "$py" tests/truss-host/pg18-admin.py .cache/truss target/debug/libweft_ffi.so "$mode"
+          done
       - name: Native table operations
         run: |
           pip install maturin==1.9.6 'umf-access>=0.10.11,<0.11' 'umf-codegen>=0.10.11,<0.11' 'psycopg[binary]==3.2.13' 'pydantic==2.13.5'
