@@ -754,6 +754,31 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
     }
     Ok(program)
 }
+fn contract_program(program: &Value, matrix: bool) -> Result<Value> {
+    let source = if matrix { &program["nativeBatch"] } else { program };
+    let take = |value: &Value, member: &str| -> Result<Value> {
+        match value.get(member) {
+            Some(member) if !member.is_null() => Ok(member.clone()),
+            _ => Err("operation program member absent"),
+        }
+    };
+    let mut result = take(program, "result")?;
+    result
+        .as_object_mut()
+        .ok_or("operation program shape differs")?
+        .remove("maxRows");
+    Ok(json!({
+        "dbapiSql":take(source, "dbapiSql")?,
+        "nativeDescriptionSql":take(source, "sql")?,
+        "dbapiParameterOrder":take(source, "dbapiParameterOrder")?,
+        "parameterSources":take(program, "parameterSources")?,
+        "outputs":take(program, "outputs")?,
+        "result":result,
+        "obligations":take(program, "obligations")?,
+        "transport":take(program, "transport")?,
+        "version":take(program, "version")?,
+    }))
+}
 pub struct PreparedOperationModule {
     inner: weft_core::table_operation::PreparedOperationModule,
     query_module: std::sync::OnceLock<
@@ -771,9 +796,17 @@ impl PreparedOperationModule {
         })
     }
     pub fn prepare_operation(&self, operation: &str) -> Result<PreparedOperation> {
-        self.inner
-            .prepare_operation(operation)
-            .map(|inner| PreparedOperation { inner })
+        let inner = self.inner.prepare_operation(operation)?;
+        if inner
+            .parameter_carriers()?
+            .iter()
+            .map(|(_, carrier)| carrier)
+            .chain(inner.cursor_carriers().iter())
+            .any(|carrier| *carrier == Carrier::LocalTimestamp)
+        {
+            return Err("operation carrier unsupported");
+        }
+        Ok(PreparedOperation { inner })
     }
     pub fn prepare_query(&self, operation: &str) -> Result<super::table_query::PreparedQuery> {
         let module = self.query_module.get_or_init(|| {
@@ -831,21 +864,14 @@ impl PreparedOperation {
         }
         let declaration = self.inner.declaration();
         let body = &declaration["body"];
-        if self
-            .inner
-            .parameter_carriers()?
-            .iter()
-            .any(|(_, carrier)| *carrier == Carrier::LocalTimestamp)
-        {
-            return Err("operation carrier unsupported");
-        }
+        let read = body["kind"] == "read";
         let inputs: serde_json::Map<String, Value> = self
             .inner
             .parameter_carriers()?
             .iter()
             .map(|(id, carrier)| (id.clone(), witness(carrier)))
             .collect();
-        let page = body["kind"] == "read" && body["result"] == "page";
+        let page = read && body["result"] == "page";
         let batch = !declaration["batch"].is_null();
         let mut calls = vec![("single", json!({"kind":"single","inputs":inputs}))];
         if page {
@@ -861,24 +887,23 @@ impl PreparedOperation {
         let mut shapes = serde_json::Map::new();
         for (name, call) in calls {
             let mut invocation = json!({"call":call});
-            if body["kind"] != "read" {
+            if !read {
                 invocation["idempotencyKey"] = json!("export-witness");
             }
-            let operation = self.inner.bind_json(&invocation.to_string())?;
-            let mut program = compile_admitted(&operation, true)?;
-            let object = program.as_object_mut().ok_or("operation program shape differs")?;
-            for member in ["nativeInputs", "nativeAfter", "nativeLimit", "idempotencyKey"] {
-                object.remove(member);
+            let operation = self.inner.bind_shape_json(&invocation.to_string())?;
+            let program = compile_admitted(&operation, true)?;
+            if name == "batch" {
+                shapes.insert("item".to_owned(), contract_program(&program, false)?);
+                if program.get("nativeBatch").is_some() {
+                    shapes.insert("matrix".to_owned(), contract_program(&program, true)?);
+                }
+            } else {
+                shapes.insert(name.to_owned(), contract_program(&program, false)?);
             }
-            object["result"].as_object_mut().ok_or("operation program shape differs")?.remove("maxRows");
-            shapes.insert(name.to_owned(), program);
         }
         Ok(json!({
-            "version":"weft.prepared-operation/0.1",
-            "status":"exported",
-            "kind":body["kind"],
+            "kind":if read {"read"} else {"write"},
             "declaration":declaration,
-            "declarationDigest":self.inner.declaration_digest(),
             "shapes":shapes,
         }))
     }

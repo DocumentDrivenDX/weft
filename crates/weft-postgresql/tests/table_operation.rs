@@ -1778,44 +1778,100 @@ fn insert_batch_text_is_identical_for_every_item_count() {
     assert_eq!(texts.len(), 1);
 }
 
+fn program_schema() -> jsonschema::Validator {
+    let schema: Value = serde_json::from_str(include_str!(
+        "../../../tests/vectors/prepared-tables-1.program.schema.json"
+    ))
+    .unwrap();
+    jsonschema::validator_for(&schema).unwrap()
+}
 #[test]
-fn export_gives_one_program_per_call_shape_matching_bind_json_text() {
+fn export_gives_contract_programs_for_every_shape_equal_to_bound_calls() {
     let r = request("read_page");
     let module = weft_postgresql::table_operation::PreparedOperationModule::prepare(
         &json!({"version":"weft.table-operation-module/0.1","target":r["target"],
                 "binding":r["binding"],"module":r["module"]}).to_string()).unwrap();
+    let validator = program_schema();
     let expected = [
-        ("read_many", vec!["single"]),
-        ("read_one", vec!["single"]),
-        ("read_optional", vec!["single"]),
-        ("read_page", vec!["single", "single+after"]),
-        ("read_count", vec!["single"]),
-        ("create", vec!["single"]),
-        ("rename", vec!["single"]),
-        ("remove", vec!["single"]),
-        ("put_ignore", vec!["single"]),
-        ("put_update", vec!["single"]),
-        ("create_batch", vec!["single", "batch"]),
+        ("read_many", "read", vec!["single"]),
+        ("read_one", "read", vec!["single"]),
+        ("read_optional", "read", vec!["single"]),
+        ("read_page", "read", vec!["single", "single+after"]),
+        ("read_count", "read", vec!["single"]),
+        ("create", "write", vec!["single"]),
+        ("rename", "write", vec!["single"]),
+        ("remove", "write", vec!["single"]),
+        ("put_ignore", "write", vec!["single"]),
+        ("put_update", "write", vec!["single"]),
+        ("create_batch", "write", vec!["item", "matrix", "single"]),
     ];
-    for (id, shapes) in expected {
+    for (id, kind, shapes) in expected {
         let operation = module.prepare_operation(id).unwrap();
         let entry: Value = serde_json::from_str(&operation.export_json()).unwrap();
-        assert_eq!(entry["status"], "exported", "{id}: {entry}");
+        assert_eq!(entry["kind"], kind, "{id}: {entry}");
+        let mut keys: Vec<_> = entry.as_object().unwrap().keys().cloned().collect();
+        keys.sort();
+        assert_eq!(keys, ["declaration", "kind", "shapes"], "{id}");
         let names: Vec<_> = entry["shapes"].as_object().unwrap().keys().cloned().collect();
         let mut want: Vec<String> = shapes.iter().map(|s| s.to_string()).collect();
         want.sort();
         assert_eq!(names, want, "{id}");
         for (name, program) in entry["shapes"].as_object().unwrap() {
-            for member in ["nativeInputs", "nativeAfter", "nativeLimit", "idempotencyKey"] {
-                assert!(program.get(member).is_none(), "{id}/{name}/{member}");
-            }
-            assert!(program["result"].get("maxRows").is_none());
-            assert!(program["dbapiSql"].is_string());
+            let mut program = program.clone();
+            assert!(program["obligations"].is_object(), "{id}/{name}");
+            program["obligations"] = json!([]);
+            program["programDigest"] = json!("0".repeat(64));
+            let errors: Vec<_> = validator.iter_errors(&program).map(|e| e.to_string()).collect();
+            assert!(errors.is_empty(), "{id}/{name}: {errors:?}");
         }
-        let single = &entry["shapes"]["single"];
-        let bound: Value = serde_json::from_str(&operation.bind_json(&json!({"inputs":request(id)["call"]["inputs"].clone()}).to_string())).unwrap();
-        if bound["status"] == "compiled" && id != "create_batch" {
-            assert_eq!(single["sql"], bound["sql"], "{id}");
+        let inputs = request(id)["call"]["inputs"].clone();
+        let inputs = if inputs.is_null() { request(id)["call"]["items"][0].clone() } else { inputs };
+        let mut calls = vec![("single", json!({"call":{"kind":"single","inputs":inputs}}))];
+        if id == "read_page" {
+            calls.push(("single+after", json!({"call":{"kind":"single","inputs":inputs,"after":[{"string":"n1"}]}})));
+        }
+        if id == "create_batch" {
+            calls.push(("item", json!({"call":{"kind":"batch","items":[inputs.clone(), inputs.clone()]}})));
+            calls.push(("matrix", json!({"call":{"kind":"batch","items":[inputs.clone(), inputs.clone()]}})));
+        }
+        for (name, mut call) in calls {
+            if kind == "write" { call["idempotencyKey"] = json!("k"); }
+            let bound: Value = serde_json::from_str(&operation.bind_json(&call.to_string())).unwrap();
+            assert_eq!(bound["status"], "compiled", "{id}/{name}: {bound}");
+            let program = &entry["shapes"][name];
+            if name == "matrix" {
+                assert_eq!(program["dbapiSql"], bound["nativeBatch"]["dbapiSql"]);
+                assert_eq!(program["nativeDescriptionSql"], bound["nativeBatch"]["sql"]);
+                assert_eq!(program["dbapiParameterOrder"], bound["nativeBatch"]["dbapiParameterOrder"]);
+            } else {
+                assert_eq!(program["dbapiSql"], bound["dbapiSql"], "{id}/{name}");
+                assert_eq!(program["nativeDescriptionSql"], bound["sql"], "{id}/{name}");
+                assert_eq!(program["dbapiParameterOrder"], bound["dbapiParameterOrder"], "{id}/{name}");
+            }
+            assert_eq!(program["parameterSources"], bound["parameterSources"], "{id}/{name}");
         }
     }
+}
+#[test]
+fn export_does_not_refuse_parameters_whose_domain_excludes_the_witness() {
+    let r = request("read_many");
+    let mut model: Value = serde_json::from_str(r["binding"]["modelJson"].as_str().unwrap()).unwrap();
+    let owner = model["modules"][0]["elements"]
+        .as_array_mut().unwrap().iter_mut().find(|e| e["id"] == "owner").unwrap();
+    owner["allowedValues"] = json!([{"string":"red"},{"string":"blue"}]);
+    let text = model.to_string();
+    let mut binding = r["binding"].clone();
+    binding["modelJson"] = json!(text);
+    binding["modelSha256"] = json!(weft_core::json::sha256(text.as_bytes()));
+    let module = weft_postgresql::table_operation::PreparedOperationModule::prepare(
+        &json!({"version":"weft.table-operation-module/0.1","target":r["target"],"binding":binding,"module":r["module"]}).to_string()).unwrap();
+    let operation = module.prepare_operation("read_many").unwrap();
+    let entry: Value = serde_json::from_str(&operation.export_json()).unwrap();
+    assert_eq!(entry["kind"], "read", "{entry}");
+    let red = operation.bind_json(&json!({"call":{"kind":"single","inputs":{"owner":{"string":"red"}}}}).to_string());
+    let red: Value = serde_json::from_str(&red).unwrap();
+    assert_eq!(red["status"], "compiled", "{red}");
+    assert_eq!(red["dbapiSql"], entry["shapes"]["single"]["dbapiSql"]);
+    let green = operation.bind_json(&json!({"call":{"kind":"single","inputs":{"owner":{"string":"green"}}}}).to_string());
+    assert!(green.contains("blocked"), "{green}");
 }

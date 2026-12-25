@@ -160,6 +160,21 @@ impl PreparedOperation {
         call: OperationCall,
         idempotency_key: Option<String>,
     ) -> Result<AdmittedOperation> {
+        self.bind_with(call, idempotency_key, true)
+    }
+    pub fn bind_shape(
+        &self,
+        call: OperationCall,
+        idempotency_key: Option<String>,
+    ) -> Result<AdmittedOperation> {
+        self.bind_with(call, idempotency_key, false)
+    }
+    fn bind_with(
+        &self,
+        call: OperationCall,
+        idempotency_key: Option<String>,
+        check_domains: bool,
+    ) -> Result<AdmittedOperation> {
         let declaration_max = self.static_operation.declared_max_rows;
         let max_rows = match (
             &call,
@@ -198,8 +213,16 @@ impl PreparedOperation {
             idempotency_key,
             max_rows,
         };
-        validation::validate_call(&bound)?;
+        validation::validate_call(&bound, check_domains)?;
         Ok(bound)
+    }
+    pub fn bind_shape_json(&self, raw: &str) -> Result<AdmittedOperation> {
+        let request: OperationBindRequest = serde_json::from_value(
+            crate::json::checked_json(raw)
+                .map_err(|_| "operation invocation JSON invalid or duplicate")?,
+        )
+        .map_err(|_| "operation invocation shape differs")?;
+        self.bind_shape(request.call, request.idempotency_key)
     }
     pub fn bind_json(&self, raw: &str) -> Result<AdmittedOperation> {
         if raw.len() > 4_194_304 {
