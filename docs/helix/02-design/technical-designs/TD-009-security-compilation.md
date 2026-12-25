@@ -31,7 +31,7 @@ CONTRACT-007 and authored UMF policy/ontology meaning govern the foundation.
 US-009-AC1–AC4 remain open for full product acceptance. B-009 R5 provides precise
 reviewed specifications plus bounded executable SMT checks of selected foundation
 properties; it does not claim arbitrary compiler refinement or native enforcement.
-Use `z3-solver==4.15.4.0`, pinned in host-only reliability requirements. Z3 checks
+Use `z3-solver==4.15.4.0`. Z3 checks
 negated safety formulas for UNSAT and explicit success/failure witnesses for SAT;
 unknown, timeout, missing solver or mismatched version fails the assurance gate.
 [Official Z3 guide](https://microsoft.github.io/z3guide/programming/Z3%20Python/Introduction/)
@@ -103,17 +103,6 @@ at low execution cost but cannot prove larger populations, native custody or
 arbitrary policy semantics. Withdraw a property claim when its mapping changes;
 keep public activation blocked until separately governed native acceptance passes.
 
-## R5 executable gate
-
-`python scripts/reliability/gate.py` consumes CONTRACT-008 configuration. It runs
-the pinned solver and exact selected Rust correspondence tests; missing tools,
-unknown/timeout, mismatched solver versions, zero/ignored/failed selected tests
-or an altered oracle fail qualification. `formal.py` contains separate authored
-tables and implementation abstractions, negated UNSAT checks, SAT witnesses and
-deliberately broken permit/withheld counterexamples. Host-only dependencies
-remain outside the core. Retained evidence maps each stable property to its
-actual code, test and fixture fingerprints; no full FR19–22 acceptance is claimed.
-
 ## Remaining protected-read realization — 2026-10-10
 
 The B-008 continuation in the implementation plan sequences remaining
@@ -135,8 +124,7 @@ complete scan-action-rule inventory and ordered resolved outputs. Backends own
 physical mappings, interpreted coverage and SQL/result carriers. Hosts own
 original actors, complete private-fact issuers/current cuts, installed inventory,
 publication and final release. Boundary changes precede feature code and run
-`bun run modules:check`; operational configuration follows CONTRACT-008 outside
-core. Existing B-009 scoped concern overrides require review on activation.
+`bun run modules:check`. Existing B-009 scoped concern overrides require review on activation.
 
 The compiler must retain all selected requirements, including unsupported
 COUNT/SUM/relationship cases, and refuse incomplete coverage. Conservative

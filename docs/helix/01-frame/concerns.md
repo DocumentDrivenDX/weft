@@ -24,8 +24,6 @@ ddx:
 | Bounded untrusted processing | Project-local | all | Input limits, no fetching/code loading, deterministic diagnostics and cancellation boundary |
 | Evidence and conformance | Project-local | all | Independent expected results; real native execution; version/subset qualifications |
 | modularity-and-encapsulation | baseline-policy; handwritten Rust/TypeScript/Python present; owner: Weft owner | all | TD-008 boundary adoption/checker R1/R2; language visibility; semantic ownership review; no baseline exclusions |
-| rust-cargo | Owner-requested configuration adoption; owner: Weft owner | all | Centralized host configuration and pinned toolchain wrapper; explicit scoped overrides below |
-| o11y-otel | Owner-requested diagnostics adoption; owner: Weft owner | all | Host runner only; OTel mapping, real receiver proof, privacy/bounds/loss/retrieval; exact versions governed before implementation |
 | formal-methods | Owner-requested assurance adoption; owner: Weft owner | all | TD-009 executable analysis for finite composition; precise specification for activation/custody; no native/refinement proof |
 
 ## Project Overrides
@@ -40,26 +38,13 @@ of a working Rust implementation; the embedding gate can revise tool choices.
 
 Authority: owner-requested reliability remediation, B-009 and accepted ADR-001/002.
 Owner: Weft owner. Review/removal trigger: source boundary changes, activation or
-release of security, a new configuration/diagnostic surface, or platform expansion.
+release of security, or platform expansion.
 
 - **modularity-and-encapsulation:** Applies to all handwritten code. Existing
   source has no complete boundary map/checker; R1/R2 are bounded baseline adoption
   work. R2 must supply architecture map, allowed/forbidden edges, construction
   policy and real controls before dependent feature work. No exception or widened
   baseline hides an existing/new violation; semantic checks remain review-owned.
-- **rust-cargo:** Adopt central validated configuration and pinned invocation for
-  B-009 host tooling. Compiler libraries stay pure with explicit request inputs.
-  Existing Rust 1.90.0/edition 2021 follows ADR-001; the older workspace's entire
-  lint/error-library/profile/edition/dependency-policy migration is outside B-009.
-  Do not claim the full shipped stack checklist is met. Host tools use typed Python
-  dataclass configuration and stdlib structured logging rather than adding Rust
-  figment/secrecy for Python-owned runner IO. Alternative verification: precedence,
-  unknown/malformed/missing keys, no ops defaults, privacy and pinned version tests.
-  New compiler code introduces no ambient config and retains local Rust checks.
-- **o11y-otel:** Applies to runner lifecycle signals, not deterministic compiler
-  operations. No service sidecar/SLO or deployed file rotation applies. Outside
-  actual spans omit trace/span IDs. Receiver mapping and all-sink privacy/failure
-  controls must pass before calling the optional export integration verified.
 - **formal-methods:** Executable analysis for selected finite composition/disclosure
   properties; precise specification for activation/custody and host assumptions.
   TD-009 records state, safety, bounds and exclusions. Risk is unsafe promotion of
