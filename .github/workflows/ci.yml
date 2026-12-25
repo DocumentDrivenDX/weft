@@ -23,6 +23,7 @@ env:
   # The decimal-domain test takes ~11 minutes at opt-level 0.
   CARGO_PROFILE_TEST_OPT_LEVEL: '1'
   CARGO_PROFILE_DEV_OPT_LEVEL: '1'
+  CARGO_PROFILE_DEV_DEBUG: '0'
 
 jobs:
   size:
@@ -53,7 +54,14 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace --locked
+      # The nightly features job runs the skipped tests.
+      - run: >-
+          cargo test --workspace --locked --
+          --skip generated_decimal_domains
+          --skip generated_hostile_json_and_multi_statement_inputs
+          --skip generated_integer_domains
+          --skip generated_unicode_retention_pins_and_selected_meaning
+          --skip original_decimal_domains_compile_both_storage_homes
       - uses: actions/setup-go@v5
         with:
           go-version-file: bindings/go/go.mod
