@@ -731,7 +731,7 @@
           "kind": "normal",
           "optional": true,
           "source": "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.24",
-          "req": "*",
+          "req": "=0.10.24",
           "rename": null,
           "target": null,
           "features": [],
@@ -743,7 +743,7 @@
           "kind": "normal",
           "optional": true,
           "source": "git+https://github.com/DocumentDrivenDX/umf.git?tag=umf-v0.10.24",
-          "req": "*",
+          "req": "=0.10.24",
           "rename": null,
           "target": null,
           "features": [
