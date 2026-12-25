@@ -50,6 +50,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.97.1 --profile minimal
       - run: cargo +1.97.1 publish --dry-run --locked -p weft-model -p weft-expr -p weft-backend -p weft-postgresql-emit
+      - name: weft-core packages and has no umf-core
+        run: |
+          cargo +1.97.1 package --locked --no-verify -p weft-core
+          if cargo tree --locked -p weft-core | grep -E '^.*umf-(core|codegen)'; then
+            echo "weft-core default features must not depend on umf-core" >&2
+            exit 1
+          fi
 
   rust:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -396,6 +403,7 @@ jobs:
           echo "UMF tag: $tag"
           test -n "$tag"
           sed -i -E "/umf\.git/ s/tag *= *\"[^\"]*\"/tag = \"$tag\"/" Cargo.toml crates/weft-core/Cargo.toml crates/weft-runtime/Cargo.toml
+          sed -i -E "/^umf-(core|codegen) *=/ s/version *= *\"=[^\"]*\"/version = \"=${tag#umf-v}\"/" crates/weft-core/Cargo.toml
           cargo update --workspace
       # The tag step above going red means upstream moved; it tells the maintainer to bump
       # the tag. This step compiles the production raw-postgresql-reads path (weft-core
