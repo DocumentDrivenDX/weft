@@ -132,6 +132,17 @@ pub struct StaticOperation {
     batch_insert_scope_eligible: bool,
     cursor_fields: Vec<OperationField>,
 }
+/// An operation bound with witness values whose per-value domain checks were skipped.
+/// It cannot be passed where an admitted operation is required; it exists only to lower a call shape for export.
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct ShapeOperation(AdmittedOperation);
+impl ShapeOperation {
+    #[doc(hidden)]
+    pub fn lower_shape_with<R>(&self, lower: impl FnOnce(&AdmittedOperation) -> R) -> R {
+        lower(&self.0)
+    }
+}
 #[derive(Debug)]
 pub struct AdmittedOperation {
     identity: OperationIdentity,
@@ -161,13 +172,6 @@ impl PreparedOperation {
         idempotency_key: Option<String>,
     ) -> Result<AdmittedOperation> {
         self.bind_with(call, idempotency_key, true)
-    }
-    pub fn bind_shape(
-        &self,
-        call: OperationCall,
-        idempotency_key: Option<String>,
-    ) -> Result<AdmittedOperation> {
-        self.bind_with(call, idempotency_key, false)
     }
     fn bind_with(
         &self,
@@ -216,13 +220,15 @@ impl PreparedOperation {
         validation::validate_call(&bound, check_domains)?;
         Ok(bound)
     }
-    pub fn bind_shape_json(&self, raw: &str) -> Result<AdmittedOperation> {
+    #[doc(hidden)]
+    pub fn bind_shape_for_export_only_json(&self, raw: &str) -> Result<ShapeOperation> {
         let request: OperationBindRequest = serde_json::from_value(
             crate::json::checked_json(raw)
                 .map_err(|_| "operation invocation JSON invalid or duplicate")?,
         )
         .map_err(|_| "operation invocation shape differs")?;
-        self.bind_shape(request.call, request.idempotency_key)
+        self.bind_with(request.call, request.idempotency_key, false)
+            .map(ShapeOperation)
     }
     pub fn bind_json(&self, raw: &str) -> Result<AdmittedOperation> {
         if raw.len() > 4_194_304 {

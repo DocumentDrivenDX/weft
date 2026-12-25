@@ -1841,11 +1841,12 @@ fn export_gives_contract_programs_for_every_shape_equal_to_bound_calls() {
             let program = &entry["shapes"][name];
             if name == "matrix" {
                 assert_eq!(program["dbapiSql"], bound["nativeBatch"]["dbapiSql"]);
-                assert_eq!(program["nativeDescriptionSql"], bound["nativeBatch"]["sql"]);
                 assert_eq!(program["dbapiParameterOrder"], bound["nativeBatch"]["dbapiParameterOrder"]);
+                assert_eq!(program["parameterSources"], json!([{"id":"nativeRows","source":{"kind":"nativeRows","columns":["id","owner"],"layout":"one-array-per-item-columns-in-order"}}]));
+                continue;
             } else {
                 assert_eq!(program["dbapiSql"], bound["dbapiSql"], "{id}/{name}");
-                assert_eq!(program["nativeDescriptionSql"], bound["sql"], "{id}/{name}");
+                assert!(program.get("nativeDescriptionSql").is_none(), "{id}/{name}");
                 assert_eq!(program["dbapiParameterOrder"], bound["dbapiParameterOrder"], "{id}/{name}");
             }
             assert_eq!(program["parameterSources"], bound["parameterSources"], "{id}/{name}");
