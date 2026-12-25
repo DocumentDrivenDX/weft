@@ -59,16 +59,22 @@ sharing an instance concurrently.
 
 WASM text transport: the `weft-wasm` package exports `truss_host_protocol()`,
 which returns the current protocol identifier (`truss-host/0.3`), and
-`call_truss_host_json(name, input)`, which dispatches as `call_json` does.
-Every string argument of the host and graph exports, including `name` and
-`input`, must be a JavaScript string whose UTF-16 content has no unpaired
-surrogate. The export validates the string before the core runs, never
-substitutes U+FFFD, and refuses a violating argument by throwing
-`WFT-CURRENT-QUERY-TEXT: Original Unicode text refused`; the core is not
-called and no outcome envelope is returned. An unknown operation name that is
-well-formed is not a transport refusal and returns the `unknown_operation`
-outcome. The refusal is checked by
-`tests/truss-host/lone-surrogate-export-check.mjs`.
+`call_truss_host_json(name, input)`, which dispatches as `call_json` does. The
+host export set is `call_truss_host_json` and every export whose name starts
+with `compile_truss_` or `check_truss_`, except `compile_truss_runtime_json`
+and `compile_truss_runtime_page_json`; those two belong to the runtime read
+interface, take Rust string arguments and are outside this rule. Every string
+argument of an export in the host export set must be a JavaScript string whose
+UTF-16 content has no unpaired surrogate. The export refuses a violating
+argument by throwing exactly
+`WFT-CURRENT-QUERY-TEXT: Original Unicode text refused` before the core runs,
+so no outcome envelope is returned and U+FFFD is never substituted. A
+well-formed unknown operation name is not a transport refusal:
+`call_truss_host_json` returns `outcome` `refused` with `code`
+`unknown_operation`. `tests/truss-host/lone-surrogate-export-check.mjs`
+enumerates the host export set from the built module, passes an unpaired
+surrogate in each string argument of each export and asserts the exact message,
+and asserts the `unknown_operation` outcome.
 
 ### Program
 
