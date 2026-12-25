@@ -802,6 +802,86 @@ impl PreparedOperation {
             Err(reason) => blocked(reason),
         }
     }
+    pub fn export_json(&self) -> String {
+        match self.export() {
+            Ok(entry) => {
+                let output = entry.to_string();
+                if output.len() > 33_554_432 {
+                    blocked("operation program capacity exceeded")
+                } else {
+                    output
+                }
+            }
+            Err(reason) => blocked(reason),
+        }
+    }
+    fn export(&self) -> Result<Value> {
+        fn witness(carrier: &Carrier) -> Value {
+            match carrier {
+                Carrier::String => json!({"string":"a"}),
+                Carrier::Integer => json!({"integerToken":"0"}),
+                Carrier::Decimal => json!({"decimalToken":"0"}),
+                Carrier::Date => json!({"date":"2000-01-01"}),
+                Carrier::Boolean => json!({"boolean":true}),
+                Carrier::Uuid => json!({"uuid":"00000000-0000-0000-0000-000000000000"}),
+                Carrier::Bits128 => json!({"bits128Hex":"00000000000000000000000000000000"}),
+                Carrier::Timestamp => json!({"timestamp":"2000-01-01T00:00:00Z"}),
+                Carrier::LocalTimestamp => Value::Null,
+            }
+        }
+        let declaration = self.inner.declaration();
+        let body = &declaration["body"];
+        if self
+            .inner
+            .parameter_carriers()?
+            .iter()
+            .any(|(_, carrier)| *carrier == Carrier::LocalTimestamp)
+        {
+            return Err("operation carrier unsupported");
+        }
+        let inputs: serde_json::Map<String, Value> = self
+            .inner
+            .parameter_carriers()?
+            .iter()
+            .map(|(id, carrier)| (id.clone(), witness(carrier)))
+            .collect();
+        let page = body["kind"] == "read" && body["result"] == "page";
+        let batch = !declaration["batch"].is_null();
+        let mut calls = vec![("single", json!({"kind":"single","inputs":inputs}))];
+        if page {
+            let after: Vec<Value> = self.inner.cursor_carriers().iter().map(witness).collect();
+            calls.push((
+                "single+after",
+                json!({"kind":"single","inputs":inputs,"after":after}),
+            ));
+        }
+        if batch {
+            calls.push(("batch", json!({"kind":"batch","items":[inputs]})));
+        }
+        let mut shapes = serde_json::Map::new();
+        for (name, call) in calls {
+            let mut invocation = json!({"call":call});
+            if body["kind"] != "read" {
+                invocation["idempotencyKey"] = json!("export-witness");
+            }
+            let operation = self.inner.bind_json(&invocation.to_string())?;
+            let mut program = compile_admitted(&operation, true)?;
+            let object = program.as_object_mut().ok_or("operation program shape differs")?;
+            for member in ["nativeInputs", "nativeAfter", "nativeLimit", "idempotencyKey"] {
+                object.remove(member);
+            }
+            object["result"].as_object_mut().ok_or("operation program shape differs")?.remove("maxRows");
+            shapes.insert(name.to_owned(), program);
+        }
+        Ok(json!({
+            "version":"weft.prepared-operation/0.1",
+            "status":"exported",
+            "kind":body["kind"],
+            "declaration":declaration,
+            "declarationDigest":self.inner.declaration_digest(),
+            "shapes":shapes,
+        }))
+    }
     pub fn bind_json(&self, call: &str) -> String {
         match self
             .inner

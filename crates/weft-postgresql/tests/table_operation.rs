@@ -1777,3 +1777,45 @@ fn insert_batch_text_is_identical_for_every_item_count() {
     }
     assert_eq!(texts.len(), 1);
 }
+
+#[test]
+fn export_gives_one_program_per_call_shape_matching_bind_json_text() {
+    let r = request("read_page");
+    let module = weft_postgresql::table_operation::PreparedOperationModule::prepare(
+        &json!({"version":"weft.table-operation-module/0.1","target":r["target"],
+                "binding":r["binding"],"module":r["module"]}).to_string()).unwrap();
+    let expected = [
+        ("read_many", vec!["single"]),
+        ("read_one", vec!["single"]),
+        ("read_optional", vec!["single"]),
+        ("read_page", vec!["single", "single+after"]),
+        ("read_count", vec!["single"]),
+        ("create", vec!["single"]),
+        ("rename", vec!["single"]),
+        ("remove", vec!["single"]),
+        ("put_ignore", vec!["single"]),
+        ("put_update", vec!["single"]),
+        ("create_batch", vec!["single", "batch"]),
+    ];
+    for (id, shapes) in expected {
+        let operation = module.prepare_operation(id).unwrap();
+        let entry: Value = serde_json::from_str(&operation.export_json()).unwrap();
+        assert_eq!(entry["status"], "exported", "{id}: {entry}");
+        let names: Vec<_> = entry["shapes"].as_object().unwrap().keys().cloned().collect();
+        let mut want: Vec<String> = shapes.iter().map(|s| s.to_string()).collect();
+        want.sort();
+        assert_eq!(names, want, "{id}");
+        for (name, program) in entry["shapes"].as_object().unwrap() {
+            for member in ["nativeInputs", "nativeAfter", "nativeLimit", "idempotencyKey"] {
+                assert!(program.get(member).is_none(), "{id}/{name}/{member}");
+            }
+            assert!(program["result"].get("maxRows").is_none());
+            assert!(program["dbapiSql"].is_string());
+        }
+        let single = &entry["shapes"]["single"];
+        let bound: Value = serde_json::from_str(&operation.bind_json(&json!({"inputs":request(id)["call"]["inputs"].clone()}).to_string())).unwrap();
+        if bound["status"] == "compiled" && id != "create_batch" {
+            assert_eq!(single["sql"], bound["sql"], "{id}");
+        }
+    }
+}
