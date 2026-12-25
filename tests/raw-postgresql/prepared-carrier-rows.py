@@ -51,8 +51,8 @@ def matrix_arguments(program):
     inputs = [s["parameter"] for s in ordered if s["kind"] == "input"]
     literals = [s["nativeValue"] for s in ordered if s["kind"] == "literal"]
     values = {
-        "nativeRows": json.dumps([[row[name] for name in inputs] for row in program["nativeInputs"]], separators=(",", ":")),
-        "nativeLiterals": json.dumps(literals, separators=(",", ":")),
+        "nativeRows": json.dumps([[row[name] for name in inputs] for row in program["nativeInputs"]], separators=(",", ":"), sort_keys=True),
+        "nativeLiterals": json.dumps(literals, separators=(",", ":"), sort_keys=True),
     }
     return tuple(values[name] for name in program["nativeBatch"]["dbapiParameterOrder"])
 
@@ -74,6 +74,8 @@ def execute_call(connection, call):
         matrix = None
         if "nativeBatch" in bind:
             matrix = run(connection, bind["nativeBatch"]["dbapiSql"], matrix_arguments(bind))
+        if matrix is not None and all("rows" in item for item in items) and "rows" in matrix:
+            assert [row for item in items for row in item["rows"]] == [row[1:] for row in matrix["rows"]], call["call"]
         return {"items": items, "matrix": matrix}
     return run(connection, bind["dbapiSql"], arguments(bind, bind["dbapiParameterOrder"]))
 
