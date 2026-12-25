@@ -215,6 +215,31 @@ impl PreparedOperation {
     pub fn declaration(&self) -> &Value {
         &self.static_operation.declaration
     }
+    pub fn parameter_carriers(&self) -> Result<Vec<(String, Carrier)>> {
+        self.static_operation.declaration["parameters"]
+            .as_array()
+            .ok_or("operation parameters absent")?
+            .iter()
+            .map(|parameter| {
+                let field = self
+                    .static_operation
+                    .parameter_fields
+                    .get(&reference_id(&parameter["field"])?)
+                    .ok_or("parameter native Field absent")?;
+                Ok((
+                    parameter["id"].as_str().ok_or("parameter id absent")?.to_owned(),
+                    field.carrier.clone(),
+                ))
+            })
+            .collect()
+    }
+    pub fn cursor_carriers(&self) -> Vec<Carrier> {
+        self.static_operation
+            .cursor_fields
+            .iter()
+            .map(|field| field.carrier.clone())
+            .collect()
+    }
     pub fn declaration_digest(&self) -> &str {
         &self.static_operation.declaration_digest
     }
