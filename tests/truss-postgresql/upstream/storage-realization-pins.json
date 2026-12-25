@@ -1,7 +1,6 @@
 {
   "source": "DocumentDrivenDX/truss",
   "publishedCheckoutCommit": "d3dcddeec888cae4336b18af43a31fd19b93cf79",
-  "draftWorktree": "/private/tmp/claude-501/truss-spec-wt",
   "status": "draft storage realization; no runtime adoption required for compiler development",
   "files": [
     {
