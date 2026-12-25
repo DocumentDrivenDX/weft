@@ -372,6 +372,16 @@ pub fn check_truss_graph_apply_batch_json(program: js_sys::JsString, results: js
     Ok(weft_runtime::truss_graph::apply_batch::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
 }
 
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn compile_truss_records_read_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::record_read::compile_json(&strict_text(&request, usize::MAX)?))
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn check_truss_records_read_json(program: js_sys::JsString, results: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {
+    Ok(weft_runtime::truss_graph::record_read::check_json(&strict_text(&program, usize::MAX)?, &strict_text(&results, usize::MAX)?))
+}
+
 #[cfg(feature = "truss-admin")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn compile_truss_installation_install_json(request: js_sys::JsString) -> Result<String, wasm_bindgen::JsValue> {

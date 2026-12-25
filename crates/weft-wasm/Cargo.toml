@@ -7,6 +7,8 @@ publish.workspace=true
 [lib]
 crate-type=["cdylib"]
 [features]
+# The released module: a subset of the Python wheel's [tool.maturin].features (no current-* candidates). The exports differ: the copy pair is WASM-only.
+release=["raw-postgresql-reads","truss-postgresql-pg18","ashlar-sdk-ordered-page-candidate","ashlar-databricks-paths-keys","ashlar-databricks-qualified"]
 truss-admin=["weft-runtime/truss-admin"]
 # Export just the local graph replica pair for PGlite pages.
 copy-only=[]

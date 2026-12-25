@@ -10,6 +10,7 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
   size and batch item count. Do not release this until a UMF release binds the
   `limit` source from `nativeLimit`: published `umf-access` 0.10.24 refuses it
   (UMF pull request 430 binds it).
+- Weft now builds against UMF 0.10.24.
 - Table-query SQL admits only named `:parameter` placeholders. A placeholder
   written in the native `$n` form is refused when the query is prepared.
 - The READMEs now state that the Linux wheels are install-tested before publish
@@ -24,6 +25,10 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 - Databricks approximate reads group string keys under `COLLATE UTF8_BINARY` in
   `GROUP BY`, the matching projections and `approx_count_distinct` arguments,
   keeping case variants in separate groups. Uniqueness checks stay uncollated.
+- The browser and Node WebAssembly modules export the named `records.read`
+  compile and check functions.
+- The nightly PostgreSQL 18 job compares Truss installation, catalog acceptance
+  and module grants with the Truss 0.3.0 Python package for both key reuse modes.
 
 ## 0.4.63 - 2026-12-20
 

@@ -25,8 +25,6 @@ env:
   CARGO_TERM_COLOR: always
   MATURIN_VERSION: '1.9.6'
   RUST_TOOLCHAIN: '1.90.0'
-  # weft-wasm features: a subset of the Python wheel's [tool.maturin].features (no current-* candidates). The exports differ: the copy pair is WASM-only.
-  WASM_FEATURES: raw-postgresql-reads,truss-postgresql-pg18,ashlar-sdk-ordered-page-candidate,ashlar-databricks-paths-keys,ashlar-databricks-qualified
 
 jobs:
   ci:
@@ -108,12 +106,19 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          cargo build --locked --release -p weft-wasm --target wasm32-unknown-unknown --features "$WASM_FEATURES"
+          cargo build --locked --release -p weft-wasm --target wasm32-unknown-unknown --features release
           mkdir -p out
           for target in web nodejs; do
             wasm-bindgen --target "$target" --out-dir "pkg-$target" target/wasm32-unknown-unknown/release/weft_wasm.wasm
             tar -czf "out/weft-wasm-$target-$VERSION.tar.gz" -C "pkg-$target" .
           done
+      - name: Load the packaged nodejs module
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir "$RUNNER_TEMP/weft-node"
+          tar -xzf "out/weft-wasm-nodejs-$VERSION.tar.gz" -C "$RUNNER_TEMP/weft-node"
+          node tests/truss-host/lone-surrogate-export-check.mjs "$RUNNER_TEMP/weft-node/weft_wasm.js"
       - uses: actions/upload-artifact@v4
         with:
           name: wasm

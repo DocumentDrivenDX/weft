@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   schedule:
     - cron: '17 6 * * *'   # nightly jobs
   workflow_dispatch:
@@ -13,8 +14,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -29,8 +30,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: python3 scripts/check-tree-size.py
       - run: python3 scripts/check-release-version.py --shared-crates
+      - if: github.event_name == 'pull_request'
+        uses: astral-sh/setup-uv@v5
+      - if: github.event_name == 'pull_request'
+        run: uv run --script skills/helix/scripts/check-comments.py --base origin/${{ github.base_ref }}
 
   crates:
     # Package and build the shared crates exactly as crates.io would, without
@@ -45,6 +52,7 @@ jobs:
       - run: cargo +1.97.1 publish --dry-run --locked -p weft-model -p weft-expr -p weft-backend -p weft-postgresql-emit
 
   rust:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -61,6 +69,7 @@ jobs:
           (cd bindings/go && go test ./...)
 
   python:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -242,7 +251,7 @@ jobs:
       - name: Build WASM
         run: |
           cargo install wasm-bindgen-cli --version 0.2.105 --locked
-          cargo build --locked -p weft-wasm --features truss-postgresql-pg18 --target wasm32-unknown-unknown
+          cargo build --locked -p weft-wasm --features release --target wasm32-unknown-unknown
           wasm-bindgen --target web --out-dir "$RUNNER_TEMP/weft-web" target/wasm32-unknown-unknown/debug/weft_wasm.wasm
           bun build packages/weft-browser/src/index.ts --target browser --outdir "$RUNNER_TEMP/wrapper"
       - name: PGlite graph copy
@@ -252,6 +261,11 @@ jobs:
       - name: Lone surrogate transport refusal
         run: node tests/truss-host/lone-surrogate-export-check.mjs "$RUNNER_TEMP/weft-node/weft_wasm.js"
       - run: bunx --bun playwright@1.62.1 install --with-deps chromium
+      - name: Browser table seed parity
+        run: |
+          cargo build --locked -p weft-postgresql --example compile_table_seed
+          python tests/raw-postgresql/table-seed-bindings.py target/debug/examples/compile_table_seed "$RUNNER_TEMP/seed-report.json" "$RUNNER_TEMP/seed-corpus.json"
+          node tests/raw-postgresql/table-seed-browser.mjs "$RUNNER_TEMP/seed-corpus.json" "$RUNNER_TEMP/weft-web" "$RUNNER_TEMP/seed-browser.json"
       - name: Browser parity with the native reports
         run: |
           for pair in "truss-facts:compile_truss_runtime_json:reports" "truss-entity-selection:compile_truss_runtime_entity_selection:entity-reports"; do
@@ -309,6 +323,24 @@ jobs:
           python -m venv "$RUNNER_TEMP/copy-venv"
           "$RUNNER_TEMP/copy-venv/bin/pip" install "$RUNNER_TEMP"/copy-wheel/*.whl 'psycopg[binary]==3.3.10'
           "$RUNNER_TEMP/copy-venv/bin/python" tests/truss-host/pg18-copy.py
+      - uses: actions/checkout@v4
+        with:
+          repository: DocumentDrivenDX/truss
+          ref: v0.3.0
+          path: .cache/truss
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - name: Truss install, acceptance and grant parity
+        env:
+          UV_FIND_LINKS: https://github.com/DocumentDrivenDX/pgserver/releases/expanded_assets/pg18.6-pgv0.8.6-r2
+        run: |
+          cargo build --locked -p weft-ffi
+          py="$RUNNER_TEMP/copy-venv/bin/python"
+          uv pip install --python "$py" './.cache/truss/packages/python[local,native]' pgserver-pg18==18.6.1
+          "$py" .cache/truss/scripts/build-go-runtime.py
+          for mode in allow forbid; do
+            "$py" tests/truss-host/pg18-admin.py .cache/truss target/debug/libweft_ffi.so "$mode"
+          done
       - name: Native table operations
         run: |
           pip install maturin==1.9.6 'umf-access>=0.10.11,<0.11' 'umf-codegen>=0.10.11,<0.11' 'psycopg[binary]==3.2.13' 'pydantic==2.13.5'

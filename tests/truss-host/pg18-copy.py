@@ -407,7 +407,7 @@ def records_read_checks(connection):
         connection.execute("DROP SCHEMA truss CASCADE")
 
 # CONTRACT-020
-UMF_PINNED_REV = "554679eb508367c4449ff989718ee335322b27f4"
+UMF_PINNED_REV = "8d71759f3148075f436ba7f70ac97e2c019ea4f1"
 ENGINE_RESOURCES = [
     "spec/core/schema.json",
     "spec/core/semantic-type-reference.schema.json",
