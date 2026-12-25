@@ -16,6 +16,8 @@ use std::{
     sync::Arc,
 };
 
+mod columns;
+
 type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -367,7 +369,9 @@ impl Visitor for ScanInventory {
     }
     fn post_visit_query(&mut self, _query: &Query) -> ControlFlow<Self::Break> { self.cte_scopes.leave(); ControlFlow::Continue(()) }
     fn pre_visit_select(&mut self, select:&Select)->ControlFlow<Self::Break> {
-        if select.into.is_some() { self.unsupported=true; }
+        if select.into.is_some() || select.top.is_some() || select.qualify.is_some() || !select.lateral_views.is_empty()
+            || !select.connect_by.is_empty() || !select.cluster_by.is_empty() || !select.distribute_by.is_empty() || !select.sort_by.is_empty()
+        { self.unsupported=true; }
         ControlFlow::Continue(())
     }
     fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<Self::Break> {
@@ -741,6 +745,7 @@ fn admit_request(request: QueryIdentity, binding: Arc<Binding>, model: Arc<crate
     if selected_paths.is_empty() {
         return Err("query must select at least one declared table");
     }
+    columns::check(&query, &binding, &bound_table_positions)?;
     let max_rows = crate::security_literals::unsigned(&declaration["body"]["maxRows"])
         .map_err(|_| "query result bound invalid")?;
     if !(1..=1000).contains(&max_rows) {

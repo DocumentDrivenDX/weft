@@ -222,7 +222,6 @@ impl VisitorMut for Lower<'_> {
                 let allowed = ["int", "int2", "int4", "int8", "integer", "bigint", "smallint", "numeric", "decimal", "float8", "double precision", "real", "text", "varchar", "character varying", "bool", "boolean", "date", "time", "timestamp", "timestamp with time zone", "timestamptz", "uuid", "bytea"];
                 if !allowed.contains(&target.as_str()) { self.error = Some("query cast target outside closed PostgreSQL profile"); }
             }
-            Expr::CompoundIdentifier(p) if p.len() > 2 => self.error = Some("query column path outside alias-qualified profile"),
             Expr::BinaryOp { op, .. } if !matches!(op.to_string().to_ascii_lowercase().as_str(),"+"|"-"|"*"|"/"|"%"|"="|"<>"|"!="|">"|"<"|">="|"<="|"and"|"or"|"||"|"like"|"not like"|"ilike"|"not ilike"|"is distinct from"|"is not distinct from") => self.error = Some("query operator outside fixed PostgreSQL closure"),
             _ => {}
         }
@@ -301,7 +300,9 @@ fn template(a: &AdmittedQuery) -> Result<serde_json::Value> {
                 if item.with_fill.is_some() || matches!(item.options.sort,Some(OrderBySort::Using(_))) {
                     return Err("query ORDER BY extension/operator outside profile");
                 }
-                let sort_expr=match &item.expr {
+                let mut sort_key=&item.expr;
+                while let Expr::Nested(inner)=sort_key { sort_key=inner; }
+                let sort_expr=match sort_key {
                     Expr::Identifier(alias) => aliases.get(&canon(alias)).map(|expr|(*expr).clone()).unwrap_or_else(||item.expr.clone()),
                     Expr::Value(v) => if let Value::Number(n,false)=&v.value {
                         if let Ok(position)=n.parse::<usize>() {

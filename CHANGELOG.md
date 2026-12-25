@@ -7,6 +7,13 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 - Weft now builds against UMF 0.10.24.
 - Table-query SQL admits only named `:parameter` placeholders. A placeholder
   written in the native `$n` form is refused when the query is prepared.
+- Table-query SQL is refused when a column is not pinned, when a table or alias
+  name is used as a value, when a nested wildcard covers a declared table, when
+  the column list of an aliased join renames past the columns whose order is
+  known without the native table, and when it uses `NATURAL JOIN` or a clause
+  PostgreSQL does not have, such as `QUALIFY`. These checks can refuse SQL that
+  prepared before. A root `ORDER BY` alias or ordinal in parentheses now sorts
+  by the projected expression, as the bare form does.
 - The READMEs now state that the Linux wheels are install-tested before publish
   while the macOS arm64 wheel is built but not install-tested.
 - The stored-record audit report keeps `verifiedFully` false unless the last
