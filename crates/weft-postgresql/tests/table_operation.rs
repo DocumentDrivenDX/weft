@@ -511,7 +511,8 @@ fn page_string_keys_order_and_continue_under_c_collation() {
 #[test]
 fn keyset_continuation_uses_exact_original_key_tuple_and_lookahead() {
     let first = compile(request("read_page"));
-    assert!(first["sql"].as_str().unwrap().contains("LIMIT 101)"));
+    assert!(first["sql"].as_str().unwrap().contains("LIMIT ($"));
+    assert_eq!(first["nativeLimit"], 101);
     let mut r = request("read_page");
     r["call"]["after"] = json!([{"string":"n1"}]);
     let next = compile(r);
@@ -633,6 +634,7 @@ fn plain_insert_batch_emits_ordered_insert_only_merge_with_source_ordinals() {
     assert_eq!(batch["dbapiParameterOrder"], json!(["nativeRows"]));
     let sql = batch["sql"].as_str().unwrap();
     assert!(sql.contains("jsonb_array_elements($1::pg_catalog.jsonb) WITH ORDINALITY"));
+    assert!(sql.contains("effects <= (SELECT pg_catalog.count(*) FROM umf_batch_source)"));
     assert!(sql.contains("MERGE INTO"));
     assert!(sql.contains("ON FALSE WHEN NOT MATCHED THEN INSERT"));
     assert!(sql.contains("ORDER BY umf_input_ordinal"));
@@ -789,7 +791,8 @@ fn exact_integer_decimal_and_noncanonical_json_integer_bounds_never_round_or_pan
     r["binding"]["modelSha256"] = json!(weft_core::json::sha256(d.as_bytes()));
     let p = compile(r);
     assert_eq!(p["status"], "compiled", "{p}");
-    assert!(p["sql"].as_str().unwrap().contains("LIMIT 101)"));
+    assert!(p["sql"].as_str().unwrap().contains("LIMIT ($"));
+    assert_eq!(p["nativeLimit"], 101);
     assert_eq!(p["result"]["maxRows"].as_u64(), Some(100));
     assert_eq!(p["declaration"]["body"]["maxRows"].as_u64(), Some(100));
     assert!(p["binding"]["modelJson"].as_str().unwrap().contains("1e2"));
@@ -857,7 +860,8 @@ fn requested_read_size_can_only_lower_a_declared_many_or_page_bound() {
         assert_eq!(p["status"], "compiled", "{p}");
         assert_eq!(p["result"]["maxRows"], 2);
         assert_eq!(p["result"]["declaredMaxRows"], 100);
-        assert!(p["sql"].as_str().unwrap().contains("LIMIT 3)"));
+        assert!(p["sql"].as_str().unwrap().contains("LIMIT ($"));
+        assert_eq!(p["nativeLimit"], 3);
     }
     for (id, size) in [
         ("read_page", 0),
@@ -1674,7 +1678,8 @@ fn connection_binding_is_additive_bounded_and_issues_exact_previous_probe() {
     assert_eq!(zero["result"]["maxRows"], 0);
     assert_eq!(zero["result"]["connectionProfile"], "forward-edge/1");
     assert_eq!(zero["previous"], false);
-    assert!(zero["sql"].as_str().unwrap().contains("LIMIT 1"));
+    assert!(zero["sql"].as_str().unwrap().contains("LIMIT ($"));
+    assert_eq!(zero["nativeLimit"], 1);
     let after = json!({"call":{"kind":"single","inputs":r["call"]["inputs"],"size":2,
                                "after":[{"string":"n1"}]}});
     let bound: Value = serde_json::from_str(&page.bind_connection_json(&after.to_string())).unwrap();
@@ -1715,4 +1720,60 @@ fn query_admission_refuses_unnamed_sql_placeholders() {
         panic!("query with unnamed placeholder was admitted");
     };
     assert_eq!(error, "query SQL placeholders must be named");
+}
+
+#[test]
+fn read_limit_is_one_parameterized_text_for_every_size_and_shape() {
+    let r = request("read_page");
+    let module = weft_postgresql::table_operation::PreparedOperationModule::prepare(
+        &json!({"version":"weft.table-operation-module/0.1","target":r["target"],
+                "binding":r["binding"],"module":r["module"]}).to_string()).unwrap();
+    for id in ["read_many", "read_page"] {
+        let operation = module.prepare_operation(id).unwrap();
+        let r = request(id);
+        for after in [false, true] {
+            if after && id == "read_many" { continue; }
+            let mut texts = std::collections::BTreeSet::new();
+            for size in [0u64, 1, 100, 101] {
+                let mut call = json!({"call":{"kind":"single","inputs":r["call"]["inputs"],"size":size}});
+                if after { call["call"]["after"] = json!([{"string":"n1"}]); }
+                let ordinary: Value = serde_json::from_str(&operation.bind_json(&call.to_string())).unwrap();
+                let connection: Value = if id == "read_page" {
+                    serde_json::from_str(&operation.bind_connection_json(&call.to_string())).unwrap()
+                } else { Value::Null };
+                if size == 0 || size == 101 {
+                    assert_eq!(ordinary["status"], "blocked", "{id}/{after}/{size}");
+                } else {
+                    assert_eq!(ordinary["status"], "compiled", "{id}/{after}/{size}");
+                    assert_eq!(ordinary["nativeLimit"], size + 1);
+                    assert_eq!(ordinary["result"]["maxRows"], size);
+                    assert_eq!(ordinary["result"]["limitParameter"]["source"], "limit");
+                    assert!(ordinary["parameterSources"].as_array().unwrap().iter().any(|s| s["source"]["kind"] == "limit"));
+                    assert!(ordinary["dbapiSql"].as_str().unwrap().contains("LIMIT (%s::pg_catalog.int8)"));
+                    texts.insert(ordinary["sql"].as_str().unwrap().to_owned());
+                }
+                if id == "read_page" && size != 101 {
+                    assert_eq!(connection["status"], "compiled", "{id}/{after}/{size}");
+                    assert_eq!(connection["nativeLimit"], size + 1);
+                    assert_eq!(connection["result"]["maxRows"], size);
+                    texts.insert(connection["sql"].as_str().unwrap().to_owned());
+                }
+            }
+            assert_eq!(texts.len(), 1, "{id}/{after}: SQL text must not vary with size");
+        }
+    }
+}
+
+#[test]
+fn insert_batch_text_is_identical_for_every_item_count() {
+    let mut texts = std::collections::BTreeSet::new();
+    for count in [1usize, 2, 5] {
+        let mut r = request("create_batch");
+        let item = r["call"]["items"][0].clone();
+        r["call"]["items"] = json!(vec![item; count]);
+        let p = compile(r);
+        assert_eq!(p["status"], "compiled", "{p}");
+        texts.insert(p["nativeBatch"]["sql"].as_str().unwrap().to_owned());
+    }
+    assert_eq!(texts.len(), 1);
 }

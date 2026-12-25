@@ -80,6 +80,11 @@ impl<'a> Lower<'a> {
             Carrier::String => format!("({slot}::pg_catalog.text COLLATE pg_catalog.\"C\")"),
         }
     }
+    fn limit_slot(&mut self) -> String {
+        let index = self.slots.len();
+        self.slots.push(json!({"id":format!("slot{index}"),"source":{"kind":"limit"},"field":null,"carrier":"integer","nullable":false}));
+        format!("(${}::pg_catalog.int8)", index + 1)
+    }
     fn value(&mut self, value: &Value, reference: &Value) -> Result<String> {
         let field = self.field(reference)?;
         if value["kind"] == "currentPrincipal" {
@@ -517,6 +522,7 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
                     }
                 ));
             }
+            let limit = lower.limit_slot();
             format!(
                 "SELECT {} FROM {relation} AS t WHERE {predicate}{} LIMIT {}",
                 projections.join(", "),
@@ -525,7 +531,7 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
                 } else {
                     format!(" ORDER BY {}", order.join(", "))
                 },
-                connection_size.unwrap_or(operation.max_rows()) + 1
+                limit
             )
         }
     } else {
@@ -719,6 +725,10 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
    "cursorScope":["operation","exact-inputs","source","deployment","ledger-head","principal","role-policy-scope"]}});
     if request.version == "weft.table-operation/0.2" {
         program["result"]["nativeExactValueGuard"] = json!({"profile":"pg18-row-expression-exact/0.1","sqlstate":"22012","scope":"all-direct-target-rows","nullResult":"statement-error-and-transaction-rollback","nonfiniteInput":"statement-error-and-transaction-rollback","lossyAssignment":"statement-error-and-transaction-rollback","privateResults":true});
+    }
+    if let Some(slot) = lower.slots.iter().find(|s| s["source"]["kind"] == "limit") {
+        program["nativeLimit"] = json!(connection_size.unwrap_or(operation.max_rows()) + 1);
+        program["result"]["limitParameter"] = json!({"slot":slot["id"],"source":"limit","value":"size-plus-one","sizeZero":"connection-only-bound-as-one"});
     }
     if let Some(size) = connection_size {
         program["result"]["maxRows"] = json!(size);
