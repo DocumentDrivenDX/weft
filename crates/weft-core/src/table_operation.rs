@@ -132,8 +132,6 @@ pub struct StaticOperation {
     batch_insert_scope_eligible: bool,
     cursor_fields: Vec<OperationField>,
 }
-/// An operation bound with witness values whose per-value domain checks were skipped.
-/// It cannot be passed where an admitted operation is required; it exists only to lower a call shape for export.
 #[doc(hidden)]
 #[derive(Debug)]
 pub struct ShapeOperation(AdmittedOperation);
