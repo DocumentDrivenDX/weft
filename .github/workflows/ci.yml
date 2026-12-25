@@ -242,7 +242,7 @@ jobs:
       - name: Build WASM
         run: |
           cargo install wasm-bindgen-cli --version 0.2.105 --locked
-          cargo build --locked -p weft-wasm --features truss-postgresql-pg18 --target wasm32-unknown-unknown
+          cargo build --locked -p weft-wasm --features release --target wasm32-unknown-unknown
           wasm-bindgen --target web --out-dir "$RUNNER_TEMP/weft-web" target/wasm32-unknown-unknown/debug/weft_wasm.wasm
           bun build packages/weft-browser/src/index.ts --target browser --outdir "$RUNNER_TEMP/wrapper"
       - name: PGlite graph copy
@@ -252,6 +252,11 @@ jobs:
       - name: Lone surrogate transport refusal
         run: node tests/truss-host/lone-surrogate-export-check.mjs "$RUNNER_TEMP/weft-node/weft_wasm.js"
       - run: bunx --bun playwright@1.62.1 install --with-deps chromium
+      - name: Browser table seed parity
+        run: |
+          cargo build --locked -p weft-postgresql --example compile_table_seed
+          python tests/raw-postgresql/table-seed-bindings.py target/debug/examples/compile_table_seed "$RUNNER_TEMP/seed-report.json" "$RUNNER_TEMP/seed-corpus.json"
+          node tests/raw-postgresql/table-seed-browser.mjs "$RUNNER_TEMP/seed-corpus.json" "$RUNNER_TEMP/weft-web" "$RUNNER_TEMP/seed-browser.json"
       - name: Browser parity with the native reports
         run: |
           for pair in "truss-facts:compile_truss_runtime_json:reports" "truss-entity-selection:compile_truss_runtime_entity_selection:entity-reports"; do

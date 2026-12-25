@@ -18,6 +18,8 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 - Databricks approximate reads group string keys under `COLLATE UTF8_BINARY` in
   `GROUP BY`, the matching projections and `approx_count_distinct` arguments,
   keeping case variants in separate groups. Uniqueness checks stay uncollated.
+- The browser and Node WebAssembly modules export the named `records.read`
+  compile and check functions.
 
 ## 0.4.63 - 2026-12-20
 

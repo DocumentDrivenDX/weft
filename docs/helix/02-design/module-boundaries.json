@@ -6495,6 +6495,8 @@
             "fn:check_truss_graph_replace_json",
             "fn:compile_truss_graph_apply_batch_json",
             "fn:check_truss_graph_apply_batch_json",
+            "fn:compile_truss_records_read_json",
+            "fn:check_truss_records_read_json",
             "fn:compile_truss_installation_install_json",
             "fn:check_truss_installation_install_json",
             "fn:compile_truss_catalog_accept_json",

@@ -599,7 +599,7 @@ mod tests {
                 let program = &result["program"];
                 assert_eq!(&program["obligations"], expected, "{}", case["id"]);
                 assert_eq!(program["round"], 1);
-                assert_eq!(program["max_rounds"], 1);
+                assert_eq!(program["max_rounds"], case["expectedMaxRounds"].as_u64().unwrap_or(1));
                 assert_eq!(program["setup"]["columns"], 1);
             }
             if let Some(expected) = case.get("expectedOutcome").and_then(Value::as_str) {
