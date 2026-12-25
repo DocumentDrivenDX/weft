@@ -2,6 +2,7 @@
 use serde_json::{json, Value};
 use weft_postgresql::table_operation::PreparedOperationModule;
 
+const CORPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/vectors/prepared-corpus.json");
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/vectors/prepared-carriers.json");
 
 struct Case {
@@ -207,3 +208,39 @@ fn local_timestamp_is_refused_at_prepare() {
     assert_eq!(prepare(&model(&case, false), case.scalar, false).err(), Some("column meaning outside scalar read profile"));
 }
 
+
+#[test]
+fn corpus_vectors_match_the_checked_in_file() {
+    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/raw-postgresql/table-operation-model.json")).unwrap();
+    let template: Value = serde_json::from_str(include_str!("../../../tests/raw-postgresql/table-lifecycle-read-template.json")).unwrap();
+    let mut binding = template["binding"].clone();
+    binding["modelJson"] = json!(source);
+    binding["modelSha256"] = json!(weft_core::json::sha256(source.as_bytes()));
+    let module = PreparedOperationModule::prepare(&json!({"version":"weft.table-operation-module/0.1","target":"postgresql18","binding":binding,"module":"demo"}).to_string()).unwrap();
+    let owner = json!({"owner":{"string":"alice"}});
+    let full = json!({"id":{"string":"n1"},"owner":{"string":"alice"}});
+    let mut entries = vec![];
+    for (id, inputs) in [("read_many", &owner), ("read_one", &owner), ("read_optional", &owner), ("read_page", &owner), ("read_count", &owner), ("create", &full), ("rename", &full), ("remove", &json!({"id":{"string":"n1"}})), ("put_ignore", &full), ("put_update", &full), ("create_batch", &full)] {
+        let operation = module.prepare_operation(id).unwrap();
+        let entry: Value = serde_json::from_str(&operation.export_json()).unwrap();
+        let key = if id.starts_with("read_") { Value::Null } else { json!("k") };
+        let mut calls = vec![("single", json!({"call":{"kind":"single","inputs":inputs}}))];
+        if id == "read_page" {
+            calls.push(("single+after", json!({"call":{"kind":"single","inputs":inputs,"after":[{"string":"n1"}]}})));
+        }
+        if id == "create_batch" {
+            calls.push(("item", json!({"call":{"kind":"batch","items":[inputs,inputs]}})));
+        }
+        let calls: Vec<Value> = calls.into_iter().map(|(shape, mut call)| {
+            if !key.is_null() { call["idempotencyKey"] = key.clone(); }
+            let bound = trimmed(&operation.bind_json(&call.to_string()));
+            json!({"shape":shape,"call":call,"bind":bound})
+        }).collect();
+        entries.push(json!({"operation":id,"entry":entry,"calls":calls}));
+    }
+    let actual = serde_json::to_string_pretty(&json!({"version":"weft.prepared-corpus-vectors/0.1","operations":entries})).unwrap() + "\n";
+    if std::env::var_os("WEFT_UPDATE_VECTORS").is_some() {
+        std::fs::write(CORPUS, &actual).unwrap();
+    }
+    assert_eq!(std::fs::read_to_string(CORPUS).unwrap(), actual);
+}
