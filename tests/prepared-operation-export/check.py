@@ -13,13 +13,13 @@ binding["modelSha256"] = hashlib.sha256(model.encode()).hexdigest()
 module = weft.prepare_table_operation_module_json(
     json.dumps({"version": "weft.table-operation-module/0.1", "target": "postgresql18", "binding": binding, "module": "demo"})
 )
-expected = {"read_many": ["single"], "read_page": ["single", "single+after"], "create": ["single"], "create_batch": ["batch", "single"]}
+expected = {"read_many": ["single"], "read_page": ["single", "single+after"], "create": ["single"], "create_batch": ["item", "matrix", "single"]}
 for operation, shapes in expected.items():
     entry = json.loads(module.prepare(operation).export_json())
-    assert entry["status"] == "exported", entry
+    assert sorted(entry) == ["declaration", "kind", "shapes"], entry
     assert sorted(entry["shapes"]) == shapes, (operation, sorted(entry["shapes"]))
     for program in entry["shapes"].values():
-        assert "nativeInputs" not in program and "nativeLimit" not in program
+        assert "nativeInputs" not in program and "nativeLimit" not in program and "status" not in program
 page = module.prepare("read_page")
 bound = json.loads(page.bind_json(json.dumps({"call": {"kind": "single", "inputs": {"owner": {"string": "alice"}}, "size": 2}})))
 exported = json.loads(page.export_json())["shapes"]["single"]
