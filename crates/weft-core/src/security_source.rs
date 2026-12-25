@@ -3,13 +3,13 @@
 use crate::{error::{Diagnostic,Result},json::{checked_json,sha256},model::Catalog};
 use serde_json::Value;
 use std::collections::BTreeSet;
-#[jsonschema::validator(path="../../spec/upstream/umf-security-policy-0.1.0-selected.schema.json")]
+#[jsonschema::validator(path="schemas/upstream/umf-security-policy-0.1.0-selected.schema.json")]
 struct PolicySchema;
-#[jsonschema::validator(path="../../spec/upstream/umf-security-ontology-0.1.0-selected.schema.json")]
+#[jsonschema::validator(path="schemas/upstream/umf-security-ontology-0.1.0-selected.schema.json")]
 struct OntologySchema;
-#[jsonschema::validator(path="../../spec/upstream/umf-security-policy-0.2.0-draft-selected.schema.json")]
+#[jsonschema::validator(path="schemas/upstream/umf-security-policy-0.2.0-draft-selected.schema.json")]
 struct CandidatePolicySchema;
-#[jsonschema::validator(path="../../spec/upstream/umf-security-ontology-0.2.0-draft-selected.schema.json")]
+#[jsonschema::validator(path="schemas/upstream/umf-security-ontology-0.2.0-draft-selected.schema.json")]
 struct CandidateOntologySchema;
 fn fail(code:&str)->Diagnostic{Diagnostic::new(code,"model","Security source admission refused")}
 /// Source bytes and parsed trees are immutable snapshots, not trust credentials.

@@ -3,7 +3,7 @@ use super::*;
 pub(crate) fn known_declaration(value: &Value) -> bool {
     fn validator(schema_source: &str, schema_id: &str) -> Option<jsonschema::Validator> {
         let base: Value = serde_json::from_str(include_str!(
-            "../../../../spec/upstream/umf-tables-0.1.0.schema.json"
+            "../../schemas/upstream/umf-tables-0.1.0.schema.json"
         ))
         .ok()?;
         let mut schema: Value = serde_json::from_str(schema_source).ok()?;
@@ -45,14 +45,14 @@ pub(crate) fn known_declaration(value: &Value) -> bool {
     let validator = if value["version"] == "umf.table-operation/0.2" {
         V02.get_or_init(|| {
             validator(
-                include_str!("../../../../spec/upstream/umf-table-operation-0.2.schema.json"),
+                include_str!("../../schemas/upstream/umf-table-operation-0.2.schema.json"),
                 "urn:umf:table-operation:0.2",
             )
         })
     } else {
         V01.get_or_init(|| {
             validator(
-                include_str!("../../../../spec/upstream/umf-table-operation-0.1.schema.json"),
+                include_str!("../../schemas/upstream/umf-table-operation-0.1.schema.json"),
                 "urn:umf:table-operation:0.1",
             )
         })

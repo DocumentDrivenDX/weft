@@ -12,7 +12,7 @@ const PROFILE: &str = "weft.security.record-homes/0.1.0";
 const TEXT: &str = "weft.security.pg-text-c-utf8/0.1.0";
 const BOOL: &str = "weft.security.pg-bool/0.1.0";
 const INT: &str = "weft.security.pg-int8-lexical/0.1.0";
-#[jsonschema::validator(path = "../../spec/upstream/weft-record-homes-spike-0.1.0.schema.json")]
+#[jsonschema::validator(path = "schemas/upstream/weft-record-homes-spike-0.1.0.schema.json")]
 struct Shape;
 fn fail() -> Diagnostic {
     Diagnostic::new(

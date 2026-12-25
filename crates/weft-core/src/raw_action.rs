@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 pub type ActionResult<T> = Result<T, &'static str>;
-#[jsonschema::validator(path = "../../spec/upstream/sdk-actions/actions.schema.json")]
+#[jsonschema::validator(path = "schemas/upstream/sdk-actions/actions.schema.json")]
 struct ActionsSchema;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]

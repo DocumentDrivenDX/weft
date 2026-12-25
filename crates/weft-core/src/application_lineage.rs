@@ -11,24 +11,24 @@ use serde::Deserialize;
 use serde_json::json;
 use std::collections::BTreeSet;
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/application-lineage-request-v0.1-candidate.schema.json"
+    path = "schemas/contracts/application-lineage-request-v0.1-candidate.schema.json"
 )]
 struct RequestSchema;
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/application-lineage-v0.1-candidate.schema.json"
+    path = "schemas/contracts/application-lineage-v0.1-candidate.schema.json"
 )]
 struct ReportSchema;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/application-lineage-request-v0.2-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/application-lineage-request-v0.2-candidate.schema.json")]
 struct RequestSchemaV02;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/application-lineage-v0.2-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/application-lineage-v0.2-candidate.schema.json")]
 struct ReportSchemaV02;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/application-lineage-request-v0.3-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/application-lineage-request-v0.3-candidate.schema.json")]
 struct RequestSchemaV03;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/application-lineage-v0.3-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/application-lineage-v0.3-candidate.schema.json")]
 struct ReportSchemaV03;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/application-lineage-request-v0.4-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/application-lineage-request-v0.4-candidate.schema.json")]
 struct RequestSchemaV04;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/application-lineage-v0.4-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/application-lineage-v0.4-candidate.schema.json")]
 struct ReportSchemaV04;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

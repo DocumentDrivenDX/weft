@@ -80,7 +80,7 @@ pub struct ActionRegistration {
     pub snapshot: Artifact,
     pub preparation: Artifact,
 }
-#[jsonschema::validator(path="../../spec/upstream/actions-plan-010/plan-model.schema.json",resources={"urn:umf:actions:plan:1"=>{path="../../spec/upstream/actions-plan-010/plan.schema.json"},"urn:umf:core:0.10.0"=>{path="../../spec/upstream/actions-plan-010/core.schema.json"},"urn:umf:core:semantic-type-reference:1.0.0"=>{path="../../spec/upstream/actions-plan-010/semantic-type-reference.schema.json"},"urn:umf:extension-package:0.10.0"=>{path="../../spec/upstream/actions-plan-010/extension-package.schema.json"}})]
+#[jsonschema::validator(path="schemas/upstream/actions-plan-010/plan-model.schema.json",resources={"urn:umf:actions:plan:1"=>{path="schemas/upstream/actions-plan-010/plan.schema.json"},"urn:umf:core:0.10.0"=>{path="schemas/upstream/actions-plan-010/core.schema.json"},"urn:umf:core:semantic-type-reference:1.0.0"=>{path="schemas/upstream/actions-plan-010/semantic-type-reference.schema.json"},"urn:umf:extension-package:0.10.0"=>{path="schemas/upstream/actions-plan-010/extension-package.schema.json"}})]
 struct PreparationSchema;
 #[derive(Default)]
 pub struct MutationRegistry {
@@ -134,7 +134,7 @@ impl MutationRegistry {
             }
             if prepared["schema"]["sha256"]
                 != sha256(include_bytes!(
-                    "../../../spec/upstream/actions-plan-010/plan-model.schema.json"
+                    "../schemas/upstream/actions-plan-010/plan-model.schema.json"
                 ))
             {
                 return Err(fail(
@@ -543,8 +543,8 @@ mod current_preparation_tests {
     #[test]
     fn current_preparations_compile_and_preserve_compile_boundary_custody() {
         for (raw,request) in [
-            (include_str!("../../../tests/mutation/fixtures/current010-action-registration.json"),include_str!("../../../spec/upstream/actions-plan-current/standard-request.json")),
-            (include_str!("../../../tests/mutation/fixtures/current010-local-action-registration.json"),include_str!("../../../spec/upstream/actions-plan-current/local-request.json"))] {
+            (include_str!("../../../tests/mutation/fixtures/current010-action-registration.json"),include_str!("../schemas/upstream/actions-plan-current/standard-request.json")),
+            (include_str!("../../../tests/mutation/fixtures/current010-local-action-registration.json"),include_str!("../schemas/upstream/actions-plan-current/local-request.json"))] {
             let registration:ActionRegistration=serde_json::from_str(raw).unwrap();
             let registry=MutationRegistry::new(vec![registration.clone()]).unwrap();
             let mut request:Value=serde_json::from_str(request).unwrap();

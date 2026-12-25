@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 pub const MAX_REQUEST_BYTES: usize = 4_000_000;
 const MAX_RESPONSE_BYTES: usize = 16_000_000;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/security-mapping-request-v0.1.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/security-mapping-request-v0.1.schema.json")]
 struct RequestSchema;
 #[derive(Deserialize)]
 #[serde(rename_all="camelCase", deny_unknown_fields)]

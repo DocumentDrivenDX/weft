@@ -388,7 +388,7 @@ pub fn is_temporal(kind: &str) -> bool {
     matches!(kind, "date" | "instant" | "local")
 }
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/compile-request-v0.2.10.schema.json"
+    path = "schemas/contracts/compile-request-v0.2.10.schema.json"
 )]
 struct TemporalRequest;
 pub fn prepare(value: &Value, page: Option<(&KeyRef, u16)>) -> Result<(Request, Plan, Catalog)> {

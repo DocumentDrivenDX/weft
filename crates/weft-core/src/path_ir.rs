@@ -23,14 +23,14 @@ pub enum Invalid {
     InvalidShape,
 }
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/logical-plan-v0.4.schema.json"
+    path = "schemas/contracts/logical-plan-v0.4.schema.json"
 )]
 struct PlanSchema04;
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/logical-plan-v0.4.1.schema.json"
+    path = "schemas/contracts/logical-plan-v0.4.1.schema.json"
 )]
 struct PlanSchema041;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/logical-plan-v0.4.2.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/logical-plan-v0.4.2.schema.json")]
 struct PlanSchema042;
 type Result<T> = std::result::Result<T, Invalid>;
 fn span(s: &Span) -> bool {
@@ -451,7 +451,7 @@ impl Plan {
 mod tests {
     use super::*;
     #[jsonschema::validator(
-        path = "../../docs/helix/02-design/contracts/logical-plan-v0.4.schema.json"
+        path = "schemas/contracts/logical-plan-v0.4.schema.json"
     )]
     struct Schema04;
     fn id(element: &str) -> Identity {

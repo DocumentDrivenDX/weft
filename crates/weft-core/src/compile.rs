@@ -38,49 +38,49 @@ struct Options {
     #[serde(default)]
     allow_candidate: bool,
 }
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request.schema.json")]
 struct Request01;
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/compile-request-v0.2.schema.json"
+    path = "schemas/contracts/compile-request-v0.2.schema.json"
 )]
 struct Request02;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.2.1.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.2.1.schema.json")]
 struct Request021;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.2.2.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.2.2.schema.json")]
 struct Request022;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/logical-plan-v0.2.2.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/logical-plan-v0.2.2.schema.json")]
 struct Plan022;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.2.3.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.2.3.schema.json")]
 struct Request023;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/logical-plan-v0.2.3.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/logical-plan-v0.2.3.schema.json")]
 struct Plan023;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.2.4.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.2.4.schema.json")]
 struct Request024;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/logical-plan-v0.2.4.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/logical-plan-v0.2.4.schema.json")]
 struct Plan024;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.2.5.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.2.5.schema.json")]
 struct Request025;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/logical-plan-v0.2.5.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/logical-plan-v0.2.5.schema.json")]
 struct Plan025;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.2.6.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.2.6.schema.json")]
 struct Request026;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/logical-plan-v0.2.6.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/logical-plan-v0.2.6.schema.json")]
 struct Plan026;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.2.7.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.2.7.schema.json")]
 struct Request027;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/logical-plan-v0.2.7.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/logical-plan-v0.2.7.schema.json")]
 struct Plan027;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.2.8.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.2.8.schema.json")]
 struct Request028;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/logical-plan-v0.2.8.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/logical-plan-v0.2.8.schema.json")]
 struct Plan028;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.3.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.3.schema.json")]
 struct Request03;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/security-compile-request-v0.1.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/security-compile-request-v0.1.schema.json")]
 struct RequestSecurity01;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/security-compile-request-v0.2.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/security-compile-request-v0.2.schema.json")]
 struct RequestSecurity02;
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-request-v0.5.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-request-v0.5.schema.json")]
 struct RequestSecurityCompat05;
 pub struct CompositionInput<'a> {
     pub backend_id: &'a str,

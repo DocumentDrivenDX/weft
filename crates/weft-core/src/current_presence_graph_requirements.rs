@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::{collections::{BTreeMap,BTreeSet},sync::Arc};
 const LIMIT:usize=16_000_000;
 const CODE:&str="WFT-CURRENT-PRESENCE-GRAPH-REQUIREMENTS";
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-presence-graph-requirements-v0.1-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-presence-graph-requirements-v0.1-candidate.schema.json")]
 struct ReportSchema;
 fn fail()->Diagnostic{Diagnostic::new(CODE,"model","Original graph requirements refused")}
 fn text(v:&Value)->Result<&str>{v.as_str().filter(|s|!s.is_empty()).ok_or_else(fail)}

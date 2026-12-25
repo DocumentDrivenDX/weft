@@ -8,7 +8,7 @@ use crate::{
 use serde_json::{json, Value};
 
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/compile-request-v0.4.1.schema.json"
+    path = "schemas/contracts/compile-request-v0.4.1.schema.json"
 )]
 struct Request041;
 

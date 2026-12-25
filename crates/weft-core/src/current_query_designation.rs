@@ -3,17 +3,17 @@ use crate::{application_lineage::ApplicationLineage,error::{Diagnostic,Result},i
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::collections::{BTreeMap,BTreeSet};
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-query-designation-profile-v0.1-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-query-designation-profile-v0.1-candidate.schema.json")]
 struct ProfileSchema;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-query-designation-v0.1-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-query-designation-v0.1-candidate.schema.json")]
 struct ReportSchema;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-query-designation-profile-v0.2-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-query-designation-profile-v0.2-candidate.schema.json")]
 struct SumProfileSchema;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-query-designation-v0.2-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-query-designation-v0.2-candidate.schema.json")]
 struct SumReportSchema;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-query-designation-profile-v0.3-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-query-designation-profile-v0.3-candidate.schema.json")]
 struct BoundedProfileSchema;
-#[jsonschema::validator(path="../../docs/helix/02-design/contracts/current-query-designation-v0.3-candidate.schema.json")]
+#[jsonschema::validator(path="schemas/contracts/current-query-designation-v0.3-candidate.schema.json")]
 struct BoundedReportSchema;
 fn fail()->Diagnostic{Diagnostic::new("WFT-CURRENT-QUERY-DESIGNATION","model","Original current query designation refused")}
 #[derive(Debug,Clone,Deserialize,Serialize,PartialEq,Eq)]

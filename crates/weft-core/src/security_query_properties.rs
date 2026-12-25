@@ -10,7 +10,7 @@ use crate::{
 };
 use serde_json::{json, Value};
 #[jsonschema::validator(
-    path = "../../docs/helix/02-design/contracts/security-query-properties-v0.1-candidate.schema.json"
+    path = "schemas/contracts/security-query-properties-v0.1-candidate.schema.json"
 )]
 struct ReportSchema;
 fn fail() -> Diagnostic {
