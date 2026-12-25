@@ -7,6 +7,7 @@ publish = ["crates-io"]
 repository.workspace = true
 description = "Generic UMF-to-SQL query compiler shared by the weft backends"
 rust-version = "1.90"
+include = ["src/**","schemas/**/*.json","resources/**","Cargo.toml","LICENSE-APACHE","LICENSE-MIT","LICENSE.md"]
 [features]
 engine-temporal=["dep:umf-core","dep:umf-codegen"]
 engine-ordered-page-candidate=[]

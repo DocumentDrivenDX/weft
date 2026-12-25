@@ -52,10 +52,17 @@ jobs:
       - run: cargo +1.97.1 publish --dry-run --locked -p weft-model -p weft-expr -p weft-backend -p weft-postgresql-emit -p weft-core
       - name: weft-core has no umf-core
         run: |
-          if cargo tree --locked -p weft-core | grep -E '^.*umf-(core|codegen)'; then
+          set -o pipefail
+          tree=$(cargo tree --locked -p weft-core -e normal,build)
+          if grep -E 'umf-(core|codegen)' <<<"$tree"; then
             echo "weft-core default features must not depend on umf-core" >&2
             exit 1
           fi
+      - name: weft-core tarball holds only schemas, sources and resources
+        run: |
+          set -o pipefail
+          cargo +1.97.1 package --locked --list -p weft-core > "$RUNNER_TEMP/files.txt"
+          ! grep -vE '^(src/|schemas/.*\.json$|resources/|Cargo\.|LICENSE|\.cargo_vcs_info)' "$RUNNER_TEMP/files.txt"
 
   rust:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -102,8 +109,10 @@ jobs:
           for f in LICENSE.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt; do
             test -s "$RUNNER_TEMP"/sdist-meta/*.dist-info/licenses/"$f"
           done
-          (cd "$RUNNER_TEMP/sdist-src" && grep -rhoE '\.\./(\.\./)+docs/[A-Za-z0-9._/-]*\.schema\.json' crates/*/src \
-            | sed 's#^\(\.\./\)*##' | sort -u | while read -r f; do test -f "$f" || { echo "missing from sdist: $f"; exit 1; }; done)
+          (cd "$RUNNER_TEMP/sdist-src/crates/weft-core" && set -o pipefail \
+            && grep -rhoE 'schemas/(contracts|upstream)/[A-Za-z0-9._/-]*\.json' src | sort -u > "$RUNNER_TEMP/embedded-schemas.txt" \
+            && test -s "$RUNNER_TEMP/embedded-schemas.txt" \
+            && while read -r f; do test -f "$f" || { echo "missing from sdist: $f"; exit 1; }; done < "$RUNNER_TEMP/embedded-schemas.txt")
       - name: Install the wheel in a fresh venv and run the installed-wheel checks
         run: |
           python -m venv "$RUNNER_TEMP/venv"

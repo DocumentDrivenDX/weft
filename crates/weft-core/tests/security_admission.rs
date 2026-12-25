@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use serde_json::{json,Value};
 use weft_core::{compile::Compiler,json::sha256};
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/compile-response-v0.5.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/compile-response-v0.5.schema.json")]
 struct SecurityResponse;
 // CONTRACT-007
 fn request()->Value {
@@ -1157,12 +1157,12 @@ fn evaluated_owner_truth_metadata_refuses_before_unbounded_identifier_expansion(
  });assert_eq!(calls,1,"{raw}");refused(serde_json::from_str(&raw).unwrap(),"WFT-SECURITY-BACKEND-REQUIRED");
 }
 
-#[jsonschema::validator(path = "../../docs/helix/02-design/contracts/security-compile-response-v0.1.schema.json")]
+#[jsonschema::validator(path = "schemas/contracts/security-compile-response-v0.1.schema.json")]
 struct MainSecurityResponse01;
 fn valid_main_security_response02(value:&Value)->bool {
- let schema:Value=serde_json::from_str(include_str!("../../../docs/helix/02-design/contracts/security-compile-response-v0.2.schema.json")).unwrap();
+ let schema:Value=serde_json::from_str(include_str!("../schemas/contracts/security-compile-response-v0.2.schema.json")).unwrap();
  let mut registry=jsonschema::Registry::new();
- for raw in [include_str!("../../../docs/helix/02-design/contracts/compile-response-v0.2.schema.json"),include_str!("../../../docs/helix/02-design/contracts/logical-plan-v0.2.schema.json"),include_str!("../../../spec/upstream/umf-0.10.0.schema.json"),include_str!("../../../spec/upstream/actions-plan-010/semantic-type-reference.schema.json")] {
+ for raw in [include_str!("../schemas/contracts/compile-response-v0.2.schema.json"),include_str!("../schemas/contracts/logical-plan-v0.2.schema.json"),include_str!("../schemas/upstream/umf-0.10.0.schema.json"),include_str!("../schemas/upstream/actions-plan-010/semantic-type-reference.schema.json")] {
   let resource:Value=serde_json::from_str(raw).unwrap();let id=resource["$id"].as_str().unwrap().to_string();registry=registry.add(id,resource).unwrap();
  }
  let registry=registry.prepare().unwrap();jsonschema::options().with_registry(&registry).build(&schema).unwrap().is_valid(value)
