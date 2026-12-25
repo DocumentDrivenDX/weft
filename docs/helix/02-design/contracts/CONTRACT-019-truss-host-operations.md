@@ -61,9 +61,10 @@ WASM text transport: the `weft-wasm` package exports `truss_host_protocol()`,
 which returns the current protocol identifier (`truss-host/0.3`), and
 `call_truss_host_json(name, input)`, which dispatches as `call_json` does. The
 host export set is `call_truss_host_json` and every export whose name starts
-with `compile_truss_` or `check_truss_`, except `compile_truss_runtime_json`
-and `compile_truss_runtime_page_json`; those two belong to the runtime read
-interface, take Rust string arguments and are outside this rule. Every string
+with `compile_truss_` or `check_truss_`, except `compile_truss_runtime_json`.
+Limitation: `compile_truss_runtime_json` takes a Rust `&str`, so wasm-bindgen
+replaces an unpaired surrogate with U+FFFD before Weft sees the request, and
+that export does not refuse it. Every string
 argument of an export in the host export set must be a JavaScript string whose
 UTF-16 content has no unpaired surrogate. The export refuses a violating
 argument by throwing exactly
