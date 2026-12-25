@@ -17,8 +17,10 @@ ddx:
 
 # TD-013: Run the Databricks output locally (experimental)
 
-**Decision held to:** the US-004 wording stays as written, no paid Databricks
-environment is built, and the Databricks output is tested locally.
+**Owner's decision:** "Ignore it and test locally." This note reads that as:
+the US-004 wording stays as written, no paid Databricks environment is built, and
+the Databricks output is tested locally. That reading is the lead's, not the
+owner's words.
 
 **Conclusion.** There is an honest local way, and it is narrow. Apache Spark
 4.2 in local mode with open-source Delta Lake can execute much of the SQL the
@@ -46,7 +48,7 @@ performance. Everything below is experimental until a CI job runs it.
 
 | Feature class (where) | Spark 4.2 + Delta 4.4 | Differs on Databricks |
 | --- | --- | --- |
-| `COLLATE UTF8_BINARY` (19 files) | Supported since 4.0 | Byte order, same meaning. `UTF8_LCASE` is not emitted |
+| `COLLATE UTF8_BINARY` (37 files) | Supported since 4.0 | Byte order, same meaning. `UTF8_LCASE` is not emitted |
 | Named markers `:p1` | Supported | Same syntax. Warehouse connectors bind types differently |
 | `DECIMAL(38,s)`, `try_cast`, `try_sum`, `raise_error`, ANSI | Supported, ANSI on by default | Photon overflow and error text may differ; error codes are the probe target, not messages |
 | VARIANT: `parse_json`, `variant_get`, `schema_of_variant`, `is_variant_null` (`candidate.rs`) | Supported since 4.0 | Same functions. Shredding and Photon paths are Databricks-only |
@@ -82,6 +84,9 @@ US-004 therefore stays unmet. The local result is recorded as experimental
 evidence for the open-source engine, never as Databricks qualification.
 
 ## Slices
+
+L1 and L2 start only once the owner accepts this note. Merging the draft does
+not count as acceptance.
 
 **L1, probe harness (nightly, experimental).** A new nightly job next to
 `native-probes`. It pins `pyspark==4.2.0` and `delta-spark==4.4.1` with pip
