@@ -201,6 +201,25 @@ impl PreparedOperation {
         validation::validate_call(&bound)?;
         Ok(bound)
     }
+    pub fn bind_template(&self) -> AdmittedOperation {
+        AdmittedOperation {
+            identity: OperationIdentity {
+                version: "weft.table-operation/0.1".into(),
+                target: self.identity.target.clone(),
+                binding: Arc::clone(&self.identity.binding),
+                module: self.identity.module.clone(),
+                operation: self.identity.operation.clone(),
+            },
+            static_operation: Arc::clone(&self.static_operation),
+            call: OperationCall::Single {
+                inputs: BTreeMap::new(),
+                size: None,
+                after: None,
+            },
+            idempotency_key: None,
+            max_rows: self.static_operation.declared_max_rows,
+        }
+    }
     pub fn bind_json(&self, raw: &str) -> Result<AdmittedOperation> {
         if raw.len() > 4_194_304 {
             return Err("operation invocation capacity exceeded");
@@ -519,6 +538,7 @@ fn validate_logical_default020(
             }
         }
         Carrier::Date | Carrier::Timestamp | Carrier::LocalTimestamp => unreachable!(),
+        Carrier::Float | Carrier::Binary => return Err("float and binary defaults unsupported"),
     }
     Ok(())
 }
@@ -638,7 +658,12 @@ fn prepare_module_metadata(
             }
             let prepared_literal = if matches!(
                 bound.carrier,
-                Carrier::Uuid | Carrier::Bits128 | Carrier::Date | Carrier::Timestamp
+                Carrier::Uuid
+                    | Carrier::Bits128
+                    | Carrier::Date
+                    | Carrier::Timestamp
+                    | Carrier::Float
+                    | Carrier::Binary
             ) {
                 None
             } else {

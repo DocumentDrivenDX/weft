@@ -1744,6 +1744,7 @@
             "mod:raw_action",
             "mod:raw_bulk",
             "mod:search",
+            "mod:read_set",
             "mod:table_operation",
             "mod:table_seed",
             "mod:table_query"
@@ -2113,6 +2114,30 @@
             "fn:new",
             "fn:binding",
             "fn:admit"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-core/src/read_set.rs",
+          "publicDeclarations": [
+            "enum:Bind",
+            "struct:Parameter",
+            "field:id",
+            "field:field",
+            "struct:Node",
+            "field:name",
+            "field:read",
+            "field:bind",
+            "field:fields",
+            "field:page",
+            "field:more",
+            "field:children",
+            "struct:ReadSet",
+            "field:id",
+            "field:parameters",
+            "field:nodes",
+            "field:max_bytes",
+            "fn:select"
           ],
           "pathReferences": []
         },
@@ -2876,6 +2901,7 @@
             "fn:prepare_operation",
             "fn:prepare_query_module",
             "fn:bind",
+            "fn:bind_template",
             "fn:bind_json",
             "fn:declaration",
             "fn:declaration_digest",
@@ -3897,6 +3923,32 @@
           "path": null
         },
         {
+          "name": "umf-core",
+          "kind": "dev",
+          "optional": false,
+          "source": "git+https://github.com/DocumentDrivenDX/umf.git?branch=easel/umf-read-sets-impl",
+          "req": "*",
+          "rename": null,
+          "target": null,
+          "features": [
+            "full-core"
+          ],
+          "defaultFeatures": false,
+          "path": null
+        },
+        {
+          "name": "umf-core-wire",
+          "kind": "dev",
+          "optional": false,
+          "source": "git+https://github.com/DocumentDrivenDX/umf.git?branch=easel/umf-read-sets-impl",
+          "req": "*",
+          "rename": null,
+          "target": null,
+          "features": [],
+          "defaultFeatures": true,
+          "path": null
+        },
+        {
           "name": "weft-core",
           "kind": "normal",
           "optional": false,
@@ -4183,6 +4235,7 @@
             "mod:search",
             "mod:current_presence",
             "mod:related_read",
+            "mod:read_set",
             "mod:table_operation",
             "mod:table_seed",
             "mod:table_query"
@@ -4524,6 +4577,13 @@
             "field:obligations",
             "fn:parse",
             "fn:requirements"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-postgresql/src/read_set.rs",
+          "publicDeclarations": [
+            "fn:lower_json"
           ],
           "pathReferences": []
         },

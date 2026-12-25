@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:read-sets:fixture:0.1.0",
+  "title": "A read-set fixture file (CONTRACT-090, ADR-010 decision 4)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile",
+    "corpus",
+    "version",
+    "cases"
+  ],
+  "properties": {
+    "profile": {
+      "const": "umf.fixtures/1"
+    },
+    "corpus": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "umf",
+        "modules"
+      ]
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "rows": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    },
+    "visible": {
+      "description": "The rows each person sees per table. The database gate checks that PostgreSQL returns exactly these before it runs a database case.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/operationCase"
+          },
+          {
+            "$ref": "#/$defs/databaseCase"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "operationCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "operation",
+        "input",
+        "expect"
+      ],
+      "properties": {
+        "kind": {
+          "const": "operation"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "enum": [
+            "readSets/admit",
+            "readSets/decode",
+            "readSets/encodeCursor",
+            "readSets/decodeCursor",
+            "failures/classify"
+          ]
+        },
+        "input": {
+          "type": "object"
+        },
+        "expect": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "properties": {
+            "result": {},
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code",
+                  "path"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "databaseCase": {
+      "description": "Run by the database harness (scripts/db-harness) against PostgreSQL. A statement carries either a lowered read-set call or a host action; the oracle in expect is the raw result of the one lowered statement and is provisional until the gate has confirmed it.",
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "statements",
+        "expect"
+      ],
+      "properties": {
+        "kind": {
+          "const": "database"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statements": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object"
+          }
+        },
+        "expect": {
+          "type": "object",
+          "minProperties": 1
+        }
+      }
+    }
+  }
+}

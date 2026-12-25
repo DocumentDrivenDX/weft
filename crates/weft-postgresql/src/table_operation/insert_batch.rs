@@ -10,6 +10,8 @@ type Result<T> = std::result::Result<T, &'static str>;
 
 fn cast_json_scalar(expression: &str, carrier: &Carrier) -> String {
     match carrier {
+        Carrier::Binary => format!("pg_catalog.decode(({expression})::pg_catalog.text,'hex')"),
+        Carrier::Float => format!("({expression})::pg_catalog.float8"),
         Carrier::Bits128 => format!("pg_catalog.decode(({expression})::pg_catalog.text,'hex')"),
         Carrier::Date => format!("({expression})::pg_catalog.date"),
         Carrier::Timestamp => format!("({expression})::pg_catalog.timestamptz"),

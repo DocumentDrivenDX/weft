@@ -212,6 +212,7 @@ pub mod raw_bulk;
 
 pub mod search;
 
+pub mod read_set;
 pub mod table_operation;
 pub mod table_seed;
 pub mod table_query;

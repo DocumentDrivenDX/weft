@@ -6,7 +6,8 @@ fn q(value:&str)->Result<String>{crate::Identifier::new(value).map(|v|v.sql()).m
 fn scalar(index:usize,carrier:&Carrier)->String {
  let text=format!("(i.v ->> {index})");
  match carrier {
-  Carrier::Bits128=>format!("pg_catalog.decode({text},'hex')"),
+  Carrier::Bits128|Carrier::Binary=>format!("pg_catalog.decode({text},'hex')"),
+  Carrier::Float=>format!("{text}::pg_catalog.float8"),
   Carrier::Date=>format!("{text}::pg_catalog.date"),
   Carrier::Timestamp=>format!("{text}::pg_catalog.timestamptz"),
   Carrier::LocalTimestamp=>format!("{text}::pg_catalog.timestamp"),

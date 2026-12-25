@@ -246,11 +246,14 @@ fn admit_profile(binding:&Binding,doc:&Value,records:&BTreeMap<Vec<String>,crate
         .find(|(_, m)| m["id"] == context.module)
         .ok_or("native module absent")?;
     let extension_shape = module["extensions"].as_object().is_some_and(|extensions| {
-        (extensions.len() == 1 && extensions.contains_key("umf.tables"))
-            || (extensions.len() == 2
-                && extensions.contains_key("umf.tables")
-                && extensions.contains_key("umf.access")
-                && known_access_shape(doc, module))
+        let read_sets = extensions.contains_key("umf.read-sets");
+        let others = extensions.len() - usize::from(read_sets);
+        (!read_sets || doc["vocabularies"]["umf.read-sets"]["version"] == "0.1.0")
+            && ((others == 1 && extensions.contains_key("umf.tables"))
+                || (others == 2
+                    && extensions.contains_key("umf.tables")
+                    && extensions.contains_key("umf.access")
+                    && known_access_shape(doc, module)))
     });
     if !extension_shape
         || doc["vocabularies"]["umf.tables"]["version"] != "0.1.0"
@@ -361,6 +364,8 @@ fn admit_profile(binding:&Binding,doc:&Value,records:&BTreeMap<Vec<String>,crate
                 Carrier::Boolean => "boolean",
                 Carrier::Uuid => "uuid",
                 Carrier::Bits128 => "bits128",
+                Carrier::Float => "float",
+                Carrier::Binary => "binary",
                 Carrier::Date => "date",
                 Carrier::Timestamp => "timestamp",
                 Carrier::LocalTimestamp => "localTimestamp",
@@ -373,6 +378,8 @@ fn admit_profile(binding:&Binding,doc:&Value,records:&BTreeMap<Vec<String>,crate
                     | ("boolean", Some("boolean"))
                     | ("uuid", Some("uuid"))
                     | ("bits128", Some("bytea"))
+                    | ("float", Some("float8"))
+                    | ("binary", Some("bytea"))
                     | ("date", Some("date"))
                     | ("timestamp", Some("timestamptz"))
             );

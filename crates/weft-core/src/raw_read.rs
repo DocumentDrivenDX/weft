@@ -29,6 +29,8 @@ pub enum Carrier {
     Boolean,
     Uuid,
     Bits128,
+    Float,
+    Binary,
     Date,
     Timestamp,
     #[serde(rename = "localTimestamp")]
@@ -350,6 +352,8 @@ fn prepare_native_document_with_module020(
                 Carrier::Boolean => "boolean",
                 Carrier::Uuid => "uuid",
                 Carrier::Bits128 => "bits128",
+                Carrier::Float => "float",
+                Carrier::Binary => "binary",
                 Carrier::Date => "date",
                 Carrier::Timestamp => "timestamp",
                 Carrier::LocalTimestamp => "timestamp",

@@ -97,6 +97,9 @@ fn get_many_key_cast(carrier: &weft_core::raw_read::Carrier) -> Result<&'static 
         weft_core::raw_read::Carrier::Uuid => Ok("uuid"),
         weft_core::raw_read::Carrier::Date => Ok("date"),
         weft_core::raw_read::Carrier::Timestamp => Ok("timestamptz"),
+        weft_core::raw_read::Carrier::Float | weft_core::raw_read::Carrier::Binary => {
+            Err("generated read float and binary Key equality is outside the issued native profile")
+        }
         weft_core::raw_read::Carrier::Bits128 => {
             Err("generated read v4 Bits128 Key equality is outside the issued native profile")
         }
