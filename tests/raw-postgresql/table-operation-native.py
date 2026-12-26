@@ -294,8 +294,8 @@ def owner_input(role):return {'owner':{'string':role}}
 def create_input(key,role):return {'id':{'string':key},'owner':None if role is None else {'string':role}}
 
 
-def refuses(connection,role,name,inputs=None,items=None,error=psycopg.errors.InsufficientPrivilege,matrix=False):
-    try:execute(connection,role,name,inputs,items=items,matrix=matrix)
+def refuses(connection,role,name,inputs=None,items=None,error=psycopg.errors.InsufficientPrivilege):
+    try:execute(connection,role,name,inputs,items=items)
     except error:pass
     else:raise AssertionError('expected native refusal: '+name)
 
