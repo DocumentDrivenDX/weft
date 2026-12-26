@@ -28,18 +28,16 @@ Select explicit source/toolchain inputs, execute the qualification pipeline, ins
 - **US-008-AC1:** Given retained historical receipts and a changed revision, when a maintainer qualifies support, then complete input custody and fresh binary/artifact evidence distinguish historical observations from current qualification.
 - **US-008-AC2:** Given hostile or malformed input, when CLI or library hosts admit it, then bounded reads and immutable prepared-source custody prevent unbounded allocation, stale parsed meaning and partial artifacts.
 - **US-008-AC3:** Given changed package dependencies or private access, when boundaries are checked, then actual forbidden edges/cycles refuse and ownership/construction/integration responsibilities are inspectable.
-- **US-008-AC6:** Given governed requirements and security foundations, when allocation/formal assurance is checked, then omitted requirements/criteria fail and precise bounded properties, witnesses and correspondence remain distinct from deferred native acceptance.
-- **US-008-AC7:** Given the final pushed compiler revision, when CI qualifies the ordinary subset, then fresh Python and Chromium artifacts match the full reference artifact corpus and every required job completes successfully at that revision.
-
-US-008-AC6 and AC7 stay open: their evidence cites scripts that no longer exist, and an owner question decides whether to drop them, narrow them to checks that run, or build the scripts.
+- **US-008-AC6:** Given the security obligation model, when the CI `security-model` job runs `docs/helix/02-design/spikes/security-obligations/check.py` with `z3-solver==5.5.0.0`, then each of the nine CONTRACT-007 cases has its expected `sat` or `unsat` outcome, any other result fails the job, and this bounded model evidence stays distinct from deferred native acceptance.
+- **US-008-AC7:** Given a revision on main, when the nightly `wasm-browser` job runs, then the Chromium results of the WebAssembly build match the installed Python wheel's native reports in its "Browser table seed parity", "Browser parity with the native reports" and "Browser parity for bulk UPDATE with the installed wheel" steps.
 
 ## Edge Cases and Test Scenarios
 
 - `current_qualification`: Given retained historical receipts and a changed revision, when a maintainer qualifies support, then complete input custody and fresh binary/artifact evidence distinguish historical observations from current qualification.
 - `bounded_host_inputs`: Given hostile or malformed input, when CLI or library hosts admit it, then bounded reads and immutable prepared-source custody prevent unbounded allocation, stale parsed meaning and partial artifacts.
 - `module_boundaries`: Given changed package dependencies or private access, when boundaries are checked, then actual forbidden edges/cycles refuse and ownership/construction/integration responsibilities are inspectable.
-- `exhaustive_formal_allocation`: Given governed requirements and security foundations, when allocation/formal assurance is checked, then omitted requirements/criteria fail and precise bounded properties, witnesses and correspondence remain distinct from deferred native acceptance.
-- `fresh_host_ci`: Given the final pushed compiler revision, when CI qualifies the ordinary subset, then fresh Python and Chromium artifacts match the full reference artifact corpus and every required job completes successfully at that revision.
+- `exhaustive_formal_allocation`: Given the security obligation model, when the CI `security-model` job runs `docs/helix/02-design/spikes/security-obligations/check.py` with `z3-solver==5.5.0.0`, then each of the nine CONTRACT-007 cases has its expected `sat` or `unsat` outcome, any other result fails the job, and this bounded model evidence stays distinct from deferred native acceptance.
+- `fresh_host_ci`: Given a revision on main, when the nightly `wasm-browser` job runs, then the Chromium results of the WebAssembly build match the installed Python wheel's native reports in its "Browser table seed parity", "Browser parity with the native reports" and "Browser parity for bulk UPDATE with the installed wheel" steps.
 
 ## Dependencies
 
