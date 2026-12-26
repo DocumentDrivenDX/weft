@@ -189,6 +189,14 @@ jobs:
       - run: WEFT_CARGO="$(command -v cargo)" bun run modules:check
       - run: python3 tests/module-boundaries/check.py
 
+  security-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --no-project --python 3.12 --with z3-solver==5.5.0.0 python -I docs/helix/02-design/spikes/security-obligations/check.py
+
   # ---- nightly (schedule / manual dispatch) ----
 
   features:
