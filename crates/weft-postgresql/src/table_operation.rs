@@ -480,7 +480,7 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
                         .join(" OR ")
                 };
                 if connection_size.is_some() {
-                    previous_query = Some(format!("SELECT EXISTS (SELECT 1 FROM {relation} AS t WHERE ({predicate}) AND NOT ({compare})) AS umf_has_previous"));
+                    previous_query = Some((format!("SELECT EXISTS (SELECT 1 FROM {relation} AS t WHERE ({predicate}) AND NOT ({compare})) AS umf_has_previous"), lower.slots.clone()));
                 }
                 predicate = format!("({predicate}) AND ({compare})");
             }
@@ -727,15 +727,18 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
         program["result"]["nativeExactValueGuard"] = json!({"profile":"pg18-row-expression-exact/0.1","sqlstate":"22012","scope":"all-direct-target-rows","nullResult":"statement-error-and-transaction-rollback","nonfiniteInput":"statement-error-and-transaction-rollback","lossyAssignment":"statement-error-and-transaction-rollback","privateResults":true});
     }
     if let Some(slot) = lower.slots.iter().find(|s| s["source"]["kind"] == "limit") {
-        program["nativeLimit"] = json!(connection_size.unwrap_or(operation.max_rows()) + 1);
+        program["nativeLimit"] = json!(connection_size
+            .unwrap_or(operation.max_rows())
+            .checked_add(1)
+            .ok_or("read limit overflow")?);
         program["result"]["limitParameter"] = json!({"slot":slot["id"],"source":"limit","value":"size-plus-one","sizeZero":"connection-only-bound-as-one"});
     }
     if let Some(size) = connection_size {
         program["result"]["maxRows"] = json!(size);
         program["result"]["connectionProfile"] = json!("forward-edge/1");
-        program["previous"] = if let Some(sql) = previous_query {
-            let mut previous = json!({"sql":sql,"parameterOrder":program["parameterOrder"],
-                "parameterSources":program["parameterSources"],"nativeInputs":program["nativeInputs"],
+        program["previous"] = if let Some((sql, slots)) = previous_query {
+            let mut previous = json!({"sql":sql,"parameterOrder":slots.iter().map(|s|s["id"].clone()).collect::<Vec<_>>(),
+                "parameterSources":slots,"nativeInputs":program["nativeInputs"],
                 "nativeAfter":program["nativeAfter"]});
             crate::dbapi::attach(&mut previous)?;
             previous
