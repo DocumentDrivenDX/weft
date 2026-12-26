@@ -896,6 +896,11 @@ fn read_frames_bound_uncompressed_bytes_and_preserve_unprojected_order() {
                 "sqlstate":"22012", "includesLookahead":true, "partialFrames":false
             })
         );
+        match id {
+            "read_one" | "read_optional" => assert_eq!(p["nativeLimit"], 2),
+            "read_count" => assert!(p.get("nativeLimit").is_none()),
+            _ => {}
+        }
         let sql = p["sql"].as_str().unwrap();
         assert!(sql.starts_with("WITH umf_read AS MATERIALIZED ("));
         assert!(sql.contains("pg_catalog.octet_length("));
@@ -1680,13 +1685,23 @@ fn connection_binding_is_additive_bounded_and_issues_exact_previous_probe() {
     assert_eq!(zero["previous"], false);
     assert!(zero["sql"].as_str().unwrap().contains("LIMIT ($"));
     assert_eq!(zero["nativeLimit"], 1);
-    let after = json!({"call":{"kind":"single","inputs":r["call"]["inputs"],"size":2,
+    let after = json!({"call":{"kind":"single","inputs":r["call"]["inputs"],"size":0,
                                "after":[{"string":"n1"}]}});
     let bound: Value = serde_json::from_str(&page.bind_connection_json(&after.to_string())).unwrap();
     assert_eq!(bound["status"], "compiled");
     assert!(bound["previous"]["dbapiSql"].as_str().unwrap().contains("AND NOT"));
     assert!(bound["previous"]["sql"].as_str().unwrap().contains("EXISTS"));
     assert_eq!(bound["previous"]["nativeAfter"], bound["nativeAfter"]);
+    assert_eq!(bound["previous"]["parameterOrder"], json!(["slot0", "slot1"]));
+    assert_eq!(
+        bound["previous"]["parameterOrder"],
+        bound["previous"]["dbapiParameterOrder"]
+    );
+    assert_eq!(
+        bound["previous"]["parameterSources"],
+        json!(&bound["parameterSources"].as_array().unwrap()[..2])
+    );
+    assert!(bound["previous"].get("nativeLimit").is_none());
     let other = module.prepare_operation("read_many").unwrap();
     let refused: Value = serde_json::from_str(&other.bind_connection_json(&json!({"call":r["call"]}).to_string())).unwrap();
     assert_eq!(refused["status"], "blocked");
@@ -1752,7 +1767,9 @@ fn read_limit_is_one_parameterized_text_for_every_size_and_shape() {
                     assert!(ordinary["dbapiSql"].as_str().unwrap().contains("LIMIT (%s::pg_catalog.int8)"));
                     texts.insert(ordinary["sql"].as_str().unwrap().to_owned());
                 }
-                if id == "read_page" && size != 101 {
+                if id == "read_page" && size == 101 {
+                    assert_eq!(connection["status"], "blocked", "{id}/{after}/{size}");
+                } else if id == "read_page" {
                     assert_eq!(connection["status"], "compiled", "{id}/{after}/{size}");
                     assert_eq!(connection["nativeLimit"], size + 1);
                     assert_eq!(connection["result"]["maxRows"], size);
