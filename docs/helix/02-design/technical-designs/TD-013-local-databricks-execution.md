@@ -83,10 +83,47 @@ performance. Everything below is experimental until a CI job runs it.
 US-004 therefore stays unmet. The local result is recorded as experimental
 evidence for the open-source engine, never as Databricks qualification.
 
+## Lighter engines considered
+
+The owner asked: "Have we use something lighter weight than spark such as
+duckdb?" The answer is no, and DuckDB would not run what Weft emits. Counts
+below are occurrences in `crates/weft-databricks/src`.
+
+DuckDB cannot run the output as emitted:
+
+- Identifiers are backtick-quoted (`quote` in
+  `crates/weft-databricks/src/binding.rs`). DuckDB quotes with double quotes.
+- `COLLATE UTF8_BINARY` appears 100 times. DuckDB has no collation by that name.
+- `xxhash64` with seed 42 appears 45 times, and `raise_error` 16 times. DuckDB
+  has neither under these names, and its hash gives different values.
+- `try_sum` (2), `posexplode` (1), and the VARIANT functions `parse_json` (6)
+  and `variant_get` (2) have no DuckDB equivalent under these names.
+- Delta `VERSION AS OF` appears 10 times, and DuckDB does not read Delta tables
+  this way.
+- The recursive query uses `MAX RECURSION LEVEL`, which DuckDB does not accept.
+
+Where both engines accept a statement, ANSI arithmetic rules can still give
+different results, for example on division by zero.
+
+The other ways to use a lighter engine do not help:
+
+- Translating the SQL into DuckDB's dialect first would test the translator, not
+  Weft's output. Weft never rewrites its SQL, so that test proves little.
+- A syntax-only parse with a Python SQL parser in Databricks mode adds little
+  over the existing tests. It never executes, never checks results, and does not
+  know every function.
+
+Spark 4.2 in local mode stays the chosen engine. It costs a 430 MB download and
+Java. If the owner later asks for a build, the first step is one by-hand run on a
+developer machine. A scheduled job follows only if that run finds real
+differences.
+
 ## Slices
 
-L1 and L2 start only once the owner accepts this note. Merging the draft does
-not count as acceptance.
+The owner's decision on building the local Spark probe: "Design only for now".
+L1 and L2 stay unbuilt until the owner asks for them. Merging this note does not
+start them. If the owner asks, the first step is a by-hand run of Spark 4.2 on a
+developer machine, before any CI job.
 
 **L1, probe harness (nightly, experimental).** A new nightly job next to
 `native-probes`. It pins `pyspark==4.2.0` and `delta-spark==4.4.1` with pip
