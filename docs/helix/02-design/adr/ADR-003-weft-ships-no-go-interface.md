@@ -3,7 +3,7 @@ ddx:
   id: ADR-003
   type: adr
   activity: design
-  status: draft
+  status: accepted
   authoring:
     home: repo
   links:
@@ -15,9 +15,9 @@ ddx:
 
 # ADR-003: Weft ships no Go interface
 
-**Status:** Proposed. Awaiting the project owner's acceptance; until accepted it binds nothing. **Decider:** Project owner.
+**Status:** Accepted by the project owner on 2026-12-25. **Decider:** Project owner.
 
-Slices R1 to R4 of [TD-012](../technical-designs/TD-012-retire-go-package.md) start only when this ADR has status accepted. Accepting it is the owner's decision, and merging this draft does not satisfy it.
+With this ADR accepted, slices R1 to R4 of [TD-012](../technical-designs/TD-012-retire-go-package.md) may start, in order, each under its own gate in TD-012.
 
 ## Context
 
