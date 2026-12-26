@@ -6672,9 +6672,9 @@
     },
     {
       "name": "reliability-tooling",
-      "responsibility": "Host configuration, qualification orchestration, mutation, evidence and diagnostic tools",
-      "ownedTypes": "Host-only configuration, manifests, evidence and diagnostic records",
-      "constructionAndIntegration": "Runner constructs isolated processes and actual host probes; no compiler dependency on host configuration",
+      "responsibility": "Host build, check and release tooling",
+      "ownedTypes": "Host-only check inputs and results",
+      "constructionAndIntegration": "Checks construct isolated processes and actual host probes; no compiler dependency on host configuration",
       "coverage": "Checked source inventory; Python/TS/shell import and internal module coupling reviewed manually",
       "roots": [
         "scripts",
