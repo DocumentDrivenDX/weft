@@ -754,6 +754,57 @@ fn compile_page(operation: &table_operation::AdmittedOperation, compact: bool, c
     }
     Ok(program)
 }
+fn contract_program(program: &Value, matrix: bool) -> Result<Value> {
+    let source = if matrix { &program["nativeBatch"] } else { program };
+    let take = |value: &Value, member: &str| -> Result<Value> {
+        match value.get(member) {
+            Some(member) if !member.is_null() => Ok(member.clone()),
+            _ => Err("operation program member absent"),
+        }
+    };
+    let mut result = take(program, "result")?;
+    result
+        .as_object_mut()
+        .ok_or("operation program shape differs")?
+        .remove("maxRows");
+    let sources = if matrix {
+        let item_sources = take(program, "parameterSources")?;
+        let item_sources = item_sources.as_array().ok_or("operation program shape differs")?;
+        let order = take(program, "parameterOrder")?;
+        let order = order.as_array().ok_or("operation program shape differs")?;
+        let mut columns = vec![];
+        let mut literals = vec![];
+        for slot in order {
+            let source = item_sources
+                .iter()
+                .find(|s| s["id"] == *slot)
+                .map(|s| &s["source"])
+                .ok_or("operation program slot source absent")?;
+            match source["kind"].as_str() {
+                Some("input") => columns.push(source["parameter"].clone()),
+                Some("literal") => literals.push(source["nativeValue"].clone()),
+                _ => return Err("operation matrix source unsupported"),
+            }
+        }
+        let mut sources = vec![json!({"id":"nativeRows","source":{"kind":"nativeRows","columns":columns,"layout":"one-array-per-item-columns-in-order"}})];
+        if source["dbapiParameterOrder"].as_array().is_some_and(|o| o.iter().any(|n| n == "nativeLiterals")) {
+            sources.push(json!({"id":"nativeLiterals","source":{"kind":"nativeLiterals","values":literals,"layout":"one-array-literals-in-order"}}));
+        }
+        json!(sources)
+    } else {
+        take(program, "parameterSources")?
+    };
+    Ok(json!({
+        "dbapiSql":take(source, "dbapiSql")?,
+        "dbapiParameterOrder":take(source, "dbapiParameterOrder")?,
+        "parameterSources":sources,
+        "outputs":take(program, "outputs")?,
+        "result":result,
+        "obligations":take(program, "obligations")?,
+        "transport":take(program, "transport")?,
+        "version":take(program, "version")?,
+    }))
+}
 pub struct PreparedOperationModule {
     inner: weft_core::table_operation::PreparedOperationModule,
     query_module: std::sync::OnceLock<
@@ -771,9 +822,17 @@ impl PreparedOperationModule {
         })
     }
     pub fn prepare_operation(&self, operation: &str) -> Result<PreparedOperation> {
-        self.inner
-            .prepare_operation(operation)
-            .map(|inner| PreparedOperation { inner })
+        let inner = self.inner.prepare_operation(operation)?;
+        if inner
+            .parameter_carriers()?
+            .iter()
+            .map(|(_, carrier)| carrier)
+            .chain(inner.cursor_carriers().iter())
+            .any(|carrier| *carrier == Carrier::LocalTimestamp)
+        {
+            return Err("operation carrier unsupported");
+        }
+        Ok(PreparedOperation { inner })
     }
     pub fn prepare_query(&self, operation: &str) -> Result<super::table_query::PreparedQuery> {
         let module = self.query_module.get_or_init(|| {
@@ -801,6 +860,42 @@ impl PreparedOperation {
                 if output.len() > 33_554_432 { blocked("operation program capacity exceeded") } else { output } }
             Err(reason) => blocked(reason),
         }
+    }
+    pub fn export_json(&self) -> String {
+        match self.export() {
+            Ok(entry) => {
+                let output = entry.to_string();
+                if output.len() > 33_554_432 {
+                    blocked("operation program capacity exceeded")
+                } else {
+                    output
+                }
+            }
+            Err(reason) => blocked(reason),
+        }
+    }
+    fn export(&self) -> Result<Value> {
+        let declaration = self.inner.declaration();
+        let body = &declaration["body"];
+        let read = body["kind"] == "read";
+        let mut shapes = serde_json::Map::new();
+        for name in self.inner.export_shape_names() {
+            let operation = self.inner.bind_witness_shape(name)?;
+            let program = operation.lower_shape_with(|admitted| compile_admitted(admitted, true))?;
+            if name == "batch" {
+                shapes.insert("item".to_owned(), contract_program(&program, false)?);
+                if program.get("nativeBatch").is_some() {
+                    shapes.insert("matrix".to_owned(), contract_program(&program, true)?);
+                }
+            } else {
+                shapes.insert(name.to_owned(), contract_program(&program, false)?);
+            }
+        }
+        Ok(json!({
+            "kind":if read {"read"} else {"write"},
+            "declaration":declaration,
+            "shapes":shapes,
+        }))
     }
     pub fn bind_json(&self, call: &str) -> String {
         match self
