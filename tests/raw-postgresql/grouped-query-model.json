@@ -1,0 +1,761 @@
+{
+ "binding": {
+  "modelJson": "",
+  "modelSha256": "",
+  "nativeLifecycle": {
+   "configurationDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "deploymentDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "module": "demo",
+   "version": "umf.table-lifecycle/0.1"
+  },
+  "relationships": [],
+  "schema": "plugin_demo",
+  "tables": [
+   {
+    "columns": [
+     {
+      "carrier": "string",
+      "logical": "id",
+      "native": "id",
+      "nullable": false
+     },
+     {
+      "carrier": "string",
+      "logical": "owner",
+      "native": "owner",
+      "nullable": false
+     },
+     {
+      "carrier": "string",
+      "logical": "region",
+      "native": "region",
+      "nullable": true
+     },
+     {
+      "carrier": "integer",
+      "logical": "qty",
+      "native": "qty",
+      "nullable": true
+     },
+     {
+      "carrier": "decimal",
+      "logical": "amount",
+      "native": "amount",
+      "nullable": true
+     }
+    ],
+    "key": [
+     "id"
+    ],
+    "logical": [
+     "demo",
+     "Note"
+    ],
+    "native": "notes"
+   }
+  ],
+  "version": "umf.raw-read-binding/0.1"
+ },
+ "model": {
+  "id": "synthetic-table-lifecycle",
+  "modules": [
+   {
+    "elements": [
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "id",
+      "kind": "field",
+      "nullability": "required",
+      "scalarType": "string"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "owner",
+      "kind": "field",
+      "nullability": "required",
+      "scalarType": "string"
+     },
+     {
+      "extensions": {},
+      "id": "Note",
+      "keys": [
+       {
+        "fields": [
+         {
+          "element": "id",
+          "module": "demo"
+         }
+        ],
+        "id": "primary",
+        "name": "primary",
+        "primary": true
+       }
+      ],
+      "kind": "record",
+      "members": [
+       {
+        "element": "id",
+        "module": "demo"
+       },
+       {
+        "element": "owner",
+        "module": "demo"
+       },
+       {
+        "element": "region",
+        "module": "demo"
+       },
+       {
+        "element": "qty",
+        "module": "demo"
+       },
+       {
+        "element": "amount",
+        "module": "demo"
+       }
+      ]
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "region",
+      "kind": "field",
+      "nullability": "absent-allowed",
+      "scalarType": "string"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "facets": {},
+      "id": "qty",
+      "kind": "field",
+      "nullability": "absent-allowed",
+      "scalarType": "integer"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "facets": {
+       "precision": 12,
+       "scale": 2
+      },
+      "id": "amount",
+      "kind": "field",
+      "nullability": "absent-allowed",
+      "scalarType": "decimal"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "group_owner",
+      "kind": "field",
+      "nullability": "required",
+      "scalarType": "string"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "owner_key",
+      "kind": "field",
+      "nullability": "absent-allowed",
+      "scalarType": "string"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "group_region",
+      "kind": "field",
+      "nullability": "absent-allowed",
+      "scalarType": "string"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "row_count",
+      "kind": "field",
+      "nullability": "required",
+      "scalarType": "integer"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "qty_count",
+      "kind": "field",
+      "nullability": "required",
+      "scalarType": "integer"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "qty_sum",
+      "kind": "field",
+      "nullability": "absent-allowed",
+      "scalarType": "decimal"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "amount_sum",
+      "kind": "field",
+      "nullability": "absent-allowed",
+      "scalarType": "decimal"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "qty_min",
+      "kind": "field",
+      "nullability": "absent-allowed",
+      "scalarType": "integer"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "qty_max",
+      "kind": "field",
+      "nullability": "absent-allowed",
+      "scalarType": "integer"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "id": "required_max",
+      "kind": "field",
+      "nullability": "required",
+      "scalarType": "integer"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "facets": {},
+      "id": "min_rows",
+      "kind": "field",
+      "nullability": "required",
+      "scalarType": "integer"
+     },
+     {
+      "cardinality": "one",
+      "extensions": {},
+      "facets": {
+       "precision": 14,
+       "scale": 2
+      },
+      "id": "min_amount",
+      "kind": "field",
+      "nullability": "required",
+      "scalarType": "decimal"
+     }
+    ],
+    "extensions": {
+     "umf.tables": {
+      "commands": [
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1000,
+         "outputs": [
+          {
+           "field": {
+            "element": "group_region",
+            "module": "demo"
+           },
+           "name": "group_region"
+          },
+          {
+           "field": {
+            "element": "row_count",
+            "module": "demo"
+           },
+           "name": "row_count"
+          }
+         ],
+         "sql": "SELECT region AS group_region, count(*) AS row_count FROM notes GROUP BY region ORDER BY region"
+        },
+        "consistency": "statement",
+        "id": "grouped_counts",
+        "parameters": [],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1000,
+         "outputs": [
+          {
+           "field": {
+            "element": "group_region",
+            "module": "demo"
+           },
+           "name": "group_region"
+          },
+          {
+           "field": {
+            "element": "row_count",
+            "module": "demo"
+           },
+           "name": "row_count"
+          },
+          {
+           "field": {
+            "element": "qty_count",
+            "module": "demo"
+           },
+           "name": "qty_count"
+          },
+          {
+           "field": {
+            "element": "qty_sum",
+            "module": "demo"
+           },
+           "name": "qty_sum"
+          },
+          {
+           "field": {
+            "element": "amount_sum",
+            "module": "demo"
+           },
+           "name": "amount_sum"
+          },
+          {
+           "field": {
+            "element": "qty_min",
+            "module": "demo"
+           },
+           "name": "qty_min"
+          },
+          {
+           "field": {
+            "element": "qty_max",
+            "module": "demo"
+           },
+           "name": "qty_max"
+          }
+         ],
+         "sql": "SELECT region AS group_region, count(*) AS row_count, count(qty) AS qty_count, sum(qty::numeric) AS qty_sum, sum(amount) AS amount_sum, min(qty) AS qty_min, max(qty) AS qty_max FROM notes GROUP BY region ORDER BY region"
+        },
+        "consistency": "statement",
+        "id": "grouped_profile",
+        "parameters": [],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1000,
+         "outputs": [
+          {
+           "field": {
+            "element": "group_region",
+            "module": "demo"
+           },
+           "name": "group_region"
+          },
+          {
+           "field": {
+            "element": "row_count",
+            "module": "demo"
+           },
+           "name": "row_count"
+          }
+         ],
+         "sql": "SELECT region AS group_region, count(*) AS row_count FROM notes GROUP BY region HAVING count(*) >= :min_rows ORDER BY region"
+        },
+        "consistency": "statement",
+        "id": "grouped_having_count",
+        "parameters": [
+         {
+          "field": {
+           "element": "min_rows",
+           "module": "demo"
+          },
+          "id": "min_rows"
+         }
+        ],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1000,
+         "outputs": [
+          {
+           "field": {
+            "element": "group_region",
+            "module": "demo"
+           },
+           "name": "group_region"
+          },
+          {
+           "field": {
+            "element": "amount_sum",
+            "module": "demo"
+           },
+           "name": "amount_sum"
+          }
+         ],
+         "sql": "SELECT region AS group_region, sum(amount) AS amount_sum FROM notes GROUP BY region HAVING sum(amount) >= :min_amount ORDER BY region"
+        },
+        "consistency": "statement",
+        "id": "grouped_having_sum",
+        "parameters": [
+         {
+          "field": {
+           "element": "min_amount",
+           "module": "demo"
+          },
+          "id": "min_amount"
+         }
+        ],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1000,
+         "outputs": [
+          {
+           "field": {
+            "element": "owner_key",
+            "module": "demo"
+           },
+           "name": "owner_key"
+          },
+          {
+           "field": {
+            "element": "group_region",
+            "module": "demo"
+           },
+           "name": "group_region"
+          },
+          {
+           "field": {
+            "element": "row_count",
+            "module": "demo"
+           },
+           "name": "row_count"
+          }
+         ],
+         "sql": "SELECT owner AS owner_key, region AS group_region, count(*) AS row_count FROM notes GROUP BY owner, region ORDER BY row_count DESC, owner, region"
+        },
+        "consistency": "statement",
+        "id": "grouped_two_keys_by_count",
+        "parameters": [],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1,
+         "outputs": [
+          {
+           "field": {
+            "element": "group_region",
+            "module": "demo"
+           },
+           "name": "group_region"
+          },
+          {
+           "field": {
+            "element": "row_count",
+            "module": "demo"
+           },
+           "name": "row_count"
+          }
+         ],
+         "sql": "SELECT region AS group_region, count(*) AS row_count FROM notes GROUP BY region ORDER BY region"
+        },
+        "consistency": "statement",
+        "id": "grouped_limit_one",
+        "parameters": [],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1,
+         "outputs": [
+          {
+           "field": {
+            "element": "row_count",
+            "module": "demo"
+           },
+           "name": "row_count"
+          },
+          {
+           "field": {
+            "element": "qty_sum",
+            "module": "demo"
+           },
+           "name": "qty_sum"
+          }
+         ],
+         "sql": "SELECT count(*) AS row_count, sum(qty::numeric) AS qty_sum FROM notes"
+        },
+        "consistency": "statement",
+        "id": "whole_table_totals",
+        "parameters": [],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1000,
+         "outputs": [
+          {
+           "field": {
+            "element": "group_region",
+            "module": "demo"
+           },
+           "name": "group_region"
+          },
+          {
+           "field": {
+            "element": "required_max",
+            "module": "demo"
+           },
+           "name": "required_max"
+          }
+         ],
+         "sql": "SELECT region AS group_region, max(qty) AS required_max FROM notes GROUP BY region ORDER BY region"
+        },
+        "consistency": "statement",
+        "id": "refuse_required_nullable_aggregate",
+        "parameters": [],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1000,
+         "outputs": [
+          {
+           "field": {
+            "element": "group_owner",
+            "module": "demo"
+           },
+           "name": "group_owner"
+          },
+          {
+           "field": {
+            "element": "row_count",
+            "module": "demo"
+           },
+           "name": "row_count"
+          }
+         ],
+         "sql": "SELECT owner AS group_owner, count(*) AS row_count FROM notes GROUP BY owner ORDER BY owner"
+        },
+        "consistency": "statement",
+        "id": "refuse_required_key_column",
+        "parameters": [],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1001,
+         "outputs": [
+          {
+           "field": {
+            "element": "group_region",
+            "module": "demo"
+           },
+           "name": "group_region"
+          },
+          {
+           "field": {
+            "element": "row_count",
+            "module": "demo"
+           },
+           "name": "row_count"
+          }
+         ],
+         "sql": "SELECT region AS group_region, count(*) AS row_count FROM notes GROUP BY region ORDER BY region"
+        },
+        "consistency": "statement",
+        "id": "refuse_rows_above_profile",
+        "parameters": [],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       },
+       {
+        "body": {
+         "kind": "query",
+         "language": "weft.pg-select/0.1",
+         "maxRows": 1000,
+         "outputs": [
+          {
+           "field": {
+            "element": "group_region",
+            "module": "demo"
+           },
+           "name": "group_region"
+          },
+          {
+           "field": {
+            "element": "row_count",
+            "module": "demo"
+           },
+           "name": "row_count"
+          }
+         ],
+         "sql": "SELECT region AS group_region, count(*) AS row_count FROM notes GROUP BY region HAVING count(*) >= :min_rows ORDER BY region"
+        },
+        "consistency": "statement",
+        "id": "refuse_undeclared_parameter",
+        "parameters": [],
+        "replay": "none",
+        "version": "umf.table-operation/0.1"
+       }
+      ],
+      "profile": "postgresql18/0.1",
+      "seedSets": [],
+      "tables": [
+       {
+        "checks": [],
+        "columns": [
+         {
+          "field": {
+           "element": "id",
+           "module": "demo"
+          },
+          "name": "id",
+          "nativeType": {
+           "kind": "text"
+          }
+         },
+         {
+          "field": {
+           "element": "owner",
+           "module": "demo"
+          },
+          "name": "owner",
+          "nativeType": {
+           "kind": "text"
+          }
+         },
+         {
+          "field": {
+           "element": "region",
+           "module": "demo"
+          },
+          "name": "region",
+          "nativeType": {
+           "kind": "text"
+          }
+         },
+         {
+          "field": {
+           "element": "qty",
+           "module": "demo"
+          },
+          "name": "qty",
+          "nativeType": {
+           "kind": "int8"
+          }
+         },
+         {
+          "field": {
+           "element": "amount",
+           "module": "demo"
+          },
+          "name": "amount",
+          "nativeType": {
+           "kind": "numeric",
+           "precision": 12,
+           "scale": 2
+          }
+         }
+        ],
+        "foreignKeys": [],
+        "id": "notes",
+        "indexes": [],
+        "name": "notes",
+        "policy": {
+         "batch": {
+          "delete": {
+           "kind": "deny"
+          },
+          "insert": {
+           "kind": "deny"
+          },
+          "select": {
+           "kind": "allow"
+          },
+          "update": {
+           "kind": "deny"
+          }
+         },
+         "mode": "native-rls",
+         "person": {
+          "delete": {
+           "field": {
+            "element": "owner",
+            "module": "demo"
+           },
+           "kind": "owner"
+          },
+          "insert": {
+           "field": {
+            "element": "owner",
+            "module": "demo"
+           },
+           "kind": "owner"
+          },
+          "select": {
+           "field": {
+            "element": "owner",
+            "module": "demo"
+           },
+           "kind": "owner"
+          },
+          "update": {
+           "field": {
+            "element": "owner",
+            "module": "demo"
+           },
+           "kind": "owner"
+          }
+         }
+        },
+        "record": {
+         "element": "Note",
+         "module": "demo"
+        }
+       }
+      ]
+     }
+    },
+    "id": "demo",
+    "namespace": "demo"
+   }
+  ],
+  "umf": "0.10.0",
+  "vocabularies": {
+   "umf.tables": {
+    "version": "0.1.0"
+   }
+  }
+ }
+}
