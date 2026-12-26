@@ -48,12 +48,12 @@ performance. Everything below is experimental until a CI job runs it.
 
 | Feature class (where) | Spark 4.2 + Delta 4.4 | Differs on Databricks |
 | --- | --- | --- |
-| `COLLATE UTF8_BINARY` (37 files) | Supported since 4.0 | Byte order, same meaning. `UTF8_LCASE` is not emitted |
+| `COLLATE UTF8_BINARY` (19 files) | Supported since 4.0 | Byte order, same meaning. `UTF8_LCASE` is not emitted |
 | Named markers `:p1` | Supported | Same syntax. Warehouse connectors bind types differently |
 | `DECIMAL(38,s)`, `try_cast`, `try_sum`, `raise_error`, ANSI | Supported, ANSI on by default | Photon overflow and error text may differ; error codes are the probe target, not messages |
 | VARIANT: `parse_json`, `variant_get`, `schema_of_variant`, `is_variant_null` (`candidate.rs`) | Supported since 4.0 | Same functions. Shredding and Photon paths are Databricks-only |
 | `posexplode`, `from_json`, recursive CTE with `MAX RECURSION LEVEL` (`candidate/compound.rs`) | Recursive CTE needs 4.1 or later, so 4.0 cannot run it | Same syntax. Limits and plans may differ |
-| `xxhash64` (7 files) | Supported, seed 42 | Expected to match bit for bit; a probe checks it against an independent implementation |
+| `xxhash64` (7 files name it; no emitted `xxhash64(` call) | Not exercised | The name appears only in Rust identifiers and profile strings; the xxhash64 profile compiles to the same SQL as the base profile, so nothing here needs a hash probe |
 | `approx_count_distinct(x, 0.05)` (`raw_aggregates.rs`) | HyperLogLog++ | Photon has its own implementation. Only the error bound can be checked, never exact counts |
 | Delta `VERSION AS OF`, `UPDATE`, `DELETE`, `INSERT` (`raw_pages.rs`, `raw_action.rs`) | Supported by OSS Delta | Managed tables, liquid clustering and deletion-vector defaults differ |
 | `WITH ... UPDATE` (`raw_bulk.rs`) | Unknown; the first probe decides | Unknown |
@@ -87,15 +87,18 @@ evidence for the open-source engine, never as Databricks qualification.
 
 The owner asked: "Have we use something lighter weight than spark such as
 duckdb?" The answer is no, and DuckDB would not run what Weft emits. Counts
-below are occurrences in `crates/weft-databricks/src`.
+below are text matches in the Rust sources of `crates/weft-databricks/src`,
+not counts of emitted SQL statements.
 
 DuckDB cannot run the output as emitted:
 
 - Identifiers are backtick-quoted (`quote` in
   `crates/weft-databricks/src/binding.rs`). DuckDB quotes with double quotes.
 - `COLLATE UTF8_BINARY` appears 100 times. DuckDB has no collation by that name.
-- `xxhash64` with seed 42 appears 45 times, and `raise_error` 16 times. DuckDB
-  has neither under these names, and its hash gives different values.
+- `raise_error` appears 16 times. DuckDB does not have it under that name.
+  The `xxhash64` name appears only in Rust identifiers and profile strings, and
+  the emitted SQL contains no `xxhash64(` call, so it is not part of this
+  argument.
 - `try_sum` (2), `posexplode` (1), and the VARIANT functions `parse_json` (6)
   and `variant_get` (2) have no DuckDB equivalent under these names.
 - Delta `VERSION AS OF` appears 10 times, and DuckDB does not read Delta tables
@@ -138,7 +141,7 @@ statements whose outcome is unknown so that the first run decides them.
 
 **L2, result parity.** For the deterministic L1 statements, compare result bags
 with the independent expected values already in the Rust tests and fixtures.
-Add the xxhash64 cross-check and the approximate-count bound check.
+Add the approximate-count bound check.
 
 **Unclaimed.** Managed-profile SQL that needs `system.builtin` or Unity Catalog
 names (unless L1 shows OSS Spark accepts it), vector search, Lakebase, AC4 and
