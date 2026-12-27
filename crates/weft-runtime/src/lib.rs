@@ -1680,6 +1680,7 @@ pub struct PreparedTableOperation { inner: weft_postgresql::table_operation::Pre
 impl PreparedTableOperation {
     pub fn bind_json(&self, call: &str) -> String { self.inner.bind_json(call) }
     pub fn bind_connection_json(&self, call: &str) -> String { self.inner.bind_connection_json(call) }
+    pub fn export_json(&self) -> String { self.inner.export_json() }
 }
 #[cfg(feature = "raw-postgresql-reads")]
 pub fn prepare_table_query_json(request: &str) -> String {
