@@ -46,9 +46,11 @@ BINDING = {
         table("teams", ["id"], column("id"), column("name")),
         table("members", ["team", "person"], column("team"), column("person")),
         table("counters", ["id"], column("id"), column("n", carrier="integer")),
+        table("ledgers", ["id"], column("id"), column("owner")),
+        table("stamps", ["at"], column("at", carrier="timestamp"), column("n", True)),
     ],
 }
-PRIMARY_KEYS = {name: f"{name}_pkey" for name in ("weeks", "entries", "history", "teams", "members", "counters")}
+PRIMARY_KEYS = {name: f"{name}_pkey" for name in ("weeks", "entries", "history", "teams", "members", "counters", "ledgers", "stamps")}
 
 
 def compile_program(effects):
@@ -89,6 +91,9 @@ def run(connection, effects, inputs, role):
                 failure["constraint"] = error.diag.constraint_name
             break
         assert row["effect"] == statement["effect"], row
+        if row["status"] == "denied":
+            failure = {"sqlstate": row["sqlstate"], "refusals": program["refusals"]}
+            break
         rows.append(row)
         if row["status"] != "ok":
             break
@@ -146,6 +151,11 @@ with psycopg.connect(dsn, autocommit=True) as admin:
         "counters": "id text PRIMARY KEY, n bigint NOT NULL",
     }.items():
         admin.execute(f"CREATE TABLE {name} ({columns})")
+    admin.execute("CREATE TABLE ledgers (id text PRIMARY KEY, owner text NOT NULL DEFAULT current_user)")
+    admin.execute("ALTER TABLE ledgers ENABLE ROW LEVEL SECURITY")
+    admin.execute("CREATE POLICY shown ON ledgers FOR SELECT USING (true)")
+    admin.execute("CREATE POLICY mine ON ledgers FOR UPDATE USING (owner = current_user)")
+    admin.execute("CREATE TABLE stamps (at timestamptz PRIMARY KEY, n text)")
     admin.execute("CREATE TABLE teams (id text PRIMARY KEY, name text NOT NULL)")
     admin.execute("CREATE TABLE members (team text NOT NULL, person text NOT NULL, PRIMARY KEY (team, person))")
     for name in ("weeks", "entries", "history"):
@@ -400,6 +410,44 @@ try:
         if outcome:
             assert outcome["outcome"]["status"] == "committed", outcome
         print("a team insert succeeds where RETURNING would hit the select rule")
+
+        connection.rollback()
+        connection.execute(f"INSERT INTO ledgers (id, owner) VALUES ('l1','{ALICE}')")
+        ledger = lambda id, **expect: [{"id": id, "kind": "assert", "record": "ledgers", "where": {"eq": ["id", "l1"]}, "limit": 1, "expect": expect}]
+        for expect in ({"max": 0}, {"min": 1}):
+            asserted = ledger("seen", **expect)
+            rows, failure, _ = run(connection, asserted, {}, BOB)
+            assert rows == [] and failure["sqlstate"] == "42501", (expect, rows, failure)
+            outcome = interpret(asserted, rows, failure)
+            if outcome:
+                assert outcome["outcome"]["status"] == "denied", outcome
+                assert outcome["receipt"] is None, outcome
+        rows, failure, _ = run(connection, ledger("seen", min=1, max=1), {}, ALICE)
+        assert failure is None and rows[0]["status"] == "ok" and rows[0]["matched"] == 1, rows
+        rows, failure, _ = run(connection, [{**ledger("none", max=0)[0], "where": {"eq": ["id", "zz"]}}], {}, BOB)
+        assert failure is None and rows[0]["status"] == "ok" and rows[0]["matched"] == 0, rows
+        print("an assert that the update rule narrows is refused as denied in both directions")
+
+        connection.rollback()
+        connection.execute(f"INSERT INTO history (id, week, owner) VALUES ('hidden','w1','{ALICE}')")
+        hidden = [insert_effect("skip-hidden", "history", [{"id": "hidden", "week": "w9"}], "skip")]
+        rows, failure, _ = run(connection, hidden, {}, BOB)
+        assert failure is None and rows[0]["statuses"] == [inserted("hidden")], rows
+        assert connection.execute("SELECT owner, week FROM history WHERE id = 'hidden'").fetchone() == (ALICE, "w1")
+        connection.execute(f"INSERT INTO entries (id, week, note, owner) VALUES ('hidden','w1','x','{ALICE}')")
+        rows, failure, _ = run(connection, [insert_effect("up-hidden", "entries", [{"id": "hidden", "week": "w9", "note": "y"}], "update")], {}, BOB)
+        assert rows == [] and failure["sqlstate"] == "42501", (rows, failure)
+        print("skip over a hidden row reports inserted and update over it is refused with 42501")
+
+        repeated = [insert_effect("twice", "entries", [{"id": "d", "week": "w1", "note": "a"}, {"id": "d", "week": "w1", "note": "b"}], "update")]
+        rows, failure, _ = run(connection, repeated, {}, ALICE)
+        assert rows == [] and failure["sqlstate"] == "21000", (rows, failure)
+        print("a key repeated under on_conflict update is a native failure")
+
+        stamp = "2026-01-15T12:00:00Z"
+        rows, failure, _ = run(connection, [insert_effect("stamp", "stamps", [{"at": {"input": "at"}, "n": "x"}])], {"at": stamp}, ALICE)
+        assert failure is None and rows[0]["statuses"] == [inserted(stamp)], (rows, failure)
+        print("a key is echoed in the form the input used")
 
         blocked = [
             {"id": "s", "kind": "set", "record": "weeks", "where": {"eq": ["id", "w1"]}, "limit": 2, "values": {"status": "x"}},

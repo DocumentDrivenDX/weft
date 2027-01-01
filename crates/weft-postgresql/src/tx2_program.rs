@@ -87,6 +87,7 @@ fn key_columns<'t>(table: &'t Table, at: &str) -> Result<Vec<&'t Column>> {
 
 struct Slots {
     list: Vec<Value>,
+    last: String,
 }
 
 impl Slots {
@@ -106,12 +107,13 @@ impl Slots {
                 self.list.len() - 1
             });
         let slot = format!("${}", position + 1);
+        self.last = slot.clone();
         match column.carrier {
             Carrier::Bits128 => format!("pg_catalog.decode({slot}::pg_catalog.text,'hex')"),
-            Carrier::Date => format!("{slot}::pg_catalog.date"),
-            Carrier::Timestamp => format!("{slot}::pg_catalog.timestamptz"),
-            Carrier::LocalTimestamp => format!("{slot}::pg_catalog.timestamp"),
-            Carrier::Uuid => format!("{slot}::pg_catalog.uuid"),
+            Carrier::Date => format!("{slot}::pg_catalog.text::pg_catalog.date"),
+            Carrier::Timestamp => format!("{slot}::pg_catalog.text::pg_catalog.timestamptz"),
+            Carrier::LocalTimestamp => format!("{slot}::pg_catalog.text::pg_catalog.timestamp"),
+            Carrier::Uuid => format!("{slot}::pg_catalog.text::pg_catalog.uuid"),
             Carrier::Boolean => format!("{slot}::pg_catalog.bool"),
             Carrier::Integer | Carrier::Decimal => format!("{slot}::pg_catalog.numeric"),
             Carrier::String => format!("{slot}::pg_catalog.text"),
@@ -148,6 +150,14 @@ impl Slots {
             return refuse(format!("{at}: the literal does not fit the column's carrier"));
         }
         Ok(self.push(json!({"kind": "literal", "value": value}), column))
+    }
+}
+
+fn echo(slot: &str, carrier: &Carrier) -> String {
+    match carrier {
+        Carrier::Boolean => format!("pg_catalog.to_jsonb({slot}::pg_catalog.bool)"),
+        Carrier::Integer | Carrier::Decimal => format!("pg_catalog.to_jsonb({slot}::pg_catalog.numeric)"),
+        _ => format!("pg_catalog.to_jsonb({slot}::pg_catalog.text)"),
     }
 }
 
@@ -378,7 +388,7 @@ fn lower_insert(
         .iter()
         .map(|field| column(table, field, at))
         .collect::<Result<Vec<_>>>()?;
-    let mut slots = Slots { list: Vec::new() };
+    let mut slots = Slots { list: Vec::new(), last: String::new() };
     let mut tuples = Vec::new();
     for (ordinal, row) in rows.iter().enumerate() {
         let members = row
@@ -388,12 +398,23 @@ fn lower_insert(
             })
             .ok_or_else(|| format!("{at}/rows/{ordinal}: every row names the same fields"))?;
         let mut values = vec![format!("{}::pg_catalog.int8", ordinal + 1)];
+        let mut echoes = Vec::new();
         for (field, column) in fields.iter().zip(&columns) {
             values.push(slots.value(&members[*field], column, &format!("{at}/rows/{ordinal}/{field}"))?);
+            if keys.iter().any(|key| key.logical == column.logical) {
+                echoes.push(echo(&slots.last, &column.carrier));
+            }
         }
+        values.extend(echoes);
         tuples.push(format!("({})", values.join(", ")));
     }
     let names: Vec<String> = (0..fields.len()).map(|i| format!("\"f{i}\"")).collect();
+    let echo_names: Vec<String> = columns
+        .iter()
+        .enumerate()
+        .filter(|(_, column)| keys.iter().any(|key| key.logical == column.logical))
+        .map(|(index, _)| format!("\"e{index}\""))
+        .collect();
     let native: Vec<String> = columns
         .iter()
         .map(|column| quote(&column.native))
@@ -442,13 +463,17 @@ fn lower_insert(
             )
         }
     };
+    let echoed: Vec<String> = keys
+        .iter()
+        .map(|key| format!("r.\"e{}\"", position_of(&columns, key)))
+        .collect();
     let key_json = if keys.len() == 1 {
-        format!("pg_catalog.to_jsonb(r.{})", key_names[0])
+        echoed[0].clone()
     } else {
         let members: Vec<String> = keys
             .iter()
-            .zip(&key_names)
-            .map(|(key, name)| Ok(format!("{}, pg_catalog.to_jsonb(r.{name})", text_literal(&key.logical)?)))
+            .zip(&echoed)
+            .map(|(key, echoed)| Ok(format!("{}, {echoed}", text_literal(&key.logical)?)))
             .collect::<Result<_>>()?;
         format!("pg_catalog.jsonb_build_object({})", members.join(", "))
     };
@@ -473,8 +498,9 @@ fn lower_insert(
         "(SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('key', {key_json}, 'status', {status}) ORDER BY r.\"ord\") FROM r)"
     );
     let sql = format!(
-        "WITH r(\"ord\", {}) AS (VALUES {}), ins AS (INSERT INTO {relation} AS t ({}) SELECT {} FROM r ORDER BY r.\"ord\"{conflict}) SELECT {} AS status_row",
+        "WITH r(\"ord\", {}, {}) AS (VALUES {}), ins AS (INSERT INTO {relation} AS t ({}) SELECT {} FROM r ORDER BY r.\"ord\"{conflict}) SELECT {} AS status_row",
         names.join(", "),
+        echo_names.join(", "),
         tuples.join(", "),
         native.join(", "),
         names.iter().map(|name| format!("r.{name}")).collect::<Vec<_>>().join(", "),
@@ -497,6 +523,13 @@ fn lower_insert(
     ))
 }
 
+fn position_of(columns: &[&Column], key: &Column) -> usize {
+    columns
+        .iter()
+        .position(|column| column.logical == key.logical)
+        .expect("key fields were checked")
+}
+
 fn record_name(record: &Value) -> String {
     match record {
         Value::String(name) => name.clone(),
@@ -515,7 +548,7 @@ fn lower_exact_write(
     at: &str,
 ) -> Result<Lowered> {
     let (table, relation) = program.table(&effect["record"], at)?;
-    let mut slots = Slots { list: Vec::new() };
+    let mut slots = Slots { list: Vec::new(), last: String::new() };
     let bounds = Bounds::of(effect, at)?;
     if bounds.as_ref().is_some_and(|bounds| bounds.report) {
         return refuse(format!("{at}/expect: on_unmet report is lowered for assert only"));
@@ -571,7 +604,7 @@ fn lower_exact_write(
 
 fn lower_assert(program: &Program<'_>, effect: &Value, id: &str, at: &str) -> Result<Lowered> {
     let (table, relation) = program.table(&effect["record"], at)?;
-    let mut slots = Slots { list: Vec::new() };
+    let mut slots = Slots { list: Vec::new(), last: String::new() };
     let bounds = Bounds::of(effect, at)?.ok_or_else(|| format!("{at}/expect: an assert has expect"))?;
     let (condition, limit) = match (effect.get("key"), effect.get("where")) {
         (Some(key), None) => (exact_key(table, key, &mut slots, "t", at)?, 1),
@@ -591,18 +624,24 @@ fn lower_assert(program: &Program<'_>, effect: &Value, id: &str, at: &str) -> Re
         .collect::<Result<_>>()?;
     let unmet = bounds.unmet("c.n");
     let status = if bounds.report {
-        format!("CASE WHEN c.n > {limit} THEN 'limit_exceeded' ELSE 'ok' END")
+        format!("CASE WHEN c.n <> v.n THEN 'denied' WHEN c.n > {limit} THEN 'limit_exceeded' ELSE 'ok' END")
     } else {
-        format!("CASE WHEN c.n > {limit} THEN 'limit_exceeded' WHEN {unmet} THEN 'expect_unmet' ELSE 'ok' END")
+        format!("CASE WHEN c.n <> v.n THEN 'denied' WHEN c.n > {limit} THEN 'limit_exceeded' WHEN {unmet} THEN 'expect_unmet' ELSE 'ok' END")
     };
     let sql = format!(
-        "WITH m AS (SELECT 1 AS one FROM {relation} AS t WHERE {condition} ORDER BY {} LIMIT {} FOR UPDATE), c AS (SELECT pg_catalog.count(*)::pg_catalog.int8 AS n FROM m) SELECT {} AS status_row FROM c",
+        "WITH m AS (SELECT 1 AS one FROM {relation} AS t WHERE {condition} ORDER BY {} LIMIT {} FOR UPDATE), c AS (SELECT pg_catalog.count(*)::pg_catalog.int8 AS n FROM m), v AS (SELECT pg_catalog.count(*)::pg_catalog.int8 AS n FROM (SELECT 1 FROM {relation} AS t WHERE {condition} ORDER BY {} LIMIT {}) AS s) SELECT pg_catalog.jsonb_strip_nulls({}) AS status_row FROM c, v",
+        order.join(", "),
+        limit + 1,
         order.join(", "),
         limit + 1,
         row_object(
             id,
             &status,
-            &[("matched", "c.n".to_owned()), ("met", format!("(NOT {unmet})"))]
+            &[
+                ("matched", "c.n".to_owned()),
+                ("met", format!("(NOT {unmet})")),
+                ("sqlstate", "CASE WHEN c.n <> v.n THEN '42501' END".to_owned())
+            ]
         )?
     );
     Ok(Lowered {

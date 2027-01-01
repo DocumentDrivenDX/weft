@@ -67,18 +67,33 @@ Every row carries `effect`, the effect's `id`, and `status`.
 | Effect | Row | Statement |
 | --- | --- | --- |
 | `insert` | `statuses: [{key, status}]` in input order; `inserted`, `exists` (`skip`), `updated` (`update`). `key` is the scalar key, or an object for a composite key | one `INSERT` in a data-modifying CTE with no `RETURNING`, so a new row that the select rule hides is still inserted; the statuses come from reading the table in the statement's snapshot |
-| `assert` | `matched`, `met`; `status` is `limit_exceeded` above `limit`, `expect_unmet` when `expect` fails and `on_unmet` is not `report`, otherwise `ok` (with `met: false` when reported) | one `SELECT` of at most `limit + 1` matches in key order, `FOR UPDATE` |
+| `assert` | `matched`, `met`; `status` is `denied` when the counts differ, `limit_exceeded` above `limit`, `expect_unmet` when `expect` fails and `on_unmet` is not `report`, otherwise `ok` (with `met: false` when reported) | one `SELECT` of at most `limit + 1` matches in key order, `FOR UPDATE`, and a plain count of the same matches (see "Row rules and refusals") |
 | `set`, `delete` | `changed`, 0 or 1; `expect_unmet` when `changed` is outside `expect`, otherwise `ok` | one `UPDATE` or `DELETE` by key with `RETURNING 1` |
 
 Row rules apply to every statement, because each runs as the caller's role. Weft does not
 weaken or route around them.
 
+## Row rules and refusals
+
+- **Assert.** The locking `SELECT ... FOR UPDATE` (SD-911) drops a row that the select rule shows and the update rule
+  hides. Each assert statement therefore also counts the rows the person can see, with the same predicate and limit.
+  If the two counts differ, the statement does not answer: its row is `{effect, status: "denied", sqlstate: "42501"}`.
+  SQL cannot raise a chosen SQLSTATE without creating objects, so the host turns that row into a native failure for
+  that effect, `failure: {sqlstate: "42501"}`, and passes no row for it to `interpret`, which classifies it `denied`.
+  An unmodified `denied` row is not a valid `interpret` status, so a host that forgets the step fails closed. The row
+  leaks nothing the person cannot already see. The role needs the `UPDATE` privilege on the asserted table.
+- **Insert, `skip`.** A conflict with a row the person's select rule hides is skipped and reported `inserted`. This is an
+  accepted trade-off of confidentiality over accuracy: reporting `exists` or refusing would reveal a row the person
+  cannot see, so the row, the outcome and the stored receipt can carry a false `inserted`.
+- **Insert, `update`.** A conflict with a hidden row is refused by PostgreSQL with SQLSTATE 42501, which is `denied`.
+- **Insert keys.** The key in `statuses` echoes the input: text for string, uuid, date, timestamp and bits128 carriers,
+  a number for integer and decimal, a boolean for boolean.
+
 ## Known limits
 
-- `skip` reports `exists` for a conflicting row only when the caller's select rule shows that row.
-  A conflict with a row the rule hides is skipped and reported `inserted`. `update` is exact: PostgreSQL
-  refuses it with SQLSTATE 42501 on a hidden row.
-- `assert` locks with `FOR UPDATE`, so the role needs the `UPDATE` privilege on the table.
+- A key repeated among the rows of one `insert` with `on_conflict: update` is a native failure, SQLSTATE 21000, which
+  `interpret` classifies `failed`. Weft cannot refuse it earlier because keys come from inputs. `skip` and `reject`
+  handle repeats (`exists` and 23505).
 - `set` and `delete` use `RETURNING 1`, which PostgreSQL checks against the select rule. Tests do not cover a
   `set` whose new row version the select rule hides.
 - `on_unmet: report` is lowered for `assert` only. `set` and `delete` with it are refused.
