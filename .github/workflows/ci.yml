@@ -130,6 +130,7 @@ jobs:
           "$py" -I tests/truss-entity-selection/check.py --reports "$RUNNER_TEMP/entity-selection.json"
           "$py" -I tests/truss-host/python-transcript.py
           "$py" -I tests/mutation/python-check.py
+          "$py" -I tests/prepared-operation-export/check.py
           "$py" -I examples/quickstart.py
           # More installed-wheel checks. They import helpers from their own directory, so no -I.
           # (tests/current-query-presence/python-*bridge.py are run by tests/engine-catalog/wheel-smoke.py.)
@@ -188,6 +189,14 @@ jobs:
       - run: bun tests/two-hop-schemas/check.ts
       - run: WEFT_CARGO="$(command -v cargo)" bun run modules:check
       - run: python3 tests/module-boundaries/check.py
+
+  security-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --no-project --python 3.12 --with z3-solver==5.5.0.0 python -I docs/helix/02-design/spikes/security-obligations/check.py
 
   # ---- nightly (schedule / manual dispatch) ----
 
@@ -366,13 +375,15 @@ jobs:
           done
       - name: Native table operations
         run: |
-          pip install maturin==1.9.6 'umf-access>=0.10.11,<0.11' 'umf-codegen>=0.10.11,<0.11' 'psycopg[binary]==3.2.13' 'pydantic==2.13.5'
+          pip install maturin==1.9.6 'umf-access>=0.10.24,<0.11' 'umf-codegen>=0.10.24,<0.11' 'psycopg[binary]==3.2.13' 'pydantic==2.13.5'
           maturin build --locked --profile dev --manifest-path crates/weft-python/Cargo.toml --out dist
           pip install dist/*.whl
           cargo build --locked -p weft-postgresql --example compile_table_operation
           python -I tests/raw-postgresql/table-operation-bindings.py target/debug/examples/compile_table_operation "$RUNNER_TEMP/bindings.json" "$RUNNER_TEMP/compile.json"
           python -I tests/raw-postgresql/table-operation-native.py --dsn-env WEFT_NATIVE_DSN --report "$RUNNER_TEMP/native.json"
           python -I tests/raw-postgresql/grouped-query-native.py --dsn-env WEFT_NATIVE_DSN --report "$RUNNER_TEMP/grouped.json"
+          python -I tests/raw-postgresql/prepared-carrier-rows.py --dsn-env WEFT_NATIVE_DSN
+          python -I tests/tx2-program/check.py --dsn-env WEFT_NATIVE_DSN
 
   native-probes:
     # Truss/PostgreSQL native probes: compile with the installed wheel, run the SQL in a throwaway

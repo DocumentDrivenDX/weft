@@ -1,0 +1,49 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dbapiSql",
+    "dbapiParameterOrder",
+    "parameterSources",
+    "outputs",
+    "result",
+    "obligations",
+    "transport",
+    "version",
+    "programDigest"
+  ],
+  "properties": {
+    "dbapiSql": {
+      "type": "string"
+    },
+    "dbapiParameterOrder": {
+      "type": "array"
+    },
+    "parameterSources": {
+      "type": "array"
+    },
+    "outputs": {
+      "type": "array"
+    },
+    "result": {
+      "type": "object"
+    },
+    "obligations": {
+      "type": "array"
+    },
+    "transport": {},
+    "version": {
+      "const": "weft.table-operation/0.1"
+    },
+    "programDigest": {
+      "$ref": "#/$defs/digest"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

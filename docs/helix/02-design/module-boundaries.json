@@ -2872,12 +2872,18 @@
             "field:module",
             "field:operation",
             "struct:StaticOperation",
+            "struct:ShapeOperation",
+            "fn:lower_shape_with",
             "struct:AdmittedOperation",
             "fn:prepare_operation",
             "fn:prepare_query_module",
             "fn:bind",
+            "fn:export_shape_names",
+            "fn:bind_witness_shape",
             "fn:bind_json",
             "fn:declaration",
+            "fn:parameter_carriers",
+            "fn:cursor_carriers",
             "fn:declaration_digest",
             "fn:identity",
             "fn:declaration_digest",
@@ -4190,7 +4196,8 @@
             "mod:related_read",
             "mod:table_operation",
             "mod:table_seed",
-            "mod:table_query"
+            "mod:table_query",
+            "mod:tx2_program"
           ],
           "pathReferences": []
         },
@@ -5019,6 +5026,7 @@
             "fn:prepare_operation",
             "fn:prepare_query",
             "fn:bind_connection_json",
+            "fn:export_json",
             "fn:bind_json",
             "fn:compile_json",
             "fn:check_json"
@@ -5110,6 +5118,13 @@
           "path": "crates/weft-postgresql/src/truss_runtime/temporal.rs",
           "publicDeclarations": [
             "fn:compile_value"
+          ],
+          "pathReferences": []
+        },
+        {
+          "path": "crates/weft-postgresql/src/tx2_program.rs",
+          "publicDeclarations": [
+            "fn:compile_json"
           ],
           "pathReferences": []
         },
@@ -5436,6 +5451,7 @@
             "fn:compile_native_privilege_probes_json",
             "fn:check_native_privilege_probes_json",
             "fn:compile_native_action_json",
+            "fn:compile_tx2_program_json",
             "fn:compile_native_bulk_json",
             "fn:compile_search_json",
             "mod:engine_read",
@@ -5472,6 +5488,7 @@
             "struct:PreparedTableOperation",
             "fn:bind_json",
             "fn:bind_connection_json",
+            "fn:export_json",
             "fn:prepare_table_query_json",
             "fn:bind_table_query_json",
             "struct:PreparedTableQuery",
@@ -6338,6 +6355,7 @@
             "fn:compile_raw_read_json",
             "fn:compile_native_privilege_probes_json",
             "fn:check_native_privilege_probes_json",
+            "fn:compile_tx2_program_json",
             "fn:compile_native_action_json",
             "fn:compile_native_bulk_json",
             "fn:compile_search_json",
@@ -6672,9 +6690,9 @@
     },
     {
       "name": "reliability-tooling",
-      "responsibility": "Host configuration, qualification orchestration, mutation, evidence and diagnostic tools",
-      "ownedTypes": "Host-only configuration, manifests, evidence and diagnostic records",
-      "constructionAndIntegration": "Runner constructs isolated processes and actual host probes; no compiler dependency on host configuration",
+      "responsibility": "Host build, check and release tooling",
+      "ownedTypes": "Host-only check inputs and results",
+      "constructionAndIntegration": "Checks construct isolated processes and actual host probes; no compiler dependency on host configuration",
       "coverage": "Checked source inventory; Python/TS/shell import and internal module coupling reviewed manually",
       "roots": [
         "scripts",

@@ -393,7 +393,7 @@ pub(super) fn validate_static(
     Ok(admitted)
 }
 
-pub(super) fn validate_call(admitted: &AdmittedOperation) -> Result<()> {
+pub(super) fn validate_call(admitted: &AdmittedOperation, check_domains: bool) -> Result<()> {
     let body = &admitted.declaration["body"];
     let read = body["kind"] == "read";
     if !read {
@@ -428,10 +428,10 @@ pub(super) fn validate_call(admitted: &AdmittedOperation) -> Result<()> {
                 .parameter_fields
                 .get(&reference_id(&parameter["field"])?)
                 .ok_or("parameter domain outside owning module")?;
-            literal(
-                field,
-                inputs.get(id).ok_or("required operation input absent")?,
-            )?;
+            let value = inputs.get(id).ok_or("required operation input absent")?;
+            if check_domains {
+                literal(field, value)?;
+            }
         }
         Ok(())
     };
@@ -444,7 +444,9 @@ pub(super) fn validate_call(admitted: &AdmittedOperation) -> Result<()> {
                     return Err("operation cursor tuple differs");
                 }
                 for (field, value) in admitted.cursor_fields.iter().zip(after) {
-                    literal(field, value)?;
+                    if check_domains {
+                        literal(field, value)?;
+                    }
                 }
             }
         }

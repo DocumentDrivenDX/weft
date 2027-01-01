@@ -106,6 +106,20 @@ protocol with a new operation receives `unsupported_protocol` before any
 statement. A host that needs a new operation refuses a Weft binding that reports
 an older protocol.
 
+Binding exports: the Python and WASM modules each export one function per name
+in `weft_runtime::truss_host::OPERATIONS`, with that name, in addition to
+`call_truss_host_json`. The only other `compile_truss_*` and `check_truss_*`
+exports are these:
+
+| Binding | Exports outside `OPERATIONS` |
+|---|---|
+| Python | `compile_truss_postgresql_json`, `compile_truss_runtime_json`, `compile_truss_runtime_page_json` |
+| WASM | `compile_truss_runtime_json`, `compile_truss_runtime_page_json`, `compile_truss_copy_json`, `check_truss_copy_json` (§16) |
+
+`truss_host::tests::python_and_wasm_export_every_operation_and_only_listed_extras`
+reads both bindings' sources and fails when an operation is missing or an
+unlisted export appears.
+
 #### 2.2 Request envelope and bounds
 
 The envelope is CONTRACT-019's: exactly `protocol`, `operation`, `input`.

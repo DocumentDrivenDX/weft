@@ -690,6 +690,56 @@ mod tests {
         assert!(call_json("check_truss_edge_read_by_key_json", " \n[{},{}]").contains("Check input requires program and results"));
     }
 
+    fn binding_names(source: &str) -> std::collections::BTreeSet<String> {
+        let mut names = std::collections::BTreeSet::new();
+        for (start, _) in source.match_indices("_truss_") {
+            let begin = source[..start]
+                .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .map_or(0, |i| i + 1);
+            let end = source[start..]
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .map_or(source.len(), |i| start + i);
+            let name = &source[begin..end];
+            let called_by_path = source[..begin].ends_with("::");
+            if !called_by_path && (name.starts_with("compile_truss_") || name.starts_with("check_truss_")) {
+                names.insert(name.to_string());
+            }
+        }
+        names
+    }
+
+    #[test]
+    fn python_and_wasm_export_every_operation_and_only_listed_extras() {
+        let bindings = [
+            (
+                "weft-python",
+                &[include_str!("../../weft-python/src/lib.rs")][..],
+                &["compile_truss_postgresql_json", "compile_truss_runtime_json", "compile_truss_runtime_page_json"][..],
+            ),
+            (
+                "weft-wasm",
+                &[include_str!("../../weft-wasm/src/lib.rs"), include_str!("../../weft-wasm/src/full.rs")][..],
+                &["compile_truss_runtime_json", "compile_truss_runtime_page_json", "compile_truss_copy_json", "check_truss_copy_json"][..],
+            ),
+        ];
+        for (binding, sources, extras) in bindings {
+            let names: std::collections::BTreeSet<String> =
+                sources.iter().flat_map(|source| binding_names(source)).collect();
+            for operation in OPERATIONS {
+                assert!(names.contains(*operation), "{binding} does not export {operation}");
+            }
+            for name in &names {
+                assert!(
+                    OPERATIONS.contains(&name.as_str()) || extras.contains(&name.as_str()),
+                    "{binding} exports {name}, which is neither a host operation nor a listed extra"
+                );
+            }
+            for extra in extras {
+                assert!(names.contains(*extra), "{binding} no longer exports listed extra {extra}");
+            }
+        }
+    }
+
     #[test]
     fn operations_list_every_pair() {
         for pair in crate::truss_graph::PAIRS {
