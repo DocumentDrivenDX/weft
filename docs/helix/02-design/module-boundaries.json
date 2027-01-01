@@ -4196,7 +4196,8 @@
             "mod:related_read",
             "mod:table_operation",
             "mod:table_seed",
-            "mod:table_query"
+            "mod:table_query",
+            "mod:tx2_program"
           ],
           "pathReferences": []
         },
@@ -5121,6 +5122,13 @@
           "pathReferences": []
         },
         {
+          "path": "crates/weft-postgresql/src/tx2_program.rs",
+          "publicDeclarations": [
+            "fn:compile_json"
+          ],
+          "pathReferences": []
+        },
+        {
           "path": "crates/weft-postgresql/src/value_definition.rs",
           "publicDeclarations": [
             "struct:Graph",
@@ -5443,6 +5451,7 @@
             "fn:compile_native_privilege_probes_json",
             "fn:check_native_privilege_probes_json",
             "fn:compile_native_action_json",
+            "fn:compile_tx2_program_json",
             "fn:compile_native_bulk_json",
             "fn:compile_search_json",
             "mod:engine_read",
@@ -6346,6 +6355,7 @@
             "fn:compile_raw_read_json",
             "fn:compile_native_privilege_probes_json",
             "fn:check_native_privilege_probes_json",
+            "fn:compile_tx2_program_json",
             "fn:compile_native_action_json",
             "fn:compile_native_bulk_json",
             "fn:compile_search_json",

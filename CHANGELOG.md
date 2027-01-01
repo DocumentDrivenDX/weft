@@ -4,6 +4,9 @@ Older releases: see [GitHub Releases](https://github.com/DocumentDrivenDX/weft/r
 
 ## Unreleased
 
+- Experimental `weft.tx2-program/0.1` (`compile_tx2_program_json`): the PostgreSQL 18
+  statement program for `umf.actions.tx/2` exact-key `set` and `delete`, `insert/1`
+  and `assert`, one status row per effect (CONTRACT-021).
 - Table-operation read programs bind the row limit as a parameter with source
   kind `limit` and the value in `nativeLimit`, and the insert-batch guard is
   bounded by the declared `batch.maxItems`, so one SQL text serves every read
