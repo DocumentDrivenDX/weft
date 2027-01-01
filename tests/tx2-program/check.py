@@ -91,9 +91,6 @@ def run(connection, effects, inputs, role):
                 failure["constraint"] = error.diag.constraint_name
             break
         assert row["effect"] == statement["effect"], row
-        if row["status"] == "denied":
-            failure = {"sqlstate": row["sqlstate"], "refusals": program["refusals"]}
-            break
         rows.append(row)
         if row["status"] != "ok":
             break
@@ -417,8 +414,9 @@ try:
         for expect in ({"max": 0}, {"min": 1}):
             asserted = ledger("seen", **expect)
             rows, failure, _ = run(connection, asserted, {}, BOB)
-            assert rows == [] and failure["sqlstate"] == "42501", (expect, rows, failure)
-            outcome = interpret(asserted, rows, failure)
+            assert failure is None, failure
+            assert [(r["status"], r["sqlstate"]) for r in rows] == [("denied", "42501")], (expect, rows)
+            outcome = interpret(asserted, rows)
             if outcome:
                 assert outcome["outcome"]["status"] == "denied", outcome
                 assert outcome["receipt"] is None, outcome
