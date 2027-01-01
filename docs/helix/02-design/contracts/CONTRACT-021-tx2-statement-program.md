@@ -78,9 +78,9 @@ weaken or route around them.
 - **Assert.** The locking `SELECT ... FOR UPDATE` (SD-911) drops a row that the select rule shows and the update rule
   hides. Each assert statement therefore also counts the rows the person can see, with the same predicate and limit.
   If the two counts differ, the statement does not answer: its row is `{effect, status: "denied", sqlstate: "42501"}`.
-  SQL cannot raise a chosen SQLSTATE without creating objects, so the host turns that row into a native failure for
-  that effect, `failure: {sqlstate: "42501"}`, and passes no row for it to `interpret`, which classifies it `denied`.
-  An unmodified `denied` row is not a valid `interpret` status, so a host that forgets the step fails closed. The row
+  SQL cannot raise a chosen SQLSTATE without creating objects, so the answer is a status row, and UMF's `interpret`
+  takes status `denied` with `sqlstate: "42501"` as it is and classifies it `denied`. The host passes the row on
+  like any other and stops at it, as for every status that is not `ok`. The row
   leaks nothing the person cannot already see. The role needs the `UPDATE` privilege on the asserted table.
 - **Insert, `skip`.** A conflict with a row the person's select rule hides is skipped and reported `inserted`. This is an
   accepted trade-off of confidentiality over accuracy: reporting `exists` or refusing would reveal a row the person
