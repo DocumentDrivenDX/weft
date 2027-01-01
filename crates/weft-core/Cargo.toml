@@ -22,8 +22,8 @@ current-query-refinement-candidate=[]
 weft-model.workspace = true
 weft-expr.workspace = true
 weft-backend.workspace = true
-umf-core = { git = "https://github.com/DocumentDrivenDX/umf.git", version = "=0.10.24", tag = "umf-v0.10.24", default-features = false, features = ["full-core"], optional = true }
-umf-codegen = { git = "https://github.com/DocumentDrivenDX/umf.git", version = "=0.10.24", tag = "umf-v0.10.24", optional = true }
+umf-core = { git = "https://github.com/DocumentDrivenDX/umf.git", version = "=0.10.25", tag = "umf-v0.10.25", default-features = false, features = ["full-core"], optional = true }
+umf-codegen = { git = "https://github.com/DocumentDrivenDX/umf.git", version = "=0.10.25", tag = "umf-v0.10.25", optional = true }
 base64 = "=0.22.1"
 serde.workspace = true
 serde_json.workspace = true
