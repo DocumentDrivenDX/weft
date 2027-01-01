@@ -382,6 +382,7 @@ jobs:
           python -I tests/raw-postgresql/table-operation-bindings.py target/debug/examples/compile_table_operation "$RUNNER_TEMP/bindings.json" "$RUNNER_TEMP/compile.json"
           python -I tests/raw-postgresql/table-operation-native.py --dsn-env WEFT_NATIVE_DSN --report "$RUNNER_TEMP/native.json"
           python -I tests/raw-postgresql/prepared-carrier-rows.py --dsn-env WEFT_NATIVE_DSN
+          python -I tests/tx2-program/check.py --dsn-env WEFT_NATIVE_DSN
 
   native-probes:
     # Truss/PostgreSQL native probes: compile with the installed wheel, run the SQL in a throwaway

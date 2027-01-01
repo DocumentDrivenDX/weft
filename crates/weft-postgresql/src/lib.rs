@@ -100,4 +100,5 @@ pub mod related_read;
 pub mod table_operation;
 pub mod table_seed;
 pub mod table_query;
+pub mod tx2_program;
 mod query_wire;

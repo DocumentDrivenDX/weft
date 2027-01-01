@@ -1352,6 +1352,11 @@ pub fn compile_native_action_json(request: &str) -> String {
 }
 
 #[cfg(feature = "raw-postgresql-reads")]
+pub fn compile_tx2_program_json(request: &str) -> String {
+    weft_postgresql::tx2_program::compile_json(request)
+}
+
+#[cfg(feature = "raw-postgresql-reads")]
 pub fn compile_native_bulk_json(request: &str) -> String {
     if weft_core::json::checked_json(request)
         .ok()

@@ -237,6 +237,8 @@ fn weft(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compile_related_read_json, m)?)?;
     #[cfg(feature = "raw-postgresql-reads")]
     m.add_function(wrap_pyfunction!(compile_native_action_json, m)?)?;
+    #[cfg(feature = "raw-postgresql-reads")]
+    m.add_function(wrap_pyfunction!(compile_tx2_program_json, m)?)?;
     #[cfg(feature = "managed-delta-mutation-candidate")]
     m.add_function(wrap_pyfunction!(compile_managed_action_json, m)?)?;
     #[cfg(feature = "managed-delta-mutation-candidate")]
@@ -890,6 +892,12 @@ pub fn compile_native_privilege_probes_json(request: &str) -> String {
 #[pyfunction]
 pub fn check_native_privilege_probes_json(program: &str) -> String {
     weft_runtime::check_native_privilege_probes_json(program)
+}
+
+#[cfg(feature = "raw-postgresql-reads")]
+#[pyfunction]
+pub fn compile_tx2_program_json(request: &str) -> String {
+    weft_runtime::compile_tx2_program_json(request)
 }
 
 #[cfg(feature = "raw-postgresql-reads")]
